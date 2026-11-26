@@ -1145,9 +1145,25 @@ function Index() {
       for (let requestCount=0; requestCount<120; requestCount++) {
         const response = await fetch("/api/admin/catalog-import", {method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"step"})});
         const payload = await response.json().catch(() => ({})) as typeof adminImport & {isAdmin?:boolean;error?:string;retryAfterMs?:number;message?:string};
+        if (response.status === 503 && payload.isAdmin === true && typeof payload.retryAfterMs === "number" && payload.retryAfterMs > 0 && payload.state === "running") {
+          setAdminImport(payload);
+          setAdminImportMessage(language === "ru" ? "Ожидаю разрешённое время следующей страницы импорта…" : "Waiting for the next import page window…");
+          await new Promise(resolve => setTimeout(resolve, Math.min(30000, Math.max(500, payload.retryAfterMs))));
+          continue;
+        }
         if (response.status === 503) {
           if (payload.isAdmin === true) setAdminImport(payload);
           setAdminImportMessage((payload.error ?? (language === "ru" ? "Сервис импорта временно недоступен." : "Import service is temporarily unavailable.")) + (language === "ru" ? " Прогресс сохранён; повтори запуск позже." : " Progress saved; resume later."));
+          return;
+        }
+        if (response.status === 409 && payload.isAdmin === true) {
+          setAdminImport(payload);
+          if (payload.state === "running") {
+            setAdminImportMessage(language === "ru" ? "Импорт уже выполняется. Синхронизирую прогресс и продолжаю…" : "Import is already running. Syncing progress and continuing…");
+            await new Promise(resolve => setTimeout(resolve, Math.min(5000, Math.max(1500, payload.delayMs ?? 1500))));
+            continue;
+          }
+          setAdminImportMessage(payload.message ?? (language === "ru" ? "Импорт остановлен; обновлён статус сервера." : "Import stopped; server status refreshed."));
           return;
         }
         if (payload.isAdmin !== true) throw new Error(payload.error ?? (language === "ru" ? "Доступ к импорту отклонён." : "Import access denied."));
