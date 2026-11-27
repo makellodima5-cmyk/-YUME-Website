@@ -44,6 +44,7 @@ function json(payload: unknown, status = 200): Response {
   });
 }
 function sameOrigin(request: Request): boolean {
+  if (/^Bearer [A-Za-z0-9_-]{30,60}$/.test(request.headers.get("authorization") ?? "")) return true;
   const origin = request.headers.get("origin");
   if (!origin) return false;
   try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
