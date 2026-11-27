@@ -53,3 +53,15 @@ export function getMobileCatalogPageCount(total: number, pageSize: number): numb
   const safePageSize = positiveInteger(String(pageSize), MOBILE_CATALOG_DEFAULT_PAGE_SIZE, MOBILE_CATALOG_MAX_PAGE_SIZE);
   return Math.max(1, Math.ceil(Math.max(0, total) / safePageSize));
 }
+
+export type MobileCatalogScreenshot = { originalUrl: string; previewUrl: string };
+
+export function attachMobileCatalogScreenshots<T extends { id: string }>(
+  items: T[],
+  screenshots: Record<string, MobileCatalogScreenshot[]>,
+): (T & { screenshots: MobileCatalogScreenshot[] })[] {
+  return items.map((item) => ({
+    ...item,
+    screenshots: (screenshots[item.id] ?? []).map(({ originalUrl, previewUrl }) => ({ originalUrl, previewUrl })),
+  }));
+}

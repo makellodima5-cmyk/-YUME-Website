@@ -5,6 +5,7 @@ import {
   getMobileCatalogPageCount,
   paginateMobileCatalog,
   parseMobileCatalogQuery,
+  attachMobileCatalogScreenshots,
 } from "@/data/mobile-catalog.shared";
 
 describe("mobile catalog query contract", () => {
@@ -52,5 +53,23 @@ describe("mobile catalog filtering and pagination", () => {
     expect(paginateMobileCatalog(items, 3, 24)).toEqual(Array.from({ length: 15 }, (_, index) => index + 49));
     expect(getMobileCatalogPageCount(63, 24)).toBe(3);
     expect(getMobileCatalogPageCount(0, 24)).toBe(1);
+  });
+});
+
+
+describe("mobile catalog screenshot projection", () => {
+  it("attaches R2 screenshot URLs without changing catalog items", () => {
+    const item = { id: "a1", title: "Title" };
+    const projected = attachMobileCatalogScreenshots([item], {
+      a1: [{ originalUrl: "https://cdn.example/frame.webp", previewUrl: "https://cdn.example/frame-preview.webp", position: 0 }],
+    });
+    expect(projected[0]).toEqual({
+      ...item,
+      screenshots: [{ originalUrl: "https://cdn.example/frame.webp", previewUrl: "https://cdn.example/frame-preview.webp" }],
+    });
+  });
+
+  it("returns an empty screenshot list for titles without frames", () => {
+    expect(attachMobileCatalogScreenshots([{ id: "missing" }], {})[0]?.screenshots).toEqual([]);
   });
 });

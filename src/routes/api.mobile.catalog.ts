@@ -6,6 +6,7 @@ import {
   getMobileCatalogPageCount,
   paginateMobileCatalog,
   parseMobileCatalogQuery,
+  attachMobileCatalogScreenshots,
 } from "@/data/mobile-catalog.shared";
 
 function json(payload: unknown, status = 200): Response {
