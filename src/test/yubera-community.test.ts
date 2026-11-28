@@ -375,5 +375,3 @@ describe("YUBERA community foundation", () => {
   });
 
 });
-
-});
