@@ -334,7 +334,7 @@ describe("YUBERA community foundation", () => {
     expect(server).toContain('if (frame && isAdminFrame(frame) && !adminCheck) return json({ error: "admin_frame_forbidden" }, 403)');
     expect(component).toContain('profile.isAdmin&&(profile.availableAdminFrames??[]).includes(asset)');
     expect(component).toContain('frameCategory==="admin"');
-    expect(component).toContain("Admin_Frame_08.webp");
+    expect(component).toContain("Admin_Frame_08.webp");\n    expect(server).toContain("Ramka_Admin_01.webp");
   });
 
   it("renders the server-derived admin badge on owner and public profile headers", async () => {
