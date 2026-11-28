@@ -162,7 +162,14 @@ async function profileSummary(database: Database, userId: string, viewerId: stri
     availableAdminFrames: isOwner && adminCheck ? [...ADMIN_FRAME_ASSETS] : [], isAdmin: isTelegramAdminIdAllowed(env().TELEGRAM_ADMIN_ID, account.user.telegram_user_id),
     isPlus: plus, followers: Number(followers?.count ?? 0), following: Number(following?.count ?? 0),
     publicCollections: Number(collections?.count ?? 0), publicTitles: Number(collections?.titles ?? 0),
-    collectionLikes: Number(collections?.likes ?? 0), isFollowing: Boolean(follow),
+    collectionLikes: Number(collections?.likes ?? 0),
+    ...(isOwner ? {
+      // The personal Android hub counts every owned collection, including private ones.
+      personalCollections: await database.prepare("SELECT COUNT(*) AS count FROM yume_collections WHERE user_id = ?").bind(userId).first<{count:number}>().then((row) => Number(row?.count ?? 0)),
+      personalTitles: await database.prepare("SELECT COUNT(*) AS count FROM yume_collection_items i JOIN yume_collections c ON c.id=i.collection_id WHERE c.user_id = ?").bind(userId).first<{count:number}>().then((row) => Number(row?.count ?? 0)),
+      personalCollectionLikes: await database.prepare("SELECT COUNT(*) AS count FROM yume_collection_likes l JOIN yume_collections c ON c.id=l.collection_id WHERE c.user_id = ? AND c.is_public = 1").bind(userId).first<{count:number}>().then((row) => Number(row?.count ?? 0)),
+    } : {}),
+    isFollowing: Boolean(follow),
     stats: isOwner ? { favorites: Number(favoriteCount?.count ?? 0), watchlist: Number(watchlistCount?.count ?? 0), history: Number(historyCount?.count ?? 0) } : null,
   };
 }
