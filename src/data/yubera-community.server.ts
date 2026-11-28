@@ -19,7 +19,7 @@ type UserRow = {
   telegram_username: string | null; telegram_photo_url: string | null;
   bio?: string; avatar_frame?: string | null; is_following?: number; created_at?: string;
 };
-type ProfileRow = { bio: string; visibility: "public" | "private"; avatar_frame: string | null };
+type ProfileRow = { bio: string; visibility: "public" | "private"; avatar_frame: string | null; custom_name?: string | null; avatar_url?: string | null; avatar_data_url?: string | null };
 const FREE_COLLECTIONS = 5;
 const FREE_TITLES = 50;
 const PLUS_COLLECTIONS = 30;
@@ -83,7 +83,7 @@ async function userAndProfile(database: Database, userId: string) {
     .bind(userId).first<UserRow>();
   if (!user) return null;
   await database.prepare("INSERT OR IGNORE INTO yume_profiles(user_id) VALUES (?)").bind(userId).run();
-  const profile = await database.prepare("SELECT bio, visibility, avatar_frame FROM yume_profiles WHERE user_id = ?")
+  const profile = await database.prepare("SELECT bio, visibility, avatar_frame, custom_name, avatar_url, avatar_data_url FROM yume_profiles WHERE user_id = ?")
     .bind(userId).first<ProfileRow>();
   return { user, profile: profile ?? { bio: "", visibility: "private" as const, avatar_frame: null } };
 }
@@ -154,7 +154,11 @@ async function profileSummary(database: Database, userId: string, viewerId: stri
     : null;
   return {
     private: false, id: userId,
-    displayName: [account.user.telegram_first_name, account.user.telegram_last_name].filter(Boolean).join(" ") || account.user.telegram_username || "Пользователь",
+    displayName: account.profile.custom_name?.trim() || [account.user.telegram_first_name, account.user.telegram_last_name].filter(Boolean).join(" ") || account.user.telegram_username || "Пользователь",
+    customName: account.profile.custom_name ?? null,
+    createdAt: account.user.created_at ?? null,
+    avatarUrl: account.profile.avatar_url ?? null,
+    avatarDataUrl: account.profile.avatar_data_url ?? null,
     username: account.user.telegram_username, photoUrl: account.user.telegram_photo_url,
     bio: account.profile.bio, avatarFrame: isAdminFrame(account.profile.avatar_frame) || isSupportFrame(account.profile.avatar_frame) ? account.profile.avatar_frame : plus ? account.profile.avatar_frame : null,
     visibility: account.profile.visibility, xp: isOwner ? xp : { level: xp.level, title: xp.title }, support: isOwner ? effectiveSupport : { level: effectiveSupport.level, title: effectiveSupport.title, asset: effectiveSupport.asset },
@@ -313,11 +317,10 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
   const action = input.action;
   if (action === "profile.update") {
     const bio = typeof input.bio === "string" ? input.bio.trim() : "";
+    const customName = typeof input.customName === "string" ? input.customName.trim() : "";
     const visibility = input.visibility === "public" ? "public" : input.visibility === "private" ? "private" : null;
-    if (bio.length > 250 || !visibility) return json({ error: "invalid_profile" }, 400);
+    if (bio.length > 250 || customName.length < 3 || customName.length > 20 || !/^[\\p{L}\\p{N}_.-]+$/u.test(customName) || !visibility) return json({ error: "invalid_profile" }, 400);
     const plus = await plusActive(database, userId);
-    // Reuse the server-verified Telegram admin identity computed for this request.
-    // Do not introduce a second checker or trust client-supplied role data.
     const frame = input.avatarFrame === null ? null : isAdminFrame(input.avatarFrame) ? input.avatarFrame : profileAssetFrame(input.avatarFrame);
     if (input.avatarFrame !== null && !frame) return json({ error: "invalid_avatar_frame" }, 400);
     if (frame && isAdminFrame(frame) && !adminCheck) return json({ error: "admin_frame_forbidden" }, 403);
@@ -325,10 +328,38 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
       const unlocked = await database.prepare("SELECT 1 AS unlocked FROM yume_support_frame_unlocks WHERE user_id = ? AND frame_level = ?")
         .bind(userId, supportFrameLevel(frame)).first();
       if (!unlocked) return json({ error: "support_frame_locked" }, 403);
-    } else if (frame && isAdminFrame(frame)) { /* Admin frame: checked against the authenticated Telegram session above. */ }
+    } else if (frame && isAdminFrame(frame)) { /* Admin frame: checked against authenticated Telegram identity. */ }
     else if (frame && !plus) return json({ error: "plus_required" }, 403);
-    await database.prepare("INSERT INTO yume_profiles(user_id,bio,visibility,avatar_frame) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET bio=excluded.bio,visibility=excluded.visibility,avatar_frame=excluded.avatar_frame,updated_at=CURRENT_TIMESTAMP")
-      .bind(userId, bio, visibility, frame).run();
+
+    let avatarUrl: string | null = null;
+    if (typeof input.avatarAnimeId === "string" && input.avatarAnimeId.length) {
+      if (!validId(input.avatarAnimeId)) return json({ error: "invalid_avatar" }, 400);
+      try {
+        const anime = await getR2Anime(input.avatarAnimeId);
+        if (!anime || !anime.posterUrl || !/^https:\\//.test(anime.posterUrl)) return json({ error: "avatar_not_found" }, 404);
+        avatarUrl = anime.posterUrl;
+      } catch { return json({ error: "catalog_unavailable" }, 503); }
+    }
+    let avatarDataUrl: string | null = null;
+    if (typeof input.avatarDataUrl === "string" && input.avatarDataUrl.length) {
+      const match = input.avatarDataUrl.match(/^data:image\\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match || match[2].length > 200_000) return json({ error: "invalid_avatar_upload" }, 400);
+      let bytes: Uint8Array;
+      try { bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0)); } catch { return json({ error: "invalid_avatar_upload" }, 400); }
+      if (bytes.length > 150_000) return json({ error: "avatar_too_large" }, 413);
+      const isJpeg = match[1] === "jpeg" && bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      const isPng = match[1] === "png" && bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+      if (!isJpeg && !isPng) return json({ error: "invalid_avatar_upload" }, 400);
+      avatarDataUrl = input.avatarDataUrl;
+    }
+    const existing = await database.prepare("SELECT avatar_url,avatar_data_url FROM yume_profiles WHERE user_id = ?").bind(userId).first<{avatar_url:string|null;avatar_data_url:string|null}>();
+    if (avatarDataUrl === null && !avatarUrl && input.avatarAnimeId === undefined && input.avatarDataUrl === undefined) {
+      avatarUrl = existing?.avatar_url ?? null;
+      avatarDataUrl = existing?.avatar_data_url ?? null;
+    }
+    if (avatarDataUrl) avatarUrl = null;
+    await database.prepare("INSERT INTO yume_profiles(user_id,bio,visibility,avatar_frame,custom_name,avatar_url,avatar_data_url) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET bio=excluded.bio,visibility=excluded.visibility,avatar_frame=excluded.avatar_frame,custom_name=excluded.custom_name,avatar_url=excluded.avatar_url,avatar_data_url=excluded.avatar_data_url,updated_at=CURRENT_TIMESTAMP")
+      .bind(userId, bio, visibility, frame, customName, avatarUrl, avatarDataUrl).run();
     return json({ ok: true });
   }
   if (action === "follow") {
