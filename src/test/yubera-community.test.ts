@@ -373,6 +373,8 @@ describe("YUBERA community foundation", () => {
     expect(server).toContain("dimensions.width > 2048");
     expect(server).toContain("bytes.length > 150_000");
     expect(server).toContain("created_at FROM yume_users WHERE id = ?");
+    expect(server).toContain("json_group_array(anime_id)");
+    expect(server).toContain("animeIds");
     expect(server).toContain("avatarDataUrl: account.profile.avatar_data_url ?? null");
   });
 
