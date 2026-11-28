@@ -369,7 +369,8 @@ describe("YUBERA community foundation", () => {
     expect(server).toContain("customName.length < 3 || customName.length > 20");
     expect(server).toContain("getR2Anime(input.avatarAnimeId)");
     expect(server).toContain("avatar_too_large");
-    expect(server).toContain("avatarImageDimensions(bytes, match[1] as \"jpeg\" | \"png\")");
+     expect(server).toContain("avatarImageDimensions(bytes, match[1] as \"jpeg\" | \"png\")");
+    expect(server).toContain("input.avatarDataUrl == null");
     expect(server).toContain("dimensions.width > 2048");
     expect(server).toContain("bytes.length > 150_000");
     expect(server).toContain("created_at FROM yume_users WHERE id = ?");
