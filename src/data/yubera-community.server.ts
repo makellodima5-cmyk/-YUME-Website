@@ -79,7 +79,7 @@ function isSupportFrame(value: string | null): boolean {
   return Boolean(value && supportFrameLevel(value) > 0);
 }
 async function userAndProfile(database: Database, userId: string) {
-  const user = await database.prepare("SELECT id, telegram_user_id, telegram_first_name, telegram_last_name, telegram_username, telegram_photo_url FROM yume_users WHERE id = ?")
+  const user = await database.prepare("SELECT id, telegram_user_id, telegram_first_name, telegram_last_name, telegram_username, telegram_photo_url, created_at FROM yume_users WHERE id = ?")
     .bind(userId).first<UserRow>();
   if (!user) return null;
   await database.prepare("INSERT OR IGNORE INTO yume_profiles(user_id) VALUES (?)").bind(userId).run();
@@ -309,7 +309,7 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
   let input: Record<string, unknown>;
   try {
     const raw = await request.text();
-    if (raw.length > 24_000) return json({ error: "request_too_large" }, 413);
+    if (raw.length > 220_000) return json({ error: "request_too_large" }, 413);
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "invalid_request" }, 400);
     input = parsed as Record<string, unknown>;
@@ -321,8 +321,9 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
     const visibility = input.visibility === "public" ? "public" : input.visibility === "private" ? "private" : null;
     if (bio.length > 250 || customName.length < 3 || customName.length > 20 || !/^[\\p{L}\\p{N}_.-]+$/u.test(customName) || !visibility) return json({ error: "invalid_profile" }, 400);
     const plus = await plusActive(database, userId);
-    const frame = input.avatarFrame === null ? null : isAdminFrame(input.avatarFrame) ? input.avatarFrame : profileAssetFrame(input.avatarFrame);
-    if (input.avatarFrame !== null && !frame) return json({ error: "invalid_avatar_frame" }, 400);
+    const frameInput = input.avatarFrame ?? null;
+    const frame = frameInput === null ? null : isAdminFrame(frameInput) ? frameInput : profileAssetFrame(frameInput);
+    if (frameInput !== null && !frame) return json({ error: "invalid_avatar_frame" }, 400);
     if (frame && isAdminFrame(frame) && !adminCheck) return json({ error: "admin_frame_forbidden" }, 403);
     if (frame && isSupportFrame(frame)) {
       const unlocked = await database.prepare("SELECT 1 AS unlocked FROM yume_support_frame_unlocks WHERE user_id = ? AND frame_level = ?")
