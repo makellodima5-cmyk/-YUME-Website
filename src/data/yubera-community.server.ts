@@ -337,13 +337,13 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
       if (!validId(input.avatarAnimeId)) return json({ error: "invalid_avatar" }, 400);
       try {
         const anime = await getR2Anime(input.avatarAnimeId);
-        if (!anime || !anime.posterUrl || !/^https:\\//.test(anime.posterUrl)) return json({ error: "avatar_not_found" }, 404);
+        if (!anime || !anime.posterUrl || !/^https:\/\//.test(anime.posterUrl)) return json({ error: "avatar_not_found" }, 404);
         avatarUrl = anime.posterUrl;
       } catch { return json({ error: "catalog_unavailable" }, 503); }
     }
     let avatarDataUrl: string | null = null;
     if (typeof input.avatarDataUrl === "string" && input.avatarDataUrl.length) {
-      const match = input.avatarDataUrl.match(/^data:image\\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/);
+      const match = input.avatarDataUrl.match(/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/);
       if (!match || match[2].length > 200_000) return json({ error: "invalid_avatar_upload" }, 400);
       let bytes: Uint8Array;
       try { bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0)); } catch { return json({ error: "invalid_avatar_upload" }, 400); }
