@@ -181,7 +181,7 @@ async function profileSummary(database: Database, userId: string, viewerId: stri
     : null;
   return {
     private: false, id: userId,
-    displayName: account.profile.custom_name?.trim() || [account.user.telegram_first_name, account.user.telegram_last_name].filter(Boolean).join(" ") || account.user.telegram_username || "Пользователь",
+    displayName: [account.user.telegram_first_name, account.user.telegram_last_name].filter(Boolean).join(" ") || account.user.telegram_username || "Пользователь",
     customName: account.profile.custom_name ?? null,
     createdAt: account.user.created_at ?? null,
     avatarUrl: account.profile.avatar_url ?? null,
@@ -230,10 +230,16 @@ async function collectionsFor(database: Database, ownerId: string, viewerId: str
   const rows = await database.prepare(`SELECT c.id,c.title,c.description,c.cover_key,c.is_public,c.is_pinned,c.created_at,
     (SELECT COUNT(*) FROM yume_collection_items i WHERE i.collection_id = c.id) AS title_count,
     (SELECT COUNT(*) FROM yume_collection_likes l WHERE l.collection_id = c.id) AS like_count,
-    EXISTS(SELECT 1 FROM yume_collection_likes l WHERE l.collection_id = c.id AND l.user_id = ?) AS liked
+    EXISTS(SELECT 1 FROM yume_collection_likes l WHERE l.collection_id = c.id AND l.user_id = ?) AS liked,
+    (SELECT COALESCE(json_group_array(anime_id), '[]') FROM
+      (SELECT anime_id FROM yume_collection_items i WHERE i.collection_id = c.id ORDER BY position,added_at)) AS anime_ids
     FROM yume_collections c WHERE ${where} ORDER BY c.is_pinned DESC,c.updated_at DESC LIMIT 100`)
     .bind(viewerId, ownerId).all<Record<string, unknown>>();
-  return rows.results;
+  return rows.results.map((row) => {
+    let animeIds: string[] = [];
+    try { const parsed = JSON.parse(String(row.anime_ids ?? '[]')); if (Array.isArray(parsed)) animeIds = parsed.filter((id): id is string => typeof id === 'string'); } catch { /* empty collection */ }
+    return { ...row, animeIds };
+  });
 }
 export async function handleYuberaCommunity(request: Request): Promise<Response> {
   const database = db();
@@ -344,9 +350,9 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
   const action = input.action;
   if (action === "profile.update") {
     const bio = typeof input.bio === "string" ? input.bio.trim() : "";
-    const customName = typeof input.customName === "string" ? input.customName.trim() : "";
+    const customName = typeof input.customName === "string" ? input.customName.trim() : undefined;
     const visibility = input.visibility === "public" ? "public" : input.visibility === "private" ? "private" : null;
-    if (bio.length > 250 || customName.length < 3 || customName.length > 20 || !/^[\\p{L}\\p{N}_.-]+$/u.test(customName) || !visibility) return json({ error: "invalid_profile" }, 400);
+    if (bio.length > 250 || !visibility || (customName !== undefined && (customName.length < 3 || customName.length > 20 || !/^[\\p{L}\\p{N}_.-]+$/u.test(customName)))) return json({ error: "invalid_profile" }, 400);
     const plus = await plusActive(database, userId);
     const frameInput = input.avatarFrame ?? null;
     const frame = frameInput === null ? null : isAdminFrame(frameInput) ? frameInput : profileAssetFrame(frameInput);
@@ -384,14 +390,14 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
       }
       avatarDataUrl = input.avatarDataUrl;
     }
-    const existing = await database.prepare("SELECT avatar_url,avatar_data_url FROM yume_profiles WHERE user_id = ?").bind(userId).first<{avatar_url:string|null;avatar_data_url:string|null}>();
+    const existing = await database.prepare("SELECT avatar_url,avatar_data_url,custom_name FROM yume_profiles WHERE user_id = ?").bind(userId).first<{avatar_url:string|null;avatar_data_url:string|null;custom_name:string|null}>();
     if (avatarDataUrl === null && !avatarUrl && input.avatarAnimeId === undefined && input.avatarDataUrl === undefined) {
       avatarUrl = existing?.avatar_url ?? null;
       avatarDataUrl = existing?.avatar_data_url ?? null;
     }
     if (avatarDataUrl) avatarUrl = null;
     await database.prepare("INSERT INTO yume_profiles(user_id,bio,visibility,avatar_frame,custom_name,avatar_url,avatar_data_url) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET bio=excluded.bio,visibility=excluded.visibility,avatar_frame=excluded.avatar_frame,custom_name=excluded.custom_name,avatar_url=excluded.avatar_url,avatar_data_url=excluded.avatar_data_url,updated_at=CURRENT_TIMESTAMP")
-      .bind(userId, bio, visibility, frame, customName, avatarUrl, avatarDataUrl).run();
+      .bind(userId, bio, visibility, frame, customName ?? existing?.custom_name ?? null, avatarUrl, avatarDataUrl).run();
     return json({ ok: true });
   }
   if (action === "follow") {
