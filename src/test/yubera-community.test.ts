@@ -358,6 +358,20 @@ describe("YUBERA community foundation", () => {
     const updateEnd = server.indexOf('if (action === "follow")', updateStart);
     const update = server.slice(updateStart, updateEnd);
     expect(update).toContain("!adminCheck");
+    it("supports custom profile name and bounded avatar upload/catalog selection", async () => {
+    const server = await readFile(resolve(process.cwd(), "src/data/yubera-community.server.ts"), "utf8");
+    const migration = await readFile(resolve(process.cwd(), "migrations-clean/0015_yubera_profile_customization.sql"), "utf8");
+    expect(migration).toContain("custom_name TEXT");
+    expect(migration).toContain("avatar_url TEXT");
+    expect(migration).toContain("avatar_data_url TEXT");
+    expect(server).toContain("customName.length < 3 || customName.length > 20");
+    expect(server).toContain("getR2Anime(input.avatarAnimeId)");
+    expect(server).toContain("avatar_too_large");
+    expect(server).toContain("bytes.length > 150_000");
+    expect(server).toContain("created_at FROM yume_users WHERE id = ?");
+    expect(server).toContain("avatarDataUrl: account.profile.avatar_data_url ?? null");
   });
+
+});
 
 });
