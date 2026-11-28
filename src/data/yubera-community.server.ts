@@ -49,6 +49,33 @@ function sameOrigin(request: Request): boolean {
   if (!origin) return false;
   try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
 }
+function avatarImageDimensions(bytes: Uint8Array, mime: "jpeg" | "png"): { width: number; height: number } | null {
+  if (mime === "png") {
+    if (bytes.length < 24) return null;
+    const width = ((bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19]) >>> 0;
+    const height = ((bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23]) >>> 0;
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+  let offset = 2;
+  while (offset + 4 < bytes.length) {
+    if (bytes[offset] !== 0xff) return null;
+    while (offset < bytes.length && bytes[offset] === 0xff) offset += 1;
+    const marker = bytes[offset];
+    offset += 1;
+    if (marker === 0xd8 || marker === 0xd9) continue;
+    if (offset + 2 > bytes.length) return null;
+    const segmentLength = (bytes[offset] << 8) | bytes[offset + 1];
+    if (segmentLength < 2 || offset + segmentLength > bytes.length) return null;
+    const isStartOfFrame = [0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker);
+    if (isStartOfFrame && segmentLength >= 7) {
+      const height = (bytes[offset + 3] << 8) | bytes[offset + 4];
+      const width = (bytes[offset + 5] << 8) | bytes[offset + 6];
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+    offset += segmentLength;
+  }
+  return null;
+}
 function validId(value: unknown): value is string {
   return typeof value === "string" && /^[0-9]{1,12}$/.test(value);
 }
@@ -351,6 +378,10 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
       const isJpeg = match[1] === "jpeg" && bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
       const isPng = match[1] === "png" && bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
       if (!isJpeg && !isPng) return json({ error: "invalid_avatar_upload" }, 400);
+      const dimensions = avatarImageDimensions(bytes, match[1] as "jpeg" | "png");
+      if (!dimensions || dimensions.width > 2048 || dimensions.height > 2048 || dimensions.width * dimensions.height > 4_194_304) {
+        return json({ error: "invalid_avatar_dimensions" }, 400);
+      }
       avatarDataUrl = input.avatarDataUrl;
     }
     const existing = await database.prepare("SELECT avatar_url,avatar_data_url FROM yume_profiles WHERE user_id = ?").bind(userId).first<{avatar_url:string|null;avatar_data_url:string|null}>();
