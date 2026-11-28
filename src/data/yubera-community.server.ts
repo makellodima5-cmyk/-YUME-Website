@@ -391,7 +391,7 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
       avatarDataUrl = input.avatarDataUrl;
     }
     const existing = await database.prepare("SELECT avatar_url,avatar_data_url,custom_name FROM yume_profiles WHERE user_id = ?").bind(userId).first<{avatar_url:string|null;avatar_data_url:string|null;custom_name:string|null}>();
-    if (avatarDataUrl === null && !avatarUrl && input.avatarAnimeId === undefined && input.avatarDataUrl === undefined) {
+    if (avatarDataUrl === null && !avatarUrl && input.avatarAnimeId == null && input.avatarDataUrl == null) {
       avatarUrl = existing?.avatar_url ?? null;
       avatarDataUrl = existing?.avatar_data_url ?? null;
     }
