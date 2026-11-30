@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getR2Catalog } from "@/data/catalog-r2.server";
+import { readCatalogState } from "@/data/catalog-r2.server";
 import { applyPublicAnimeRatings } from "@/data/anime-ratings.server";
 import {
   filterMobileCatalog,
@@ -30,16 +30,23 @@ export async function handleMobileCatalog(request: Request): Promise<Response> {
   }
 
   const query = parseMobileCatalogQuery(new URL(request.url).searchParams);
-  const catalog = await getR2Catalog();
-  if (catalog.error) return json({ error: "catalog_unavailable" }, 503);
+  let catalogState: Awaited<ReturnType<typeof readCatalogState>>;
+  try {
+    catalogState = await readCatalogState();
+  } catch {
+    return json({ error: "catalog_unavailable" }, 503);
+  }
 
-  const ratedItems = await applyPublicAnimeRatings(catalog.items);
+  // Screenshots belong to the same published R2 revision as the anime items.
+  // Keep the map server-side and expose only URLs for items on the requested page.
+  const itemsWithScreenshots = attachMobileCatalogScreenshots(catalogState.items, catalogState.screenshots);
+  const ratedItems = await applyPublicAnimeRatings(itemsWithScreenshots);
   const filtered = filterMobileCatalog(ratedItems, query);
   const total = filtered.length;
   return json({
     schemaVersion: 1,
-    revision: catalog.revision,
-    updatedAt: catalog.updatedAt,
+    revision: catalogState.revision,
+    updatedAt: catalogState.updatedAt,
     page: query.page,
     pageSize: query.pageSize,
     total,
