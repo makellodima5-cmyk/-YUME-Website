@@ -39,10 +39,11 @@ export async function handleMobileCatalog(request: Request): Promise<Response> {
 
   // Screenshots belong to the same published R2 revision as the anime items.
   // Keep the map server-side and expose only URLs for items on the requested page.
-  const itemsWithScreenshots = attachMobileCatalogScreenshots(catalogState.items, catalogState.screenshots);
-  const ratedItems = await applyPublicAnimeRatings(itemsWithScreenshots);
+  const ratedItems = await applyPublicAnimeRatings(catalogState.items);
   const filtered = filterMobileCatalog(ratedItems, query);
   const total = filtered.length;
+  const pageItems = paginateMobileCatalog(filtered, query.page, query.pageSize);
+  const items = attachMobileCatalogScreenshots(pageItems, catalogState.screenshots);
   return json({
     schemaVersion: 1,
     revision: catalogState.revision,
@@ -51,7 +52,7 @@ export async function handleMobileCatalog(request: Request): Promise<Response> {
     pageSize: query.pageSize,
     total,
     totalPages: getMobileCatalogPageCount(total, query.pageSize),
-    items: paginateMobileCatalog(filtered, query.page, query.pageSize),
+    items,
   });
 }
 
