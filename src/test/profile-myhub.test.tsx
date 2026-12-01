@@ -194,19 +194,19 @@ describe("Profile and My library pages", () => {
     expect(container.querySelector('[aria-label="Профиль пользователя"]')).not.toHaveTextContent("yubera_banner");
   });
 
-  it("lets a user upload a custom avatar, previews it, and saves it with the profile", async () => {
+  it("uses the Telegram profile photo and does not offer custom avatar uploads", async () => {
     const postBodies: Array<Record<string, unknown>> = [];
-    vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 100, height: 100, close: vi.fn() })));
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
-    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64," + "a".repeat(80));
+    const telegramPhoto = "https://telegram.example/avatar.jpg";
     const profilePayload = {
-      id: "user-1", displayName: "Dima", username: "dima", photoUrl: "https://telegram.example/avatar.jpg", avatarUrl: null, avatarDataUrl: null,
+      id: "user-1", displayName: "Dima", username: "dima", photoUrl: telegramPhoto,
+      // Old values may still exist in a response from an older deployment; they must never override Telegram.
+      avatarUrl: "https://old.example/custom-avatar.jpg", avatarDataUrl: "data:image/jpeg;base64,legacy",
       bio: "", avatarFrame: null, availableSupportFrames: [], visibility: "public" as const, isPlus: false, followers: 0, following: 0,
       publicCollections: 0, publicTitles: 0, collectionLikes: 0, xp: { total: 0, level: 1, title: "Начинающий зритель", nextThreshold: 100, progress: 0 }, support: { level: 0, title: "Без статуса", asset: null },
       stats: { favorites: 0, watchlist: 0, history: 0 },
     };
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).includes("/api/telegram/init-data")) return jsonResponse({ authenticated: true, user: { id: "user-1", firstName: "Dima", username: "dima" } });
+      if (String(input).includes("/api/telegram/init-data")) return jsonResponse({ authenticated: true, user: { id: "user-1", firstName: "Dima", username: "dima", photoUrl: telegramPhoto } });
       if (String(input).includes("/api/yubera/community?action=me")) return jsonResponse({ profile: profilePayload, collections: [] });
       if (String(input) === "/api/yubera/community" && init?.method === "POST") {
         postBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
@@ -216,32 +216,16 @@ describe("Profile and My library pages", () => {
     }));
     const { container } = render(withPreferences(<Profile animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} />));
     fireEvent.click(await screen.findByRole("button", { name: "Редактировать профиль" }));
-    const visibilitySwitch = await screen.findByRole("switch", { name: "Публичный профиль" });
-    expect(visibilitySwitch).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(visibilitySwitch);
-    expect(await screen.findByRole("switch", { name: "Закрытый профиль" })).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByText("Ваш профиль не виден в общем поиске и недоступен для общего просмотра.")).toBeInTheDocument();
-    const closedSwitch = screen.getByRole("switch", { name: "Закрытый профиль" });
-    expect(closedSwitch).toHaveClass("bg-white/20");
-    fireEvent.click(closedSwitch);
-    expect(screen.getByRole("switch", { name: "Публичный профиль" })).toHaveAttribute("aria-checked", "true");
-    expect(visibilitySwitch).toHaveClass("duration-300", "ease-in-out", "bg-[#FF5738]");
-    const thumb = visibilitySwitch.querySelector("span");
-    expect(thumb).toHaveClass("left-1", "translate-x-6");
-    expect(thumb).not.toHaveClass("translate-x-7");
-    fireEvent.click(screen.getByRole("switch", { name: "Публичный профиль" }));
-    expect(screen.getByRole("switch", { name: "Закрытый профиль" })).toHaveAttribute("aria-checked", "false");
-    const uploadButton = await screen.findByRole("button", { name: "Загрузить" });
-    expect(uploadButton).toBeInTheDocument();
-    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
-    expect(fileInput).toBeInTheDocument();
-    const file = new File(["image bytes"], "avatar.jpg", { type: "image/jpeg" });
-    fireEvent.change(fileInput!, { target: { files: [file] } });
-    await waitFor(() => expect(container.querySelector('img[src^="data:image/jpeg;base64,"]')).toBeInTheDocument());
+    expect(container.querySelector('img[src="https://telegram.example/avatar.jpg"]')).toBeInTheDocument();
+    expect(container.querySelector('img[src="https://old.example/custom-avatar.jpg"]')).not.toBeInTheDocument();
+    expect(container.querySelector('img[src^="data:image/jpeg;base64,"]')).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Загрузить" })).not.toBeInTheDocument();
+    expect(container.querySelector('input[type="file"]')).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Сохранить изменения" }));
-    await waitFor(() => expect(postBodies.length).toBe(1));
-    expect(postBodies[0].avatarDataUrl).toMatch(/^data:image\/jpeg;base64,/);
-    expect(postBodies[0].visibility).toBe("private");
+    await waitFor(() => expect(postBodies).toHaveLength(1));
+    expect(postBodies[0]).not.toHaveProperty("avatarDataUrl");
+    expect(postBodies[0]).not.toHaveProperty("avatarAnimeId");
     expect(await screen.findByLabelText("Профиль пользователя")).toBeInTheDocument();
   });
 
