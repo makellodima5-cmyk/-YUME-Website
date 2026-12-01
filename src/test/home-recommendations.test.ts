@@ -52,6 +52,15 @@ describe("home recommendation policy", () => {
     expect(recommendations.map(item => item.id)).toContain("ongoing");
   });
 
+  it("does not mark a title complete when only its finale episode is completed", () => {
+    const catalog = [
+      anime("skipped-to-finale", ["Fantasy"], 9.0, 12, "Вышел"),
+      ...Array.from({ length: 5 }, (_, index) => anime(String(index + 2), ["Fantasy"], 8.0)),
+    ];
+    const recommendations = buildHomeRecommendations(catalog, [completed("skipped-to-finale", 12)], 0);
+    expect(recommendations.map(item => item.id)).toContain("skipped-to-finale");
+  });
+
   it("refreshes only after 24 hours or when watched-episode history changes", () => {
     const catalog = Array.from({ length: 8 }, (_, index) => anime(String(index + 1), ["Genre"], 8.0));
     const now = Date.parse("2026-11-30T12:00:00.000Z");
@@ -68,4 +77,30 @@ describe("home recommendation policy", () => {
     expect(personalized.historySignature).not.toBe(cached.historySignature);
     expect(personalized.updatedAt).toBe(now + HOME_RECOMMENDATIONS_TTL_MS + 1000);
   });
+  it("revalidates cached recommendations when catalogue availability changes", () => {
+    const catalog = Array.from({ length: 7 }, (_, index) => anime(String(index + 1), ["Genre"], 8.0));
+    const now = Date.parse("2026-11-30T12:00:00.000Z");
+    const first = getHomeRecommendations(catalog, [], now);
+    const unavailableId = first[0]!.id;
+    const updatedCatalog = catalog.map(item => item.id === unavailableId ? { ...item, kodikAvailable: false } : item);
+    const refreshed = getHomeRecommendations(updatedCatalog, [], now + 1000);
+    expect(refreshed.map(item => item.id)).not.toContain(unavailableId);
+    const snapshot = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
+    expect(snapshot.animeIds).not.toContain(unavailableId);
+    expect(snapshot.updatedAt).toBe(now + 1000);
+  });
+
+  it("refreshes the recommendation snapshot when the UTC recommendation day changes", () => {
+    const catalog = Array.from({ length: 12 }, (_, index) => anime(String(index + 1), ["Genre"], 8.0));
+    const beforeMidnight = Date.parse("2026-11-30T23:59:00.000Z");
+    const afterMidnight = Date.parse("2026-12-01T00:01:00.000Z");
+    getHomeRecommendations(catalog, [], beforeMidnight);
+    const first = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
+    getHomeRecommendations(catalog, [], afterMidnight);
+    const nextDay = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
+    expect(nextDay.recommendationDay).toBe("2026-12-01");
+    expect(nextDay.updatedAt).toBe(afterMidnight);
+    expect(nextDay.updatedAt).not.toBe(first.updatedAt);
+  });
+
 });
