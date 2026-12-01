@@ -1404,7 +1404,7 @@ function Index() {
   useEffect(() => {
     const backButton = getTelegramWebApp()?.BackButton;
     if (!backButton) return;
-    if (!isTelegramMiniApp || view !== "support") {
+    if (!isTelegramMiniApp || (view !== "support" && view !== "random-anime")) {
       backButton.hide();
       return;
     }
@@ -1743,7 +1743,7 @@ function Index() {
           )}
         </main>
       ) : view === "random-anime" ? (
-        <RandomAnimeScreen anime={randomAnime} onBack={() => setView("home")} onOpen={select} onRandom={() => { const next = pickRandomAnime(randomAnime?.id); setRandomAnime(next); return next; }} />
+        <RandomAnimeScreen anime={randomAnime} onBack={() => setView("home")} telegramMiniApp={isTelegramMiniApp} onOpen={select} onRandom={() => { const next = pickRandomAnime(randomAnime?.id); setRandomAnime(next); return next; }} />
       ) : view === "home" ? (
         <HomeExperience
           animeList={ANIME}

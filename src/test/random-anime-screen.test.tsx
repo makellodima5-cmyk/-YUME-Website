@@ -32,6 +32,12 @@ describe("RandomAnimeScreen", () => {
     expect(onOpen).toHaveBeenCalledWith(anime);
   });
 
+  it("hides the page back button inside Telegram Mini App", () => {
+    render(<RandomAnimeScreen anime={anime} telegramMiniApp onBack={vi.fn()} onOpen={vi.fn()} onRandom={() => anime} />);
+    expect(screen.queryByRole("button", { name: "Назад" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Случайное аниме" })).toBeInTheDocument();
+  });
+
   it("locks repeat selection while the dice animation is running", () => {
     vi.useFakeTimers();
     const onRandom = vi.fn(() => anime);

@@ -4,11 +4,12 @@ import type { Anime } from "@/data/anime";
 import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import { PosterArt } from "./Poster";
 
-export function RandomAnimeScreen({ anime, onBack, onOpen, onRandom }: {
+export function RandomAnimeScreen({ anime, onBack, onOpen, onRandom, telegramMiniApp = false }: {
   anime: Anime | null;
   onBack: () => void;
   onOpen: (anime: Anime) => void;
   onRandom: () => Anime | null;
+  telegramMiniApp?: boolean;
 }) {
   const { language } = useYumePreferences();
   const ru = language === "ru";
@@ -28,11 +29,11 @@ export function RandomAnimeScreen({ anime, onBack, onOpen, onRandom }: {
     }, 420);
   };
   return (
-    <main id="main-content" className="yubera-random-page yubera-with-bottom-nav px-3 pb-10 pt-2 sm:px-4">
+    <main id="main-content" className="yubera-random-page yubera-with-bottom-nav px-3 pb-10 sm:px-4">
       <div className="mx-auto w-full max-w-[820px]">
-        <button type="button" onClick={onBack} className="mb-5 inline-flex h-10 items-center gap-2 rounded-full px-3 text-muted-foreground transition hover:bg-accent hover:text-foreground" aria-label={ru ? "Назад" : "Back"}>
+        {!telegramMiniApp && <button type="button" onClick={onBack} className="mb-5 inline-flex h-10 items-center gap-2 rounded-full px-3 text-muted-foreground transition hover:bg-accent hover:text-foreground" aria-label={ru ? "Назад" : "Back"}>
           <ArrowLeft className="h-5 w-5" />{ru ? "Назад" : "Back"}
-        </button>
+        </button>}
         <div className="yubera-random-heading">
           <Dices className="h-12 w-12 shrink-0 text-primary" strokeWidth={1.7} />
           <div>

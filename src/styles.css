@@ -2100,7 +2100,7 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 .yubera-home-random-copy strong { color:var(--foreground);font-size:16px;font-weight:850;line-height:1.2; }
 .yubera-home-random-copy span { color:var(--muted-foreground);font-size:13px;line-height:1.25; }
 .yubera-home-random-arrow { width:22px;height:22px;flex-shrink:0;color:#ff783e; }
-.yubera-random-page { padding-bottom:calc(88px + env(safe-area-inset-bottom)); }
+.yubera-random-page { padding-top:calc(64px + max(env(safe-area-inset-top, 0px), var(--yume-tg-content-safe-top, var(--yume-tg-safe-top, 0px))) + 16px);padding-bottom:calc(88px + env(safe-area-inset-bottom)); }
 .yubera-random-heading { display:flex;align-items:center;justify-content:center;gap:16px;margin:12px auto 28px;max-width:680px;text-align:left; }
 .yubera-random-heading h1 { font-size:clamp(25px,5vw,36px);font-weight:900;line-height:1.1;letter-spacing:-.03em; }
 .yubera-random-heading p { margin-top:8px;color:var(--muted-foreground);font-size:clamp(13px,2.5vw,17px);line-height:1.4; }
