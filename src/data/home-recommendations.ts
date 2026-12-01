@@ -125,7 +125,7 @@ export function getHomeRecommendations(catalog: Anime[], progress: PlaybackProgr
       if (isValid) {
         const byId = new Map(catalog.map((anime) => [anime.id, anime]));
         const cached = snapshot.animeIds.map((id) => byId.get(id)).filter((anime): anime is Anime => Boolean(anime));
-        if (cached.length === 5) return cached;
+        if (cached.length === snapshot.animeIds.length && cached.length > 0) return cached;
       }
     }
     const selected = fresh();
