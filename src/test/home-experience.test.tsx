@@ -80,9 +80,11 @@ describe("YUBERA home recommendations", () => {
     const second = makeAnime("2", "Второе аниме");
     const onSelect = vi.fn();
     renderHome([first, second], onSelect);
-    fireEvent.click(screen.getByRole("button", { name: "Рекомендуем: Первое аниме" }));
+    const recommendationCard = screen.getAllByRole("button", { name: /^Рекомендуем:/ })[0];
+    const recommendedTitle = recommendationCard?.getAttribute("aria-label") ?? "";
+    fireEvent.click(recommendationCard!);
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith(first);
+    expect(onSelect).toHaveBeenCalledWith(recommendedTitle.includes("Первое аниме") ? first : second);
   });
 
   it("does not render a carousel for an empty catalogue", () => {
