@@ -1,3 +1,4 @@
+import { normalizeNotificationTarget } from "@/lib/request-security";
 type Statement = {
   bind(...values: unknown[]): Statement;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
@@ -18,7 +19,6 @@ type FanoutJob = { type: "admin_notification_fanout"; notificationId: string };
 type DeliveryJob = { type: "admin_notification_delivery"; notificationId: string; userId: string };
 export type AdminNotificationJob = FanoutJob | DeliveryJob;
 
-import { normalizeNotificationTarget } from "@/lib/request-security";
 
 const PAGE_SIZE = 100;
 const RETRY_SECONDS = 30;
