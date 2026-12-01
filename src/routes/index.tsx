@@ -139,7 +139,19 @@ export const Route = createFileRoute("/")({
       };
     }
 
-    let catalog: Awaited<ReturnType<typeof getShikimoriCatalog>>;\n    try {\n      catalog = await getShikimoriCatalog({ data: {} });\n    } catch (error) {\n      console.error("[YUBERA] Catalogue loader failed:", error);\n      return {\n        catalogMode: "paged", anime: [], popular: [],\n        sectionFeeds: { airing: [], newReleases: [], announcements: [] },\n        catalogTotal: 0, catalogPage: 1, catalogFacets: null,\n        apiError: "Каталог временно недоступен. Попробуйте загрузить его ещё раз.",\n        catalogProgress: { status: "partial" as const, imported: 0, target: null },\n      };\n    }
+    let catalog: Awaited<ReturnType<typeof getShikimoriCatalog>>;
+    try {
+      catalog = await getShikimoriCatalog({ data: {} });
+    } catch (error) {
+      console.error("[YUBERA] Catalogue loader failed:", error);
+      return {
+        catalogMode: "paged", anime: [], popular: [],
+        sectionFeeds: { airing: [], newReleases: [], announcements: [] },
+        catalogTotal: 0, catalogPage: 1, catalogFacets: null,
+        apiError: "Каталог временно недоступен. Попробуйте загрузить его ещё раз.",
+        catalogProgress: { status: "partial" as const, imported: 0, target: null },
+      };
+    }
     if (deps.section === "collections" && deps.collection) {
       const selectedCollection = COLLECTIONS.find((item) => item.id === deps.collection);
       if (selectedCollection) {
