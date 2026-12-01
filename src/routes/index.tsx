@@ -1974,14 +1974,18 @@ function Index() {
               <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground" />
               <input value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} placeholder={t("search.placeholder")} aria-label={t("catalog.search")} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground" />
               {catalogQuery && <button type="button" aria-label={t("search.clear")} onClick={() => setCatalogQuery("")} className="rounded-full p-1.5 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
-              <button type="submit" aria-label={t("catalog.search")} title={t("catalog.search")} disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} className="mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-40">
-                <Search className="h-4 w-4" />
-              </button>
               <button type="button" disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} onClick={() => { setDraftFilters({ ...activeFilters, genres: [...activeFilters.genres] }); setFiltersOpen((open) => !open); }} aria-label={t("filters.open")} aria-expanded={filtersOpen} data-filter-trigger className={`relative mr-1.5 flex h-8 w-9 shrink-0 items-center justify-center rounded-lg transition ${filtersOpen || activeFilterCount ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
                 <SlidersHorizontal className="h-4 w-4" />
                 {activeFilterCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-neon px-1 text-[10px] font-bold text-primary-foreground">{activeFilterCount}</span>}
               </button>
             </form>
+            <p className="mt-2 px-1 text-xs text-muted-foreground" role="status" aria-live="polite" aria-atomic="true">
+              {catalogMode !== "paged" || (needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error")
+                ? (language === "ru" ? "Загружаем каталог…" : "Loading catalogue…")
+                : language === "ru"
+                  ? <>Найдено тайтлов: <span className="font-semibold tabular-nums text-foreground">{initialCatalogTotal.toLocaleString("ru-RU")}</span></>
+                  : <>Titles found: <span className="font-semibold tabular-nums text-foreground">{initialCatalogTotal.toLocaleString("en-US")}</span></>}
+            </p>
             <CatalogFilters open={filtersOpen && (!needsFullCatalog || catalogLoadState === "loaded" || catalogLoadState === "error")} draft={draftFilters} setDraft={setDraftFilters} onApply={applyCatalogFilters} onReset={resetCatalogFilters} onClose={() => setFiltersOpen(false)} genres={availableGenres} statuses={availableStatuses} types={availableTypes} ageRatings={availableAgeRatings} yearMin={catalogYearRange.min} yearMax={catalogYearRange.max} />
           </div>
           <div className="mb-5 mt-7 flex flex-wrap items-center justify-end gap-3">
