@@ -55,7 +55,8 @@ function renderHome(animeList: Anime[], onSelect = vi.fn()) {
       onSelect={onSelect}
       onSeeAll={vi.fn()}
       onOpenCollection={vi.fn()}
-      onSupport={vi.fn()}\n      onRandomAnime={vi.fn()}
+      onSupport={vi.fn()}
+      onRandomAnime={vi.fn()}
     />,
   );
   return onSelect;
@@ -68,7 +69,7 @@ afterEach(() => {
 });
 
 describe("YUBERA home recommendations", () => {
-  it("renders recommendation badges without a section heading and removes the random discovery banner", () => {
+  it("renders recommendation badges without a section heading and adds the random anime banner", () => {
     renderHome([makeAnime("1", "Первое аниме"), makeAnime("2", "Второе аниме")]);
     expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();
     expect(screen.getAllByText("Рекомендуем")).toHaveLength(2);
