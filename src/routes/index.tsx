@@ -1410,7 +1410,8 @@ function Index() {
     if (v === "airing") setAiringPage(1);
     // Persist the selected section in the URL so refreshing the page keeps the same view.
     navigate({ to: "/", search: { section: v, collection: undefined, q: undefined, page: undefined, sort: undefined, genres: undefined, status: undefined, from: undefined, to: undefined, rating: undefined, kind: undefined, age: undefined, lang: v === "catalog" ? language : undefined } });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    // Section navigation should not wait for a long smooth-scroll animation.
+    window.scrollTo({ top: 0, behavior: "auto" });
   };
   useEffect(() => {
     if (telegramDetectionComplete && view === "support" && !isTelegramMiniApp) {

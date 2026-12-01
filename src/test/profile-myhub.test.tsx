@@ -222,9 +222,10 @@ describe("Profile and My library pages", () => {
     expect(await screen.findByRole("switch", { name: "Закрытый профиль" })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByText("Ваш профиль не виден в общем поиске и недоступен для общего просмотра.")).toBeInTheDocument();
     const closedSwitch = screen.getByRole("switch", { name: "Закрытый профиль" });
+    expect(closedSwitch).toHaveClass("bg-white/20");
     fireEvent.click(closedSwitch);
     expect(screen.getByRole("switch", { name: "Публичный профиль" })).toHaveAttribute("aria-checked", "true");
-    expect(visibilitySwitch).toHaveClass("duration-300", "ease-in-out");
+    expect(visibilitySwitch).toHaveClass("duration-300", "ease-in-out", "bg-[#FF5738]");
     const thumb = visibilitySwitch.querySelector("span");
     expect(thumb).toHaveClass("left-1", "translate-x-6");
     expect(thumb).not.toHaveClass("translate-x-7");

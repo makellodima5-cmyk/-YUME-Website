@@ -1,6 +1,6 @@
 {
   "name": "tanstack_start_ts",
-  "version": "0.3.91",
+  "version": "0.3.92",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -18,7 +18,8 @@
   },
   "overrides": {
     "cross-spawn": "7.1.2",
-    "rolldown": "1.2.1"
+    "rolldown": "1.2.1",
+    "ws": "8.23.1"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
