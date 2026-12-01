@@ -83,7 +83,7 @@ function youtubeVideoId(value: string | null | undefined): string | null {
 }
 
 
-function trailerEmbedUrl(value: string | null | undefined): string | null {
+export function trailerEmbedUrl(value: string | null | undefined): string | null {
   if (!value?.trim()) return null;
   try {
     const url = new URL(value.trim().startsWith("//") ? "https:" + value.trim() : value.trim());
@@ -101,7 +101,7 @@ function trailerEmbedUrl(value: string | null | undefined): string | null {
   } catch { return null; }
 }
 
-async function fetchLinkedAnimeTrailer(animeId: number): Promise<string | null> {
+export async function fetchLinkedAnimeTrailer(animeId: number): Promise<string | null> {
   try {
     const response = await fetch("https://shikimori.io/api/animes/" + animeId + "/videos", {
       headers: { Accept: "application/json", "User-Agent": "YUBERA/1.0 (+https://yubera.app)" },
@@ -110,8 +110,8 @@ async function fetchLinkedAnimeTrailer(animeId: number): Promise<string | null> 
     if (!response.ok) return null;
     const videos = await response.json() as ShikimoriVideo[];
     if (!Array.isArray(videos)) return null;
-    const trailer = videos.find((video) => ["pv", "trailer", "teaser"].includes((video.kind ?? "").toLowerCase()))
-      ?? videos.find((video) => Boolean(video.player_url || video.url));
+    const trailer = videos.find((video) => ["pv", "trailer", "teaser"].includes((video.kind ?? "").toLowerCase())
+      || /\\b(pv|trailer|teaser)\\b/i.test(video.name ?? ""));
     return trailerEmbedUrl(trailer?.player_url || trailer?.url);
   } catch { return null; }
 }
