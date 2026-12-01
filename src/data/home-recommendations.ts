@@ -6,6 +6,7 @@ export const HOME_RECOMMENDATIONS_TTL_MS = 24 * 60 * 60 * 1000;
 
 type Snapshot = {
   updatedAt: number;
+  recommendationDay: string;
   historySignature: string;
   animeIds: string[];
 };
@@ -46,15 +47,22 @@ function isOngoingOrUpcoming(anime: Anime): boolean {
 }
 
 function fullyCompletedAnimeIds(progress: PlaybackProgressEntry[], catalog: Anime[]): Set<string> {
-  const completedByAnime = new Map<string, number>();
+  const completedByAnime = new Map<string, Set<number>>();
   for (const entry of progress) {
-    if (!entry.completed) continue;
-    completedByAnime.set(entry.animeId, Math.max(completedByAnime.get(entry.animeId) ?? 0, entry.episode));
+    if (!entry.completed || !Number.isInteger(entry.episode) || entry.episode < 1) continue;
+    const episodes = completedByAnime.get(entry.animeId) ?? new Set<number>();
+    episodes.add(entry.episode);
+    completedByAnime.set(entry.animeId, episodes);
   }
   return new Set(catalog.filter((anime) => {
     const total = anime.episodes;
     if (!Number.isFinite(total) || total <= 0 || isOngoingOrUpcoming(anime)) return false;
-    return (completedByAnime.get(anime.id) ?? 0) >= total;
+    const episodes = completedByAnime.get(anime.id);
+    if (!episodes || episodes.size < total) return false;
+    for (let episode = 1; episode <= total; episode += 1) {
+      if (!episodes.has(episode)) return false;
+    }
+    return true;
   }).map((anime) => anime.id));
 }
 
@@ -110,7 +118,8 @@ export function buildHomeRecommendations(catalog: Anime[], progress: PlaybackPro
 
 export function getHomeRecommendations(catalog: Anime[], progress: PlaybackProgressEntry[], now = Date.now()): Anime[] {
   const signature = historySignature(progress, catalog);
-  const dailySeed = stableHash(new Date(now).toISOString().slice(0, 10) + "|" + signature);
+  const recommendationDay = new Date(now).toISOString().slice(0, 10);
+  const dailySeed = stableHash(recommendationDay + "|" + signature);
   const fresh = () => buildHomeRecommendations(catalog, progress, dailySeed);
   if (typeof window === "undefined") return fresh();
   try {
@@ -118,6 +127,7 @@ export function getHomeRecommendations(catalog: Anime[], progress: PlaybackProgr
     if (raw) {
       const snapshot = JSON.parse(raw) as Snapshot;
       const isValid = Number.isFinite(snapshot.updatedAt)
+        && snapshot.recommendationDay === recommendationDay
         && snapshot.historySignature === signature
         && Array.isArray(snapshot.animeIds)
         && snapshot.updatedAt <= now
@@ -125,12 +135,17 @@ export function getHomeRecommendations(catalog: Anime[], progress: PlaybackProgr
       if (isValid) {
         const byId = new Map(catalog.map((anime) => [anime.id, anime]));
         const cached = snapshot.animeIds.map((id) => byId.get(id)).filter((anime): anime is Anime => Boolean(anime));
-        if (cached.length === snapshot.animeIds.length && cached.length > 0) return cached;
+        const eligibleIds = new Set(selectPool(catalog, progress, dailySeed).map((anime) => anime.id));
+        const cacheContainsOnlyEligible = cached.length === snapshot.animeIds.length
+          && cached.length > 0
+          && cached.every((anime) => eligibleIds.has(anime.id));
+        if (cacheContainsOnlyEligible) return cached;
       }
     }
     const selected = fresh();
     window.localStorage.setItem(HOME_RECOMMENDATIONS_STORAGE_KEY, JSON.stringify({
       updatedAt: now,
+      recommendationDay,
       historySignature: signature,
       animeIds: selected.map((anime) => anime.id),
     } satisfies Snapshot));
