@@ -159,6 +159,11 @@ export function HomeExperience({
             ))}
           </div>
         </HomeSection>
+        <button type="button" onClick={onRandomAnime} className="yubera-home-random-banner" aria-label={ru ? "Случайное аниме — подобрать тайтл" : "Random anime — pick a title"}>
+          <span className="yubera-home-random-icon"><Dices aria-hidden="true" /></span>
+          <span className="yubera-home-random-copy"><strong>{ru ? "Случайное аниме" : "Random anime"}</strong><span>{ru ? "Подобрать тайтл" : "Pick a title"}</span></span>
+          <ChevronRight className="yubera-home-random-arrow" aria-hidden="true" />
+        </button>
       </div>
     </main>
   );
