@@ -87,15 +87,15 @@ function trailerEmbedUrl(value: string | null | undefined): string | null {
   if (!value?.trim()) return null;
   try {
     const url = new URL(value.trim().startsWith("//") ? "https:" + value.trim() : value.trim());
-    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
     const youtubeId = youtubeVideoId(url.toString());
     if (youtubeId) return "https://www.youtube-nocookie.com/embed/" + youtubeId + "?rel=0";
     if (host === "rutube.ru" || host === "m.rutube.ru") {
-      const id = /\\/(?:video|play\\/embed)\\/([a-f0-9]+)/i.exec(url.pathname)?.[1];
+      const id = /\/(?:video|play\/embed)\/([a-f0-9]+)/i.exec(url.pathname)?.[1];
       return id ? "https://rutube.ru/play/embed/" + id : null;
     }
     if (["vk.com", "vkvideo.ru", "vk.ru"].includes(host) && (url.pathname.includes("video_ext.php") || url.pathname.startsWith("/video"))) return url.toString();
-    if (host === "player.vimeo.com" && /^\\/video\\/\\d+/.test(url.pathname)) return url.toString();
+    if (host === "player.vimeo.com" && /^\/video\/\d+/.test(url.pathname)) return url.toString();
     return null;
   } catch { return null; }
 }
