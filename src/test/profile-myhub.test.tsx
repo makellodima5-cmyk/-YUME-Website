@@ -224,7 +224,8 @@ describe("Profile and My library pages", () => {
     const closedSwitch = screen.getByRole("switch", { name: "Закрытый профиль" });
     fireEvent.click(closedSwitch);
     expect(screen.getByRole("switch", { name: "Публичный профиль" })).toHaveAttribute("aria-checked", "true");
-    expect(visibilitySwitch).toHaveClass("duration-300", "ease-in-out");
+    expect(visibilitySwitch).toHaveClass("duration-300", "ease-in-out", "bg-[#FF5738]");
+    expect(closedSwitch).toHaveClass("bg-white/20");
     const thumb = visibilitySwitch.querySelector("span");
     expect(thumb).toHaveClass("left-1", "translate-x-6");
     expect(thumb).not.toHaveClass("translate-x-7");
