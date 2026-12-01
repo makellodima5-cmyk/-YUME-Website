@@ -70,8 +70,9 @@ function historySignature(progress: PlaybackProgressEntry[], catalog: Anime[]): 
   const byId = new Map(catalog.map((anime) => [anime.id, anime]));
   const completedEntries = progress.filter((entry) => entry.completed && byId.has(entry.animeId));
   const genreCounts = new Map<string, number>();
-  for (const entry of completedEntries) {
-    for (const genre of byId.get(entry.animeId)?.genres ?? []) {
+  const completedAnimeIds = new Set(completedEntries.map((entry) => entry.animeId));
+  for (const animeId of completedAnimeIds) {
+    for (const genre of byId.get(animeId)?.genres ?? []) {
       const normalized = genre.trim().toLocaleLowerCase();
       if (normalized) genreCounts.set(normalized, (genreCounts.get(normalized) ?? 0) + 1);
     }
@@ -86,9 +87,9 @@ function selectPool(catalog: Anime[], progress: PlaybackProgressEntry[], seed: n
   const fullyCompleted = fullyCompletedAnimeIds(progress, catalog);
   const eligible = catalog.filter((anime) => anime.id !== "" && !fullyCompleted.has(anime.id) && anime.kodikAvailable !== false);
   const watchedGenres = new Map<string, number>();
-  for (const entry of progress) {
-    if (!entry.completed) continue;
-    const anime = catalog.find((item) => item.id === entry.animeId);
+  const completedAnimeIds = new Set(progress.filter((entry) => entry.completed).map((entry) => entry.animeId));
+  for (const animeId of completedAnimeIds) {
+    const anime = catalog.find((item) => item.id === animeId);
     for (const genre of anime?.genres ?? []) {
       const normalized = genre.trim().toLocaleLowerCase();
       if (normalized) watchedGenres.set(normalized, (watchedGenres.get(normalized) ?? 0) + 1);
