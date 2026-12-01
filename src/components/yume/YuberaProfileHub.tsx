@@ -297,10 +297,12 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       setLikeBusyCollectionId(null);
     }
   };
-  const publicCollectionRow = (item: Collection) => (
+  const publicCollectionRow = (item: Collection) => {
+    const poster = (item.animeIds ?? []).map(id => animeList.find(anime => anime.id === id)).find((anime): anime is Anime => Boolean(anime?.posterUrl));
+    return (
     <div key={item.id} className="flex items-center gap-3 border-b border-white/5 py-3 last:border-0">
       <button type="button" onClick={() => void openCollection(item, false)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-white/5">{collectionPosterById[item.id] ? <PosterArt anime={collectionPosterById[item.id]} className="h-full w-full object-cover"/> : <span className="grid h-full w-full place-items-center text-white/25"><Layers3 className="h-6 w-6" /></span>}
+        <span className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-white/5">{poster ? <PosterArt anime={poster} className="h-full w-full object-cover"/> : <span className="grid h-full w-full place-items-center text-white/25"><Layers3 className="h-6 w-6" /></span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-white">{item.title}</span>
@@ -313,7 +315,8 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
         <span>{item.like_count}</span>
       </button>
     </div>
-  );
+    );
+  };
 
   const saveProfile = async () => {
     const result = await request({ action: "profile.update", bio, visibility, avatarFrame: frame, ...(avatarUploadDataUrl ? { avatarDataUrl: avatarUploadDataUrl } : {}) });
