@@ -381,7 +381,6 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     setVisibility(profileFormInitial.visibility);
     setFrame(profileFormInitial.frame);
     setAvatarUploadDataUrl(profileFormInitial.avatarDataUrl);
-    setAvatarUploadDataUrl(profileFormInitial.avatarDataUrl);
     changeScreen("home");
   };
 
