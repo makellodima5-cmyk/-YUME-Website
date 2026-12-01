@@ -5,7 +5,7 @@ import {
   isAdminNotificationJob,
 } from "@/data/admin-notification-queue.server";
 
-function createDatabase(options: { notice?: boolean; targetCount?: number; deliveryCount?: number; leaseChanges?: number; botActive?: number } = {}) {
+function createDatabase(options: { notice?: boolean; targetCount?: number; deliveryCount?: number; leaseChanges?: number; botActive?: number; targetUrl?: string } = {}) {
   const sql: string[] = [];
   const binds: unknown[][] = [];
   const db = {
@@ -19,7 +19,7 @@ function createDatabase(options: { notice?: boolean; targetCount?: number; deliv
             return (options.notice === false ? null : {
               title: "Обновление Yubera",
               body: "Появилась важная новость",
-              target_url: "/",
+              target_url: options.targetUrl ?? "/",
             }) as T | null;
           }
           if (query.includes("SELECT d.chat_id,d.status")) {
@@ -141,6 +141,23 @@ describe("admin Telegram notification Queue", () => {
     expect(payload.reply_markup.inline_keyboard[0][0].web_app.url).toBe("https://yume.example/");
     expect(sql.some(query => query.includes("SET status='sent'"))).toBe(true);
     expect(msg.state().acked).toBe(true);
+  });
+
+  it("sends external HTTPS notification targets as ordinary Telegram URL buttons", async () => {
+    const { db } = createDatabase({ targetUrl: "https://t.me/Yubera_fandom" });
+    const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ ok: true, result: { message_id: 43 } }));
+    vi.stubGlobal("fetch", fetch);
+    const msg = queueMessage({ type: "admin_notification_delivery", notificationId: "notice-1", userId: "user-1" });
+    await handleAdminNotificationQueue({ messages: [msg.message] }, {
+      YUME_DB: db,
+      TELEGRAM_BOT_TOKEN: "test-token",
+      SITE_URL: "https://yume.example",
+    });
+    const payload = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
+    expect(payload.reply_markup.inline_keyboard[0][0]).toEqual({
+      text: "Открыть ссылку",
+      url: "https://t.me/Yubera_fandom",
+    });
   });
 
   it("deactivates blocked bots and records blocked deliveries", async () => {
