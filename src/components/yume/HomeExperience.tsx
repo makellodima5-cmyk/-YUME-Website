@@ -6,7 +6,7 @@ import { displayAnimeTitle, displayAnimeKind, useYumePreferences, type Translati
 import { PosterArt } from "./Poster";
 import type { View } from "./Header";
 import { matchesCollectionGenres } from "@/data/catalog-utils";
-import { readPlaybackProgress, PLAYBACK_PROGRESS_UPDATED_EVENT, type PlaybackProgressEntry } from "@/data/playback-progress";
+import { readPlaybackProgress, PLAYBACK_PROGRESS_UPDATED_EVENT } from "@/data/playback-progress";
 import { getHomeRecommendations } from "@/data/home-recommendations";
 import { HomeRecommendationCarousel } from "./HomeRecommendationCarousel";
 
