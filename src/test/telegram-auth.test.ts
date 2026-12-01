@@ -187,9 +187,10 @@ describe("Telegram Mini App initData validation", () => {
       expect(payload.user?.createdAt).toBe("2026-10-24 09:15:00");
       expect(payload.user?.photoUrl).toBe("https://t.me/i/userpic/320/yume.jpg");
       expect(response.headers.get("set-cookie")).toContain("__Host-yume-session=");
-      expect(db.executed.some((statement) =>
-        statement.sql.includes("UPDATE yume_users") && statement.values.length === 11,
-      )).toBe(true);
+      const profileUpdate = db.executed.find(statement => statement.sql.includes("UPDATE yume_users"));
+      expect(profileUpdate?.values).toHaveLength(11);
+      expect(profileUpdate?.sql).toContain("telegram_photo_url = ?");
+      expect(profileUpdate?.sql).not.toContain("COALESCE(?, telegram_photo_url)");
     } finally {
       delete cloudflareEnv.YUME_DB;
       delete cloudflareEnv.TELEGRAM_BOT_TOKEN;
