@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchLinkedAnimeTrailer } from "@/routes/api.news";
+import { fetchLinkedAnimeTrailer } from "@/data/shikimori-trailer.shared";
 
 afterEach(() => {
   vi.unstubAllGlobals();
