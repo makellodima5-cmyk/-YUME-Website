@@ -71,7 +71,7 @@ describe("News article navigation", () => {
   it("embeds a Shikimori trailer link in the news article player when present", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).includes("?id=")) return jsonResponse({
-        id: article.id, bodyHtml: "<p>Full article</p>", bodyText: "", youtubeVideoId: "dQw4w9WgXcQ", youtubeEmbedInBody: false,
+        id: article.id, bodyHtml: "<p>Full article</p>", bodyText: "", youtubeVideoId: "dQw4w9WgXcQ", youtubeEmbedInBody: false, trailerEmbedUrl: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0",
       });
       return jsonResponse({ articles: [article] });
     }));
@@ -80,6 +80,21 @@ describe("News article navigation", () => {
     const player = await screen.findByTitle("YouTube trailer");
     expect(player).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0");
     expect(player).toHaveAttribute("allowfullscreen");
+  });
+
+
+  it("renders a trailer player using the embed URL supplied by Shikimori", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("?id=")) return jsonResponse({
+        id: article.id, bodyHtml: "<p>Full article</p>", bodyText: "", youtubeVideoId: null, youtubeEmbedInBody: false,
+        trailerEmbedUrl: "https://rutube.ru/play/embed/0123456789abcdef0123456789abcdef",
+      });
+      return jsonResponse({ articles: [article] });
+    }));
+    render(<YumePreferencesProvider><News animeList={[]} /></YumePreferencesProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /Тестовая публикация/ }));
+    const player = await screen.findByTitle("YouTube trailer");
+    expect(player).toHaveAttribute("src", "https://rutube.ru/play/embed/0123456789abcdef0123456789abcdef");
   });
 
   it("does not render a video player when a news article has no trailer link", async () => {
