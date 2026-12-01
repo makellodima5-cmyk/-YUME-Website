@@ -142,9 +142,11 @@ describe("YUBERA community foundation", () => {
     expect(server).toContain("FROM yume_saved_anime WHERE user_id=? AND list_type='watchlist'");
     expect(server).toContain("FROM yume_view_history WHERE user_id=?");
     expect(server).toContain("stats: isOwner ?");
-    expect(component).toContain("profile.stats?.favorites");
-    expect(component).toContain("profile.stats?.watchlist");
-    expect(component).toContain("profile.stats?.history");
+    expect(component).not.toContain("profile.stats?.favorites");
+    expect(component).not.toContain("profile.stats?.watchlist");
+    expect(component).not.toContain("profile.stats?.history");
+    expect(component).toContain("collections.reduce((sum,item)=>sum+(item.animeIds?.length ?? item.title_count),0)");
+    expect(component).toContain("collections.reduce((sum,item)=>sum+item.like_count,0)");
   });
 
   it("keeps donation checkout off the informational support-status screen", async () => {
