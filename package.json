@@ -17,6 +17,7 @@
     "cf-typegen": "npx --yes wrangler@4 types"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
     "rolldown": "1.2.1"
   },
   "dependencies": {
