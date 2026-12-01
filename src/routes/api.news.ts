@@ -19,11 +19,15 @@ type ShikimoriTopic = {
   } | null;
 };
 
+
+type ShikimoriVideo = { url?: string | null; player_url?: string | null; hosting?: string | null; kind?: string | null; name?: string | null };
+
 type NewsResponse = { articles: YuberaNewsArticle[]; source: "Shikimori"; limited: true; updatedAt: string };
 
 const CACHE_KEY = "news:forum:page-1:limit-30";
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const ARTICLE_CACHE_TTL_MS = 60 * 60 * 1000;
+const ARTICLE_CACHE_VERSION = "v2";
 const UPSTREAM_TIMEOUT_MS = 8000;
 const SUMMARY_LIMIT = 520;
 
@@ -76,6 +80,39 @@ function youtubeVideoId(value: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+
+function trailerEmbedUrl(value: string | null | undefined): string | null {
+  if (!value?.trim()) return null;
+  try {
+    const url = new URL(value.trim().startsWith("//") ? "https:" + value.trim() : value.trim());
+    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    const youtubeId = youtubeVideoId(url.toString());
+    if (youtubeId) return "https://www.youtube-nocookie.com/embed/" + youtubeId + "?rel=0";
+    if (host === "rutube.ru" || host === "m.rutube.ru") {
+      const id = /\\/(?:video|play\\/embed)\\/([a-f0-9]+)/i.exec(url.pathname)?.[1];
+      return id ? "https://rutube.ru/play/embed/" + id : null;
+    }
+    if (["vk.com", "vkvideo.ru", "vk.ru"].includes(host) && (url.pathname.includes("video_ext.php") || url.pathname.startsWith("/video"))) return url.toString();
+    if (host === "player.vimeo.com" && /^\\/video\\/\\d+/.test(url.pathname)) return url.toString();
+    return null;
+  } catch { return null; }
+}
+
+async function fetchLinkedAnimeTrailer(animeId: number): Promise<string | null> {
+  try {
+    const response = await fetch("https://shikimori.io/api/animes/" + animeId + "/videos", {
+      headers: { Accept: "application/json", "User-Agent": "YUBERA/1.0 (+https://yubera.app)" },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+    const videos = await response.json() as ShikimoriVideo[];
+    if (!Array.isArray(videos)) return null;
+    const trailer = videos.find((video) => ["pv", "trailer", "teaser"].includes((video.kind ?? "").toLowerCase()))
+      ?? videos.find((video) => Boolean(video.player_url || video.url));
+    return trailerEmbedUrl(trailer?.player_url || trailer?.url);
+  } catch { return null; }
 }
 
 function extractYoutubeVideo(html: string): { id: string | null; embedded: boolean } {
@@ -132,19 +169,23 @@ async function fetchShikimoriTopic(id: number): Promise<ShikimoriTopic> {
 }
 
 async function loadNewsArticle(id: number): Promise<YuberaNewsArticleDetails> {
-  const cacheKey = `news:article:${id}`;
+  const cacheKey = `news:article:${ARTICLE_CACHE_VERSION}:${id}`;
   const cached = await readShikimoriSharedCache<YuberaNewsArticleDetails>(cacheKey);
   if (cached) return cached;
   const topic = await fetchShikimoriTopic(id);
   const bodyHtml = typeof topic.html_body === "string" ? topic.html_body : "";
   const bodyText = plainText(topic.body, 100000);
   const video = extractYoutubeVideo(bodyHtml + " " + (topic.body ?? ""));
+  const linkedId = Number(topic.linked_id ?? topic.linked?.id);
+  const hasLinkedAnime = Number.isSafeInteger(linkedId) && linkedId > 0 && (topic.linked_type ?? "").toLowerCase() === "anime";
+  const trailerUrl = video.id ? "https://www.youtube-nocookie.com/embed/" + video.id + "?rel=0" : (hasLinkedAnime ? await fetchLinkedAnimeTrailer(linkedId) : null);
   const detail: YuberaNewsArticleDetails = {
     id,
     bodyHtml,
     bodyText,
     youtubeVideoId: video.id,
     youtubeEmbedInBody: video.embedded,
+    trailerEmbedUrl: trailerUrl,
   };
   await writeShikimoriSharedCache(cacheKey, detail, ARTICLE_CACHE_TTL_MS);
   return detail;
@@ -190,7 +231,7 @@ async function handleNews(request: Request): Promise<Response> {
     try {
       return json(await loadNewsArticle(id));
     } catch {
-      const stale = await readShikimoriSharedCache<YuberaNewsArticleDetails>(`news:article:${id}`);
+      const stale = await readShikimoriSharedCache<YuberaNewsArticleDetails>(`news:article:${ARTICLE_CACHE_VERSION}:${id}`);
       if (stale) return json(stale);
       return json({ error: "news_article_temporarily_unavailable" }, 503);
     }
