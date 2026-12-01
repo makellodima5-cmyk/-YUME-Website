@@ -16,6 +16,7 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   const [activeIndex, setActiveIndex] = useState(0);
   const [screenshots, setScreenshots] = useState<Record<string, Screenshot[]>>({});
   const requestedIds = useRef(new Set<string>());
+  const pauseAutoAdvance = useRef(false);
 
   useEffect(() => {
     items.forEach((anime) => {
@@ -57,6 +58,15 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   const scrollToCard = (index: number) => {
     cardRefs.current[index]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
   };
+
+  useEffect(() => {
+    if (items.length < 2) return;
+    const timer = window.setInterval(() => {
+      if (pauseAutoAdvance.current || document.visibilityState !== "visible") return;
+      scrollToCard((activeIndex + 1) % items.length);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [activeIndex, items.length]);
 
   if (!items.length) return null;
   return (

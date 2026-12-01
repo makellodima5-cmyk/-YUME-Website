@@ -2022,13 +2022,13 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
   scroll-snap-type:x mandatory;
   scroll-behavior:smooth;
   scrollbar-width:none;
-  padding:4px max(12px,calc((100% - min(78vw,460px))/2)) 10px;
+  padding:4px max(12px,calc((100% - min(84vw,500px))/2)) 10px;
 }
 .yubera-home-recommendations-track::-webkit-scrollbar { display:none; }
 .yubera-home-recommendation-card {
   position:relative;
   isolation:isolate;
-  flex:0 0 min(78vw,460px);
+  flex:0 0 min(84vw,500px);
   aspect-ratio:2.15/1;
   overflow:hidden;
   scroll-snap-align:center;
@@ -2079,7 +2079,7 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 .yubera-home-recommendation-dots button { width:6px;height:6px;border-radius:99px;background:var(--muted-foreground);opacity:.38;transition:width 180ms ease,opacity 180ms ease,background 180ms ease; }
 .yubera-home-recommendation-dots button[aria-current="true"] { width:9px;height:9px;background:var(--primary);opacity:1; }
 @media(max-width:420px) {
-  .yubera-home-recommendation-card { flex-basis:78vw;border-radius:17px; }
+  .yubera-home-recommendation-card { flex-basis:84vw;border-radius:17px; }
   .yubera-home-recommendation-badge { left:9px;top:9px;padding:4px 8px;font-size:10px; }
   .yubera-home-recommendation-copy { left:10px;right:52px;bottom:10px; }
   .yubera-home-recommendation-play { right:9px;bottom:10px;width:36px;height:36px; }
