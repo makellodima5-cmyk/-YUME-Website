@@ -229,7 +229,7 @@ describe("Profile and My library pages", () => {
     const thumb = visibilitySwitch.querySelector("span");
     expect(thumb).toHaveClass("left-1", "translate-x-6");
     expect(thumb).not.toHaveClass("translate-x-7");
-    fireEvent.click(screen.getByRole("button", { name: "Публичный профиль" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Публичный профиль" }));
     expect(screen.getByRole("switch", { name: "Закрытый профиль" })).toHaveAttribute("aria-checked", "false");
 
     expect(container.querySelector('img[src="https://telegram.example/avatar.jpg"]')).toBeInTheDocument();
