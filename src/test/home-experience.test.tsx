@@ -93,4 +93,11 @@ describe("YUBERA home recommendations", () => {
     renderHome([]);
     expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();
   });
+  it("opens the random anime screen from the home banner", () => {
+    const onRandomAnime = vi.fn();
+    renderHome([makeAnime("1", "Первое аниме")], vi.fn(), onRandomAnime);
+    fireEvent.click(screen.getByRole("button", { name: "Случайное аниме — подобрать тайтл" }));
+    expect(onRandomAnime).toHaveBeenCalledTimes(1);
+  });
+
 });
