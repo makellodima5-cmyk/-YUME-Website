@@ -1,7 +1,7 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
 import { isTelegramAdminIdAllowed } from "@/lib/admin-access";
-import { normalizeInternalRedirect } from "@/lib/request-security";
+import { normalizeNotificationTarget } from "@/lib/request-security";
 
 type Env = Record<string, unknown> & {
   YUME_DB?: unknown;
@@ -109,7 +109,7 @@ export async function handleAdminNotifications(request: Request) {
     }
     let target: string | null = null;
     if (targetUrl !== undefined && targetUrl !== null && targetUrl !== "") {
-      target = normalizeInternalRedirect(targetUrl);
+      target = normalizeNotificationTarget(targetUrl);
       if (!target) return json({ error: "invalid_target_url" }, 400);
     }
 
