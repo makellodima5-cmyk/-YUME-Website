@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 describe("catalog route icon imports", () => {
   it("imports every Lucide icon used by the catalog UI", () => {
     const source = readFileSync("src/routes/index.tsx", "utf8");
-    const imports = source.match(/import\\s*\\{([^}]+)\\}\\s*from\\s*["']lucide-react["']/s)?.[1] ?? "";
-    const importedIcons = new Set(imports.split(",").map((name) => name.trim().split(/\\s+as\\s+/).pop()));
+    const imports = source.match(/import\s*\{([^}]+)\}\s*from\s*["']lucide-react["']/s)?.[1] ?? "";
+    const importedIcons = new Set(imports.split(",").map((name) => name.trim().split(/\s+as\s+/).pop()));
     const catalogStart = source.indexOf('view === "catalog" ? (');
     const catalogEnd = source.indexOf(') : view === "collections"', catalogStart);
     const catalogMarkup = source.slice(catalogStart, catalogEnd < 0 ? undefined : catalogEnd);
