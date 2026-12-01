@@ -178,7 +178,7 @@ async function loadNewsArticle(id: number): Promise<YuberaNewsArticleDetails> {
   const video = extractYoutubeVideo(bodyHtml + " " + (topic.body ?? ""));
   const linkedId = Number(topic.linked_id ?? topic.linked?.id);
   const hasLinkedAnime = Number.isSafeInteger(linkedId) && linkedId > 0 && (topic.linked_type ?? "").toLowerCase() === "anime";
-  const trailerUrl = video.id ? "https://www.youtube-nocookie.com/embed/" + video.id + "?rel=0" : (hasLinkedAnime ? await fetchLinkedAnimeTrailer(linkedId) : null);
+  const trailerUrl = video.id && !video.embedded ? "https://www.youtube-nocookie.com/embed/" + video.id + "?rel=0" : (!video.embedded && hasLinkedAnime ? await fetchLinkedAnimeTrailer(linkedId) : null);
   const detail: YuberaNewsArticleDetails = {
     id,
     bodyHtml,
