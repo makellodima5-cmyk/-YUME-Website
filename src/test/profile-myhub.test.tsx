@@ -224,6 +224,7 @@ describe("Profile and My library pages", () => {
     const closedSwitch = screen.getByRole("switch", { name: "Закрытый профиль" });
     fireEvent.click(closedSwitch);
     expect(screen.getByRole("switch", { name: "Публичный профиль" })).toHaveAttribute("aria-checked", "true");
+    expect(visibilitySwitch).toHaveClass("duration-300", "ease-in-out");
     fireEvent.click(screen.getByRole("switch", { name: "Публичный профиль" }));
     expect(screen.getByRole("switch", { name: "Закрытый профиль" })).toHaveAttribute("aria-checked", "false");
     const uploadButton = await screen.findByRole("button", { name: "Загрузить" });
