@@ -1328,7 +1328,7 @@ function Index() {
   const [newReleasesPage, setNewReleasesPage] = useState(1);
   const [announcementsPage, setAnnouncementsPage] = useState(1);
   const [airingPage, setAiringPage] = useState(1);
-  const [collection, setCollection] = useState<string | null>(null);
+  const [collection, setCollection] = useState<string | null>(urlCollection ?? null);
 
   useEffect(() => {
     try { clearAnimeNavigationOrigin(window.sessionStorage); } catch { /* Storage can be unavailable in restricted browser contexts. */ }
@@ -1394,6 +1394,7 @@ function Index() {
       setCatalogPage(1);
     }
     // Re-tapping the Catalog tab clears its query and returns to the full catalog.
+    if (v === "collections") setCollection(null);
     if (v === "catalog") {
       setCatalogQuery("");
       setCatalogPage(1);
@@ -1624,7 +1625,7 @@ function Index() {
     setCatalogPage(1);
     writeCatalogUrl({ page: 1, genres: undefined, status: undefined, from: undefined, to: undefined, rating: undefined, kind: undefined, age: undefined });
   };
-  const activeCollection = COLLECTIONS.find((c) => c.id === urlCollection);
+  const activeCollection = COLLECTIONS.find((c) => c.id === collection);
   const activeCollectionAnime = activeCollection ? ANIME : [];
   const totalCollectionTitles = activeCollection ? initialCatalogTotal : 0;
   const totalCollectionPages = getCatalogPageCount(totalCollectionTitles, 20);
