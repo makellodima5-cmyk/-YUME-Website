@@ -422,13 +422,13 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     return (
       <div
         key={item.id}
-        className={`yubera-profile-collection-card relative h-[235px] ${fluid ? "w-full" : "w-[176px] shrink-0"} overflow-hidden rounded-[18px] border border-white/10 bg-[#202127]`}
+        className={`yubera-profile-collection-card relative h-[235px] ${fluid ? "w-full" : "w-[176px] shrink-0"} overflow-visible rounded-[18px] border border-white/10 bg-[#202127]`}
       >
         <button
           type="button"
           onClick={() => void openCollection(item)}
           aria-label={item.title}
-          className="yubera-profile-collection-card-main absolute inset-0 h-full w-full text-left"
+          className="yubera-profile-collection-card-main absolute inset-0 h-full w-full overflow-hidden rounded-[18px] text-left"
         >
           {poster
             ? <PosterArt anime={poster} className="absolute inset-0 h-full w-full object-cover" />
@@ -454,7 +454,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
           >•••</button>
           {menuId === item.id && <>
             <button type="button" aria-label="Закрыть меню подборки" tabIndex={-1} data-overlay-dismiss onClick={() => setMenuId(null)} className="fixed inset-0 z-30 cursor-default" />
-            <div className="absolute right-2 top-12 z-40 w-52 rounded-xl border border-white/15 bg-[#202127] p-1 shadow-2xl">
+            <div className="absolute right-2 top-12 z-40 w-[min(13rem,calc(100vw-3rem))] rounded-xl border border-white/15 bg-[#202127] p-1 shadow-2xl">
               <button type="button" onClick={() => void collectionAction({ action: "collection.pin", id: item.id, pinned: !item.is_pinned })} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5">
                 <Pin className="h-4 w-4 text-white/55" />{item.is_pinned ? "Открепить" : "Закрепить"}
               </button>
