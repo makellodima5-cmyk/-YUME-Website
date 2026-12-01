@@ -94,6 +94,18 @@ function errorRedirect(origin: string, code: string): Response {
   const url = new URL("/", origin); url.searchParams.set("section", "register"); url.searchParams.set("auth_error", code);
   return redirect(url, [clearOidcStateCookie()]);
 }
+/** Accept only a bounded HTTPS picture URL from Telegram's verified OIDC claims. */
+export function normalizeTelegramPictureUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 async function verifyIdToken(token: string, clientId: string, nonce: string): Promise<Claims | null> {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
@@ -293,15 +305,16 @@ export async function handleTelegramOidc(request: Request): Promise<Response> {
     const firstName = typeof claims.given_name === "string" ? claims.given_name.trim() : fullName.split(/\s+/)[0] || "Telegram user";
     const lastName = typeof claims.family_name === "string" ? claims.family_name.trim() : fullName.split(/\s+/).slice(1).join(" ") || null;
     const username = typeof claims.preferred_username === "string" ? claims.preferred_username.replace(/^@/, "").slice(0, 64) || null : null;
+    const photoUrl = normalizeTelegramPictureUrl(claims.picture);
     const now = new Date().toISOString();
     let userId = existing?.id;
     if (!userId) {
       userId = crypto.randomUUID();
-      await db.prepare("INSERT INTO yume_users (id, provider, provider_user_id, telegram_user_id, telegram_first_name, telegram_last_name, telegram_username, telegram_language_code, privacy_consent_at, privacy_policy_version, terms_agreed_at, terms_version) VALUES (?, 'telegram', ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)")
-        .bind(userId, telegramId, telegramId, firstName, lastName, username, now, "2026-10-24", now, "2026-10-24").run();
+      await db.prepare("INSERT INTO yume_users (id, provider, provider_user_id, telegram_user_id, telegram_first_name, telegram_last_name, telegram_username, telegram_language_code, telegram_photo_url, privacy_consent_at, privacy_policy_version, terms_agreed_at, terms_version) VALUES (?, 'telegram', ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)")
+        .bind(userId, telegramId, telegramId, firstName, lastName, username, photoUrl, now, "2026-10-24", now, "2026-10-24").run();
     } else {
-      await db.prepare("UPDATE yume_users SET telegram_first_name = ?, telegram_last_name = ?, telegram_username = ? WHERE id = ?")
-        .bind(firstName, lastName, username, userId).run();
+      await db.prepare("UPDATE yume_users SET telegram_first_name = ?, telegram_last_name = ?, telegram_username = ?, telegram_photo_url = COALESCE(?, telegram_photo_url) WHERE id = ?")
+        .bind(firstName, lastName, username, photoUrl, userId).run();
     }
     if (nativePayload) {
       if (!/^[a-f0-9]{64}$/.test(nativePayload.codeChallenge) ||
