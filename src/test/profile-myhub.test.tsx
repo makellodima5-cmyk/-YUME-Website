@@ -163,6 +163,68 @@ describe("Profile and My library pages", () => {
     expect(container.querySelector('[aria-label="Профиль пользователя"]')).toBeInTheDocument();
   });
 
+  it("uses a random poster from each collection and shows collection/title/like counts and privacy", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.6);
+    const ownedCollections = [
+      { id: "c1", title: "Первая подборка", description: "", cover_key: "YUBERA_Collection_Cover_Action.webp", is_public: 1, is_pinned: 0, title_count: 2, like_count: 4, liked: 0, animeIds: ["1", "2"] },
+      { id: "c2", title: "Скрытая подборка", description: "", cover_key: null, is_public: 0, is_pinned: 0, title_count: 1, like_count: 5, liked: 0, animeIds: ["3"] },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/api/telegram/init-data")) return jsonResponse({ authenticated: true, user: { id: "user-1", firstName: "Dima", username: "dima" } });
+      if (String(input).includes("/api/yubera/community?action=me")) return jsonResponse({
+        profile: { id: "user-1", displayName: "Dima", username: "dima", photoUrl: null, bio: "", avatarFrame: null, availableSupportFrames: [], visibility: "public", isPlus: false, followers: 0, following: 0, publicCollections: 0, publicTitles: 0, collectionLikes: 0, xp: { total: 0, level: 1, title: "Начинающий зритель", nextThreshold: 100, progress: 0 }, support: { level: 0, title: "Без статуса", asset: null }, stats: { favorites: 0, watchlist: 0, history: 0 } },
+        collections: ownedCollections,
+      });
+      return jsonResponse({ authenticated: true, items: [] });
+    }));
+    const animeList = [anime("1", "Anime One"), anime("2", "Anime Two"), anime("3", "Anime Three")].map((item) => ({ ...item, posterUrl: "https://example.com/" + item.id + ".jpg" }));
+    const { container } = render(withPreferences(<Profile animeList={animeList} onSelect={vi.fn()} onCatalog={vi.fn()} />));
+    const counterSection = await screen.findByLabelText("Счётчики профиля");
+    expect(counterSection).toHaveTextContent("2");
+    expect(counterSection).toHaveTextContent("3");
+    expect(counterSection).toHaveTextContent("9");
+    const posterIds = Array.from(container.querySelectorAll('[data-testid="poster-art"]')).map(node => node.getAttribute("data-anime-id"));
+    expect(posterIds).toEqual(["2", "3"]);
+    expect(screen.getByText("Публичная")).toBeInTheDocument();
+    expect(screen.getByText("Приватная")).toBeInTheDocument();
+    expect(container.querySelector('[aria-label="Профиль пользователя"]')).not.toHaveTextContent("yubera_banner");
+  });
+
+  it("lets a user upload a custom avatar, previews it, and saves it with the profile", async () => {
+    const postBodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 100, height: 100, close: vi.fn() })));
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64," + "a".repeat(80));
+    const profilePayload = {
+      id: "user-1", displayName: "Dima", username: "dima", photoUrl: "https://telegram.example/avatar.jpg", avatarUrl: null, avatarDataUrl: null,
+      bio: "", avatarFrame: null, availableSupportFrames: [], visibility: "public" as const, isPlus: false, followers: 0, following: 0,
+      publicCollections: 0, publicTitles: 0, collectionLikes: 0, xp: { total: 0, level: 1, title: "Начинающий зритель", nextThreshold: 100, progress: 0 }, support: { level: 0, title: "Без статуса", asset: null },
+      stats: { favorites: 0, watchlist: 0, history: 0 },
+    };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/api/telegram/init-data")) return jsonResponse({ authenticated: true, user: { id: "user-1", firstName: "Dima", username: "dima" } });
+      if (String(input).includes("/api/yubera/community?action=me")) return jsonResponse({ profile: profilePayload, collections: [] });
+      if (String(input) === "/api/yubera/community" && init?.method === "POST") {
+        postBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        return jsonResponse({ ok: true });
+      }
+      return jsonResponse({ authenticated: true, items: [] });
+    }));
+    const { container } = render(withPreferences(<Profile animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} />));
+    fireEvent.click(await screen.findByRole("button", { name: "Редактировать профиль" }));
+    const uploadButton = await screen.findByRole("button", { name: "Загрузить" });
+    expect(uploadButton).toBeInTheDocument();
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(fileInput).toBeInTheDocument();
+    const file = new File(["image bytes"], "avatar.jpg", { type: "image/jpeg" });
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+    await waitFor(() => expect(container.querySelector('img[src^="data:image/jpeg;base64,"]')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить изменения" }));
+    await waitFor(() => expect(postBodies.length).toBe(1));
+    expect(postBodies[0].avatarDataUrl).toMatch(/^data:image\/jpeg;base64,/);
+    expect(await screen.findByLabelText("Профиль пользователя")).toBeInTheDocument();
+  });
+
   it("fits the selected avatar frame to the avatar and removes the default orange outline", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).includes("/api/telegram/init-data")) {
