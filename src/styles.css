@@ -2011,7 +2011,8 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 .yubera-ai-rich-text code{font-size:.92em}
 
 /* Home recommendations carousel: screenshot-based cards with centered snapping. */
-.yubera-home-recommendations { margin-top: 0; }\n.yubera-home-recommendations > .yubera-home-section-heading { display:none; }
+.yubera-home-recommendations { margin-top: 0; }
+.yubera-home-recommendations > .yubera-home-section-heading { display:none; }
 .yubera-home-recommendations-track {
   display:flex;
   align-items:center;
