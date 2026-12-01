@@ -304,7 +304,7 @@ describe("YUBERA community foundation", () => {
     expect(edit).toContain('aria-checked={visibility === "public"}');
     expect(edit).toContain("setVisibility(current => current === \"public\" ? \"private\" : \"public\")");
     expect(edit).not.toContain("min-h-[126px]");
-    expect(edit).toContain("Никнейм и Telegram username берутся из аккаунта");
+    expect(edit).not.toContain("Никнейм и Telegram username берутся из аккаунта");
     expect(edit).toContain("Загрузить");
     expect(edit).toContain("avatarDataUrl");
     expect(edit).toContain("maxLength={250}");
