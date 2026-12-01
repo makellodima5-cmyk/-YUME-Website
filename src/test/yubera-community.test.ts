@@ -298,7 +298,9 @@ describe("YUBERA community foundation", () => {
     expect(edit).toContain("Не отображается в поиске и недоступен для общего доступа");
     expect(edit).toContain('setVisibility("public")');
     expect(edit).toContain('setVisibility("private")');
-    expect(edit).toContain("Никнейм и Telegram username берутся из аккаунта");\n    expect(edit).toContain("Загрузить");\n    expect(edit).toContain("avatarDataUrl");
+    expect(edit).toContain("Никнейм и Telegram username берутся из аккаунта");
+    expect(edit).toContain("Загрузить");
+    expect(edit).toContain("avatarDataUrl");
     expect(edit).toContain("maxLength={250}");
   });
 
