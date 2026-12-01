@@ -60,18 +60,18 @@ function fullyCompletedAnimeIds(progress: PlaybackProgressEntry[], catalog: Anim
 
 function historySignature(progress: PlaybackProgressEntry[], catalog: Anime[]): string {
   const byId = new Map(catalog.map((anime) => [anime.id, anime]));
-  const watched = progress.filter((entry) => entry.completed)
-    .map((entry) => entry.animeId)
-    .filter((id) => byId.has(id));
-  const uniqueIds = Array.from(new Set(watched)).sort();
+  const completedEntries = progress.filter((entry) => entry.completed && byId.has(entry.animeId));
   const genreCounts = new Map<string, number>();
-  for (const id of uniqueIds) {
-    for (const genre of byId.get(id)?.genres ?? []) {
+  for (const entry of completedEntries) {
+    for (const genre of byId.get(entry.animeId)?.genres ?? []) {
       const normalized = genre.trim().toLocaleLowerCase();
       if (normalized) genreCounts.set(normalized, (genreCounts.get(normalized) ?? 0) + 1);
     }
   }
-  return uniqueIds.length ? uniqueIds.join(",") + "|" + Array.from(genreCounts.entries()).sort(([a],[b]) => a.localeCompare(b)).map(([g,c]) => g + ":" + c).join(",") : "new-user";
+  const episodeKeys = completedEntries
+    .map((entry) => entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode)
+    .sort();
+  return episodeKeys.length ? episodeKeys.join(",") + "|" + Array.from(genreCounts.entries()).sort(([a],[b]) => a.localeCompare(b)).map(([g,c]) => g + ":" + c).join(",") : "new-user";
 }
 
 function selectPool(catalog: Anime[], progress: PlaybackProgressEntry[], seed: number): Anime[] {
