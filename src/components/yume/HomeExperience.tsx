@@ -86,17 +86,17 @@ export function HomeExperience({
 }: HomeExperienceProps) {
   const { language, t } = useYumePreferences();
   const ru = language === "ru";
-  const [playbackProgress, setPlaybackProgress] = useState<PlaybackProgressEntry[]>(() => readPlaybackProgress());
+  const [recommendations, setRecommendations] = useState<Anime[]>([]);
   useEffect(() => {
-    const refreshProgress = () => setPlaybackProgress(readPlaybackProgress());
-    window.addEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshProgress);
-    window.addEventListener("storage", refreshProgress);
+    const refreshRecommendations = () => setRecommendations(getHomeRecommendations(animeList, readPlaybackProgress()));
+    refreshRecommendations();
+    window.addEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshRecommendations);
+    window.addEventListener("storage", refreshRecommendations);
     return () => {
-      window.removeEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshProgress);
-      window.removeEventListener("storage", refreshProgress);
+      window.removeEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshRecommendations);
+      window.removeEventListener("storage", refreshRecommendations);
     };
-  }, []);
-  const recommendations = useMemo(() => getHomeRecommendations(animeList, playbackProgress), [animeList, playbackProgress]);
+  }, [animeList]);
   const collectionCards = useMemo(() => COLLECTIONS.slice(0, 3).map((collection) => {
     const matches = animeList.filter((anime) => matchesCollectionGenres(anime.genres, collection.genres));
     const posters = matches
