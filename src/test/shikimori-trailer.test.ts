@@ -1,8 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchLinkedAnimeTrailer } from "@/data/shikimori-trailer.shared";
+
+beforeEach(() => {
+  vi.spyOn(AbortSignal, "timeout").mockReturnValue(new AbortController().signal);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("Shikimori trailer lookup", () => {
