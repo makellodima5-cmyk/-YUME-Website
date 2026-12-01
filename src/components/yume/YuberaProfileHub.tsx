@@ -417,30 +417,69 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       changeScreen("collection-detail");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось открыть подборку"); }
   };
-  const renderCollectionPosterCard = (item: Collection, fluid = false) => {
+  const renderCollectionPosterCard = (item: Collection, fluid = false, showActions = false) => {
     const poster = collectionPosterById[item.id];
     return (
-      <button
-        type="button"
+      <div
         key={item.id}
-        onClick={() => void openCollection(item)}
-        aria-label={item.title}
-        className={`yubera-profile-collection-card relative h-[235px] ${fluid ? "w-full" : "w-[176px] shrink-0 snap-start"} overflow-hidden rounded-[18px] border border-white/10 bg-[#202127] text-left`}
+        className={`yubera-profile-collection-card relative h-[235px] ${fluid ? "w-full" : "w-[176px] shrink-0"} overflow-hidden rounded-[18px] border border-white/10 bg-[#202127]`}
       >
-        {poster
-          ? <PosterArt anime={poster} className="absolute inset-0 h-full w-full object-cover" />
-          : <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#24242b] to-[#101116] text-white/20"><Layers3 className="h-10 w-10" /></div>}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" />
-        {Boolean(item.is_pinned) && <span className="absolute right-2 top-2 rounded-full border border-white/20 bg-black/55 p-1.5 text-white"><Pin className="h-3.5 w-3.5" /></span>}
-        <span className="absolute inset-x-3 bottom-3">
-          <b className="block line-clamp-2 text-sm leading-tight text-white">{item.title}</b>
-          <span className="mt-2 flex items-center gap-1.5 text-[11px] text-white/75">
-            {item.is_public ? <Globe2 className="h-3.5 w-3.5" /> : <LockKeyhole className="h-3.5 w-3.5" />}
-            {item.is_public ? "Публичная" : "Приватная"}
+        <button
+          type="button"
+          onClick={() => void openCollection(item)}
+          aria-label={item.title}
+          className="yubera-profile-collection-card-main absolute inset-0 h-full w-full text-left"
+        >
+          {poster
+            ? <PosterArt anime={poster} className="absolute inset-0 h-full w-full object-cover" />
+            : <span className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#24242b] to-[#101116] text-white/20"><Layers3 className="h-10 w-10" /></span>}
+          <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" />
+          {Boolean(item.is_pinned) && <span className="absolute right-2 top-2 rounded-full border border-white/20 bg-black/55 p-1.5 text-white"><Pin className="h-3.5 w-3.5" /></span>}
+          <span className="absolute inset-x-3 bottom-3">
+            <b className="block line-clamp-2 text-sm leading-tight text-white">{item.title}</b>
+            <span className="mt-2 flex items-center gap-1.5 text-[11px] text-white/75">
+              {item.is_public ? <Globe2 className="h-3.5 w-3.5" /> : <LockKeyhole className="h-3.5 w-3.5" />}
+              {item.is_public ? "Публичная" : "Приватная"}
+            </span>
+            <span className="mt-1.5 flex items-center gap-1 text-xs text-[#FF704F]"><Heart className="h-3.5 w-3.5" />{item.like_count.toLocaleString("ru-RU")}</span>
           </span>
-          <span className="mt-1.5 flex items-center gap-1 text-xs text-[#FF704F]"><Heart className="h-3.5 w-3.5" />{item.like_count.toLocaleString("ru-RU")}</span>
-        </span>
-      </button>
+        </button>
+        {showActions && <>
+          <button
+            type="button"
+            onClick={() => setMenuId(menuId === item.id ? null : item.id)}
+            className="absolute right-2 top-2 z-20 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/65 text-lg font-bold text-white shadow-lg backdrop-blur-sm"
+            aria-label={"Действия подборки: " + item.title}
+            aria-expanded={menuId === item.id}
+          >•••</button>
+          {menuId === item.id && <>
+            <button type="button" aria-label="Закрыть меню подборки" tabIndex={-1} data-overlay-dismiss onClick={() => setMenuId(null)} className="fixed inset-0 z-30 cursor-default" />
+            <div className="absolute right-2 top-12 z-40 w-52 rounded-xl border border-white/15 bg-[#202127] p-1 shadow-2xl">
+              <button type="button" onClick={() => void collectionAction({ action: "collection.pin", id: item.id, pinned: !item.is_pinned })} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5">
+                <Pin className="h-4 w-4 text-white/55" />{item.is_pinned ? "Открепить" : "Закрепить"}
+              </button>
+              <div className="mx-2 h-px bg-white/10" />
+              <button type="button" onClick={() => {
+                setCollectionFormReturnScreen("collections");
+                setTitle(item.title);
+                setDescription(item.description);
+                setIsPublic(Boolean(item.is_public));
+                setCover(null);
+                setEditingCollectionId(item.id);
+                setCollectionFormInitial({ title: item.title, description: item.description, cover: null, isPublic: Boolean(item.is_public), editingCollectionId: item.id });
+                setMenuId(null);
+                changeScreen("edit-collection");
+              }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5">
+                <Pencil className="h-4 w-4 text-white/55" />Редактировать
+              </button>
+              <div className="mx-2 h-px bg-white/10" />
+              <button type="button" onClick={() => { setDeleteTarget(item); setMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-[#FF5738] hover:bg-white/5">
+                <Trash2 className="h-4 w-4" />Удалить
+              </button>
+            </div>
+          </>}
+        </>}
+      </div>
     );
   };
 
@@ -452,7 +491,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       </button>
       <button type="button" onClick={() => setMenuId(menuId === item.id ? null : item.id)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/5 text-white/70" aria-label="Действия подборки">•••</button>
       {menuId === item.id && <>
-        <button type="button" aria-label="Закрыть меню" onClick={() => setMenuId(null)} className="fixed inset-0 z-10 cursor-default" />
+        <button type="button" aria-label="Закрыть меню" onClick={() => setMenuId(null)} className="fixed inset-0 z-10 cursor-default" data-overlay-dismiss tabIndex={-1} />
         <div className="absolute right-10 top-12 z-20 w-52 rounded-xl border border-white/15 bg-[#202127] p-1 shadow-2xl">
           <button onClick={() => void collectionAction({action:"collection.pin",id:item.id,pinned:!item.is_pinned})} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5"><Pin className="h-4 w-4 text-white/55"/>{item.is_pinned ? "Открепить" : "Закрепить"}</button>
           <div className="mx-2 h-px bg-white/10" />
@@ -575,12 +614,12 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       <div className="space-y-4">
         {pinned.length > 0 && <section>
           <h3 className="mb-2 font-semibold"><Pin className="mr-2 inline h-4 w-4 text-[#FF5738]" />Закреплённые подборки <span className="float-right rounded-full bg-white/10 px-2 text-xs">{pinned.length}</span></h3>
-          <div className="grid grid-cols-2 gap-3">{pinned.map((item) => renderCollectionPosterCard(item, true))}</div>
+          <div className="grid grid-cols-2 gap-3">{pinned.map((item) => renderCollectionPosterCard(item, true, true))}</div>
         </section>}
         <section>
           <h3 className="mb-2 font-semibold"><Layers3 className="mr-2 inline h-4 w-4 text-[#FF5738]" />Остальные подборки <span className="float-right rounded-full bg-white/10 px-2 text-xs">{rest.length}</span></h3>
           {rest.length
-            ? <div className="grid grid-cols-2 gap-3">{rest.map((item) => renderCollectionPosterCard(item, true))}</div>
+            ? <div className="grid grid-cols-2 gap-3">{rest.map((item) => renderCollectionPosterCard(item, true, true))}</div>
             : <p className="rounded-2xl border border-dashed border-white/10 py-6 text-center text-sm text-white/45">{pinned.length ? "Других подборок пока нет" : "Пока нет подборок"}</p>}
         </section>
       </div>

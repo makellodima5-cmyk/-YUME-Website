@@ -90,7 +90,11 @@ describe("YUBERA collection cards", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Все подборки/ }));
     const allCollection = await screen.findByRole("button", { name: "Моя подборка" });
-    expect(allCollection.parentElement).toHaveClass("grid", "grid-cols-2");
+    expect(allCollection.parentElement?.parentElement).toHaveClass("grid", "grid-cols-2");
+    fireEvent.click(screen.getByRole("button", { name: "Действия подборки: Моя подборка" }));
+    expect(screen.getByRole("button", { name: "Закрепить" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Редактировать" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Удалить" })).toBeInTheDocument();
     const createOnAll = screen.getByRole("button", { name: "Создать подборку" });
     expect(allCollection.compareDocumentPosition(createOnAll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
