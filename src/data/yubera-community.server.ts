@@ -2,6 +2,7 @@ import { env as cloudflareEnv } from "cloudflare:workers";
 import { getAuthenticatedYumeUserId } from "@/data/telegram-auth.server";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { isTelegramAdminIdAllowed } from "@/lib/admin-access";
+import { getR2Anime } from "@/data/catalog-r2.server";
 import { YUBERA_SUPPORT_LEVELS, YUBERA_XP_LEVELS, YUBERA_XP_REWARDS, YUBERA_XP_RULES } from "@/data/yubera-config";
 
 type Statement = {
