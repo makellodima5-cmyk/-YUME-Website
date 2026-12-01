@@ -13,6 +13,9 @@ const completed = (animeId: string, episode = 1): PlaybackProgressEntry => ({
   completed: true, updatedAt: "2026-01-01T00:00:00.000Z",
 });
 
+const completedAll = (animeId: string, totalEpisodes: number): PlaybackProgressEntry[] =>
+  Array.from({ length: totalEpisodes }, (_, index) => completed(animeId, index + 1));
+
 afterEach(() => {
   window.localStorage.removeItem(HOME_RECOMMENDATIONS_STORAGE_KEY);
 });
@@ -47,7 +50,7 @@ describe("home recommendation policy", () => {
       anime("ongoing", ["Fantasy"], 8.8, 24, "Онгоинг"),
       ...Array.from({ length: 5 }, (_, index) => anime(String(index + 3), ["Fantasy"], 8.0)),
     ];
-    const recommendations = buildHomeRecommendations(catalog, [completed("finished", 12), completed("ongoing", 24)], 0);
+    const recommendations = buildHomeRecommendations(catalog, [...completedAll("finished", 12), ...completedAll("ongoing", 24)], 0);
     expect(recommendations.map(item => item.id)).not.toContain("finished");
     expect(recommendations.map(item => item.id)).toContain("ongoing");
   });
@@ -82,21 +85,18 @@ describe("home recommendation policy", () => {
     expect(recommendations[0]?.id).toBe("romance-recommendation");
   });
 
-  it("refreshes only after 24 hours or when watched-episode history changes", () => {
+  it("keeps recommendations stable within the day and refreshes when history changes", () => {
     const catalog = Array.from({ length: 8 }, (_, index) => anime(String(index + 1), ["Genre"], 8.0));
     const now = Date.parse("2026-11-30T12:00:00.000Z");
     getHomeRecommendations(catalog, [], now);
     const cached = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
-    getHomeRecommendations(catalog, [], now + HOME_RECOMMENDATIONS_TTL_MS - 1000);
+    getHomeRecommendations(catalog, [], now + 6 * 60 * 60 * 1000);
     const unchanged = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
     expect(unchanged.updatedAt).toBe(cached.updatedAt);
-    getHomeRecommendations(catalog, [], now + HOME_RECOMMENDATIONS_TTL_MS);
-    const expired = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
-    expect(expired.updatedAt).toBe(now + HOME_RECOMMENDATIONS_TTL_MS);
-    getHomeRecommendations(catalog, [completed("1")], now + HOME_RECOMMENDATIONS_TTL_MS + 1000);
+    getHomeRecommendations(catalog, [completed("1")], now + 6 * 60 * 60 * 1000 + 1000);
     const personalized = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
     expect(personalized.historySignature).not.toBe(cached.historySignature);
-    expect(personalized.updatedAt).toBe(now + HOME_RECOMMENDATIONS_TTL_MS + 1000);
+    expect(personalized.updatedAt).toBe(now + 6 * 60 * 60 * 1000 + 1000);
   });
   it("revalidates cached recommendations when catalogue availability changes", () => {
     const catalog = Array.from({ length: 7 }, (_, index) => anime(String(index + 1), ["Genre"], 8.0));
