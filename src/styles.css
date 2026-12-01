@@ -2191,3 +2191,38 @@ html[data-theme="light"] {
 [class*="to-[#FF5738]"], [class*="to-[#FF704F]"], [class*="to-[#FF6847]"], [class*="to-[#FF6245]"], [class*="to-[#ff6042]"], [class*="to-[#ff6043]"], [class*="to-[#ff6a4c]"], [class*="to-[#ff743d]"], [class*="to-[#ff783e]"], [class*="to-[#ff5a3c]"], [class*="to-[#ff5a3d]"], [class*="to-[#ff7658]"], [class*="to-[#ff7547]"], [class*="to-[#ff795b]"], [class*="to-[#ff805f]"], [class*="to-[#ff4f35]"], [class*="to-[#e94f35]"], [class*="to-[#e96a4d]"], [class*="to-[#e8402d]"], [class*="to-[#ff7a00]"], [class*="to-[#ff5d21]"] { --tw-gradient-to: var(--yubera-accent-light) var(--tw-gradient-to-position) !important; }
 [class*="bg-[#171127]"], [class*="bg-[#120C20]"], [class*="bg-[#090714]"], [class*="bg-[#0b0a19]"], [class*="bg-[#080710]"], [class*="bg-[#1b1233]"], [class*="bg-[#15102b]"], [class*="bg-[#110c25]"], [class*="bg-[#0c081b]"], [class*="bg-[#170d2b]"] { background-color: var(--yubera-bg) !important; }
 [class*="bg-[#241633]"], [class*="bg-[#2e1c3d]"], [class*="bg-[#29252f]"], [class*="bg-[#241c2c]"], [class*="bg-[#1b1920]"], [class*="bg-[#171820]"], [class*="bg-[#20212a]"], [class*="bg-[#22232b]"] { background-color: var(--yubera-card) !important; }
+
+/* Unified accent treatment for the site's shared glass surfaces and light-theme navigation. */
+.glass-liquid {
+  background: linear-gradient(135deg, rgba(255,255,255,.10) 0%, color-mix(in srgb, var(--yubera-accent) 7%, transparent) 55%, color-mix(in srgb, var(--yubera-accent-light) 5%, transparent) 100%), color-mix(in srgb, var(--yubera-surface) 82%, transparent) !important;
+  border-color: color-mix(in srgb, var(--yubera-border) 82%, white 18%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 10px 28px rgba(0,0,0,.24) !important;
+}
+.glass-active {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--yubera-accent-light) 22%, transparent), color-mix(in srgb, var(--yubera-accent) 14%, transparent)) !important;
+  border-color: color-mix(in srgb, var(--yubera-accent) 48%, transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 12px color-mix(in srgb, var(--yubera-accent) 10%, transparent) !important;
+}
+.glass-search {
+  background: linear-gradient(135deg, rgba(255,255,255,.08), color-mix(in srgb, var(--yubera-accent) 8%, transparent) 48%, color-mix(in srgb, var(--yubera-accent-light) 5%, transparent)), color-mix(in srgb, var(--yubera-bg) 80%, transparent) !important;
+  border-color: color-mix(in srgb, var(--yubera-border) 78%, white 22%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 4px 18px color-mix(in srgb, var(--yubera-accent) 7%, transparent) !important;
+}
+html[data-theme="light"] header, html[data-theme="light"] header nav button, html[data-theme="light"] header nav button.glass-active,
+html[data-theme="light"] header button[aria-label="Профиль"], html[data-theme="light"] header button[aria-label="Profile"],
+html[data-theme="light"] nav[aria-label="Основная навигация"] button, html[data-theme="light"] nav[aria-label="Main navigation"] button,
+html[data-theme="light"] nav[aria-label="Основная навигация"] button[aria-current="page"], html[data-theme="light"] nav[aria-label="Main navigation"] button[aria-current="page"] {
+  color: #34343A !important;
+}
+html[data-theme="light"] header button[aria-label="Профиль"], html[data-theme="light"] header button[aria-label="Profile"] {
+  background-color: color-mix(in srgb, var(--yubera-accent) 9%, white) !important;
+  border-color: color-mix(in srgb, var(--yubera-accent) 28%, #D8D7D5) !important;
+}
+html[data-theme="light"] header nav button.glass-active, html[data-theme="light"] nav[aria-label="Основная навигация"] button[aria-current="page"], html[data-theme="light"] nav[aria-label="Main navigation"] button[aria-current="page"] {
+  color: var(--yubera-accent-pressed) !important;
+}
+html[data-theme="light"] nav[aria-label="Основная навигация"].glass-liquid, html[data-theme="light"] nav[aria-label="Main navigation"].glass-liquid {
+  background: linear-gradient(135deg, rgba(255,255,255,.94), color-mix(in srgb, var(--yubera-accent) 6%, white) 55%, color-mix(in srgb, var(--yubera-accent-light) 5%, white)) !important;
+  border-color: color-mix(in srgb, var(--yubera-accent) 18%, #D8D7D5) !important;
+  box-shadow: 0 10px 28px rgba(40,35,30,.10) !important;
+}
