@@ -60,9 +60,12 @@ describe("home recommendation policy", () => {
     getHomeRecommendations(catalog, [], now + HOME_RECOMMENDATIONS_TTL_MS - 1000);
     const unchanged = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
     expect(unchanged.updatedAt).toBe(cached.updatedAt);
-    getHomeRecommendations(catalog, [completed("1")], now + 1000);
+    getHomeRecommendations(catalog, [], now + HOME_RECOMMENDATIONS_TTL_MS);
+    const expired = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
+    expect(expired.updatedAt).toBe(now + HOME_RECOMMENDATIONS_TTL_MS);
+    getHomeRecommendations(catalog, [completed("1")], now + HOME_RECOMMENDATIONS_TTL_MS + 1000);
     const personalized = JSON.parse(window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY) ?? "{}");
     expect(personalized.historySignature).not.toBe(cached.historySignature);
-    expect(personalized.updatedAt).toBe(now + 1000);
+    expect(personalized.updatedAt).toBe(now + HOME_RECOMMENDATIONS_TTL_MS + 1000);
   });
 });
