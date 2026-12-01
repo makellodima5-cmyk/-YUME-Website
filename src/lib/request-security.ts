@@ -56,3 +56,41 @@ export function normalizeInternalRedirect(value: unknown, maxLength = 500): stri
     return null;
   }
 }
+
+/**
+ * Notification destinations may be either an internal YUME path or an
+ * absolute HTTPS URL. External URLs are normalized and must not contain
+ * credentials, control characters, or surrounding whitespace.
+ */
+export function normalizeNotificationTarget(value: unknown, maxLength = 500): string | null {
+  const internal = normalizeInternalRedirect(value, maxLength);
+  if (internal !== null) return internal;
+
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > maxLength ||
+    value !== value.trim() ||
+    [...value].some(character => {
+      const code = character.charCodeAt(0);
+      return code <= 0x20 || code === 0x7f;
+    })
+  ) {
+    return null;
+  }
+
+  try {
+    const destination = new URL(value);
+    if (
+      destination.protocol !== "https:" ||
+      !destination.hostname ||
+      destination.username ||
+      destination.password
+    ) {
+      return null;
+    }
+    return destination.toString();
+  } catch {
+    return null;
+  }
+}

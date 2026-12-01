@@ -1,3 +1,4 @@
+import { normalizeNotificationTarget } from "@/lib/request-security";
 type Statement = {
   bind(...values: unknown[]): Statement;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
@@ -17,6 +18,7 @@ type QueueBatch = { messages: QueueMessage[] };
 type FanoutJob = { type: "admin_notification_fanout"; notificationId: string };
 type DeliveryJob = { type: "admin_notification_delivery"; notificationId: string; userId: string };
 export type AdminNotificationJob = FanoutJob | DeliveryJob;
+
 
 const PAGE_SIZE = 100;
 const RETRY_SECONDS = 30;
@@ -144,8 +146,12 @@ async function processDelivery(db: Database, env: Environment, job: DeliveryJob)
   const site = (typeof env.SITE_URL === "string" && env.SITE_URL.startsWith("https://") ? env.SITE_URL : SITE_FALLBACK).replace(/\/$/, "");
   const text = [row.title, row.body].join("\n\n").slice(0, 3900);
   let replyMarkup: Record<string, unknown> | undefined;
-  if (row.target_url && row.target_url.startsWith("/") && !row.target_url.startsWith("//")) {
-    replyMarkup = { inline_keyboard: [[{ text: "Открыть Yubera", web_app: { url: site + row.target_url } }]] };
+  const targetUrl = normalizeNotificationTarget(row.target_url);
+  if (targetUrl) {
+    const button = targetUrl.startsWith("/")
+      ? { text: "Открыть Yubera", web_app: { url: site + targetUrl } }
+      : { text: "Открыть ссылку", url: targetUrl };
+    replyMarkup = { inline_keyboard: [[button]] };
   }
   let response: Response;
   try {
