@@ -276,7 +276,9 @@ describe("YUBERA community foundation", () => {
     const tree = await readFile(resolve(process.cwd(), "docs/superpowers/plans/2026-11-12-yubera-stage-3-plan.md"), "utf8");
     expect(component).toContain('const [cover, setCover] = useState<string | null>(null)');
     expect(component).toContain("const initial = { title: \"\", description: \"\", cover: null, isPublic: true");
-    expect(component).toContain("covers.map(asset");
+    expect(component).not.toContain("covers.map(asset");
+    expect(component).not.toContain("Обложка подборки");
+    expect(component).not.toContain("Выберите изображение для подборки");
     expect(tree).toContain("Stage 3 scope");
   });
 
@@ -296,10 +298,12 @@ describe("YUBERA community foundation", () => {
     const editStart = component.indexOf('screen === "edit" &&');
     const editEnd = component.indexOf('(screen === "create" || screen === "edit-collection")', editStart);
     const edit = component.slice(editStart, editEnd);
-    expect(edit).toContain("Доступен в поиске и открыт для всех");
-    expect(edit).toContain("Не отображается в поиске и недоступен для общего доступа");
-    expect(edit).toContain('setVisibility("public")');
-    expect(edit).toContain('setVisibility("private")');
+    expect(edit).toContain("Ваш профиль виден другим пользователям и доступен в поиске.");
+    expect(edit).toContain("Ваш профиль не виден в общем поиске и недоступен для общего просмотра.");
+    expect(edit).toContain('role="switch"');
+    expect(edit).toContain('aria-checked={visibility === "public"}');
+    expect(edit).toContain("setVisibility(current => current === \"public\" ? \"private\" : \"public\")");
+    expect(edit).not.toContain("min-h-[126px]");
     expect(edit).toContain("Никнейм и Telegram username берутся из аккаунта");
     expect(edit).toContain("Загрузить");
     expect(edit).toContain("avatarDataUrl");
