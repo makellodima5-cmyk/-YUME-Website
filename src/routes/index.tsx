@@ -139,7 +139,7 @@ export const Route = createFileRoute("/")({
       };
     }
 
-    const catalog = await getShikimoriCatalog({ data: {} });
+    let catalog: Awaited<ReturnType<typeof getShikimoriCatalog>>;\n    try {\n      catalog = await getShikimoriCatalog({ data: {} });\n    } catch (error) {\n      console.error("[YUBERA] Catalogue loader failed:", error);\n      return {\n        catalogMode: "paged", anime: [], popular: [],\n        sectionFeeds: { airing: [], newReleases: [], announcements: [] },\n        catalogTotal: 0, catalogPage: 1, catalogFacets: null,\n        apiError: "Каталог временно недоступен. Попробуйте загрузить его ещё раз.",\n        catalogProgress: { status: "partial" as const, imported: 0, target: null },\n      };\n    }
     if (deps.section === "collections" && deps.collection) {
       const selectedCollection = COLLECTIONS.find((item) => item.id === deps.collection);
       if (selectedCollection) {
