@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowLeft, Bookmark, Check, ChevronRight, ChevronDown, Crown, Eye, FileText, Globe2, Heart, Image as ImageIcon, Info, Layers3, LifeBuoy, LockKeyhole, LogOut, Pencil, Pin, Plus, Search, Settings, Shield, ShieldCheck, Sparkles, Star, Trash2, Type, Users, X } from "lucide-react";
 import { TelegramStarsDonation } from "./TelegramStarsDonation";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
@@ -11,7 +11,7 @@ import { YUBERA_SUPPORT_LEVELS, YUBERA_XP_LEVELS, YUBERA_XP_REWARDS, YUBERA_XP_R
 
 type Screen = "home" | "edit" | "collections" | "collection-detail" | "create" | "edit-collection" | "friends" | "level" | "support-status" | "plus" | "public-profile" | "public-collections";
 type ProfileData = {
-  id: string; displayName: string; username: string | null; photoUrl: string | null; avatarUrl?: string | null; avatarDataUrl?: string | null; bio: string;
+  id: string; displayName: string; username: string | null; photoUrl: string | null; bio: string;
   avatarFrame: string | null; availableSupportFrames?: string[]; availableAdminFrames?: string[]; isAdmin?: boolean; visibility: "public" | "private"; isPlus: boolean; isFollowing?: boolean;
   followers: number; following: number; publicCollections: number; publicTitles: number; collectionLikes: number;
   xp: { total?: number; level: number; title: string; nextLevel?: number | null; nextTitle?: string | null; nextThreshold?: number | null; progress?: number; remaining?: number };
@@ -21,7 +21,7 @@ type ProfileData = {
 };
 type Collection = { id: string; title: string; description: string; cover_key: string | null; is_public: number; is_pinned: number; title_count: number; like_count: number; liked: number; animeIds?: string[] };
 type CollectionFormSnapshot = { title: string; description: string; cover: string | null; isPublic: boolean; editingCollectionId: string | null };
-type ProfileFormSnapshot = { bio: string; visibility: "public" | "private"; frame: string | null; avatarDataUrl: string | null };
+type ProfileFormSnapshot = { bio: string; visibility: "public" | "private"; frame: string | null };
 type Props = { animeList: Anime[]; onSelect: (anime: Anime) => void; onBack: () => void; onSettings?: () => void; settingsExpanded?: boolean; onLegal?: () => void; onAbout?: () => void; onAdmin?: () => void; onSupport?: () => void; onAccount?: () => void; onScreenChange?: (screen: Screen) => void; adminUserId?: string | null };
 
 const levelAssets = ["YUBERA_Level_01_Option_A.webp","YUBERA_Level_02.webp","YUBERA_Level_03.webp","YUBERA_Level_04.webp","YUBERA_Level_05_Transparent.webp","YUBERA_Level_06.webp","YUBERA_Level_07_Transparent.webp","YUBERA_Level_08_Transparent.webp","YUBERA_Level_09_Transparent.webp","YUBERA_Level_10_New_Design.webp"];
@@ -65,30 +65,6 @@ function AdminUserControls({user,onRefresh}:{user:{id:string;username:string;isP
   {message&&<p role="status" className="text-sm text-emerald-300">{message}</p>}{error&&<p role="alert" className="break-words text-sm text-red-300">{error}</p>}
  </div>;
 }
-async function prepareAvatarDataUrl(file: File): Promise<string> {
-  if (file.size > 2 * 1024 * 1024) throw new Error("Изображение должно быть не больше 2 МБ.");
-  if (!["image/jpeg", "image/png"].includes(file.type)) throw new Error("Выберите изображение JPG или PNG.");
-  if (typeof createImageBitmap !== "function") throw new Error("Браузер не поддерживает обработку изображения. Попробуйте другое устройство.");
-  const bitmap = await createImageBitmap(file);
-  try {
-    const sourceSize = Math.min(bitmap.width, bitmap.height);
-    const sx = Math.floor((bitmap.width - sourceSize) / 2);
-    const sy = Math.floor((bitmap.height - sourceSize) / 2);
-    for (const size of [512, 384, 320, 256]) {
-      const canvas = document.createElement("canvas");
-      canvas.width = size; canvas.height = size;
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("Не удалось обработать изображение.");
-      context.drawImage(bitmap, sx, sy, sourceSize, sourceSize, 0, 0, size, size);
-      for (const quality of [0.82, 0.72, 0.62, 0.52]) {
-        const dataUrl = canvas.toDataURL("image/jpeg", quality);
-        if (dataUrl.length <= 180_000) return dataUrl;
-      }
-    }
-  } finally { bitmap.close?.(); }
-  throw new Error("Не удалось подготовить изображение. Выберите фотографию попроще.");
-}
-
 function formatCollectionTitleCount(value: number): string {
   const remainder100 = value % 100;
   const remainder10 = value % 10;
@@ -110,10 +86,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
   const [visibility, setVisibility] = useState<"public" | "private">("private");
   const [frame, setFrame] = useState<string | null>(null);
   const [frameCategory, setFrameCategory] = useState<"support" | "plus" | "admin">("support");
-  const [profileFormInitial, setProfileFormInitial] = useState<ProfileFormSnapshot>({ bio: "", visibility: "private", frame: null, avatarDataUrl: null });
-  const [avatarUploadDataUrl, setAvatarUploadDataUrl] = useState<string | null>(null);
-  const [avatarUploadBusy, setAvatarUploadBusy] = useState(false);
-  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [profileFormInitial, setProfileFormInitial] = useState<ProfileFormSnapshot>({ bio: "", visibility: "private", frame: null });
   const [discardProfileOpen, setDiscardProfileOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -178,8 +151,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       setBio(data.profile.bio || "");
       setVisibility(data.profile.visibility || "private");
       setFrame(data.profile.avatarFrame || null);
-      setAvatarUploadDataUrl(null);
-      setProfileFormInitial({ bio: data.profile.bio || "", visibility: data.profile.visibility || "private", frame: data.profile.avatarFrame || null, avatarDataUrl: null });
+      setProfileFormInitial({ bio: data.profile.bio || "", visibility: data.profile.visibility || "private", frame: data.profile.avatarFrame || null });
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Ошибка загрузки"); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -319,7 +291,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
   };
 
   const saveProfile = async () => {
-    const result = await request({ action: "profile.update", bio, visibility, avatarFrame: frame, ...(avatarUploadDataUrl ? { avatarDataUrl: avatarUploadDataUrl } : {}) });
+    const result = await request({ action: "profile.update", bio, visibility, avatarFrame: frame });
     if (result) { await load(); changeScreen("home"); }
   };
   const createCollection = async () => {
@@ -366,7 +338,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     changeScreen(collectionFormReturnScreen);
   };
   const cancelProfileEdit = () => {
-    const dirty = bio !== profileFormInitial.bio || visibility !== profileFormInitial.visibility || frame !== profileFormInitial.frame || avatarUploadDataUrl !== profileFormInitial.avatarDataUrl;
+    const dirty = bio !== profileFormInitial.bio || visibility !== profileFormInitial.visibility || frame !== profileFormInitial.frame;
     if (dirty) setDiscardProfileOpen(true);
     else changeScreen("home");
   };
@@ -375,16 +347,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     setBio(profileFormInitial.bio);
     setVisibility(profileFormInitial.visibility);
     setFrame(profileFormInitial.frame);
-    setAvatarUploadDataUrl(profileFormInitial.avatarDataUrl);
     changeScreen("home");
-  };
-
-  const onAvatarFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]; event.target.value = ""; if (!file) return;
-    setAvatarUploadBusy(true); setError("");
-    try { setAvatarUploadDataUrl(await prepareAvatarDataUrl(file)); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось загрузить изображение."); }
-    finally { setAvatarUploadBusy(false); }
   };
 
   const goBack = () => {
@@ -420,7 +383,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     </button>
   );
   const avatar = (p: ProfileData | null, size = "h-[76px] w-[76px]") => {
-    const avatarSource = p?.avatarDataUrl || p?.avatarUrl || p?.photoUrl;
+    const avatarSource = p?.photoUrl;
     const hasFrame = Boolean(p?.avatarFrame);
     const adminFrame = Boolean(p?.avatarFrame?.startsWith("Admin_Frame_"));
     return (
@@ -530,8 +493,8 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       <div className="space-y-3">
         <YuberaCard className="p-4 sm:p-5">
           <div className="flex items-center gap-4">
-            <div className="shrink-0">{avatar(avatarUploadDataUrl ? { ...profile, photoUrl: avatarUploadDataUrl, avatarUrl: null, avatarDataUrl: null } : profile,"h-[88px] w-[88px] sm:h-[104px] sm:w-[104px]")}</div>
-            <div className="min-w-0 flex-1"><h3 className="truncate text-xl font-bold text-white sm:text-2xl">{profile.displayName}</h3><p className="mt-1 truncate text-sm text-white/55 sm:text-base">@{profile.username || "username"}</p><input ref={avatarInputRef} type="file" accept="image/jpeg,image/png" className="hidden" onChange={onAvatarFileChange}/><button type="button" disabled={avatarUploadBusy} onClick={()=>avatarInputRef.current?.click()} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-white/85 disabled:opacity-50"><ImageIcon className="h-4 w-4 text-[#FF704F]"/>{avatarUploadBusy?"Обрабатываем…":"Загрузить"}</button><p className="mt-1 text-[11px] text-white/40">JPG или PNG, до 2 МБ</p></div>
+            <div className="shrink-0">{avatar(profile,"h-[88px] w-[88px] sm:h-[104px] sm:w-[104px]")}</div>
+            <div className="min-w-0 flex-1"><h3 className="truncate text-xl font-bold text-white sm:text-2xl">{profile.displayName}</h3><p className="mt-1 truncate text-sm text-white/55 sm:text-base">@{profile.username || "username"}</p><p className="mt-2 text-xs text-white/45">Фотография профиля берётся из Telegram.</p></div>
           </div>
 
         </YuberaCard>
