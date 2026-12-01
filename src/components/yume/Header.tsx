@@ -1,6 +1,7 @@
 import { ArrowLeft, Bell } from "lucide-react";
 import { useYumePreferences } from "@/data/preferences";
 import { Logo } from "./Logo";
+import { telegramHapticImpact } from "@/lib/telegram-mini-app";
 
 export type View =
   | "home" | "admin" | "catalog" | "collections" | "my" | "news" | "profile"
