@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HomeExperience } from "@/components/yume/HomeExperience";
 import type { Anime } from "@/data/anime";
+import { HOME_RECOMMENDATIONS_STORAGE_KEY } from "@/data/home-recommendations";
 
 vi.mock("@/data/preferences", () => ({
   displayAnimeKind: (kind: string) => kind,
@@ -12,6 +13,19 @@ vi.mock("@/data/preferences", () => ({
   }),
 }));
 
+vi.mock("@/data/shikimori", () => ({
+  getShikimoriAnimeScreenshots: vi.fn().mockResolvedValue({ items: [] }),
+}));
+
+vi.mock("@/data/playback-progress", () => ({
+  readPlaybackProgress: () => [],
+  PLAYBACK_PROGRESS_UPDATED_EVENT: "yume-playback-progress-updated",
+}));
+
+vi.mock("@/components/yume/Poster", () => ({
+  PosterArt: ({ anime }: { anime: Anime }) => <div data-testid="poster-fallback">{anime.title}</div>,
+}));
+
 function makeAnime(id: string, title: string): Anime {
   return {
     id,
@@ -20,12 +34,13 @@ function makeAnime(id: string, title: string): Anime {
     year: 2025,
     episodes: 12,
     rating: null,
-    genres: [],
+    genres: ["Фэнтези"],
     status: "Вышел",
     description: "",
     hue: 0,
     glyph: "A",
     posterUrl: "",
+    kodikAvailable: true,
   };
 }
 
@@ -48,49 +63,32 @@ function renderHome(animeList: Anime[], onSelect = vi.fn()) {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.removeItem(HOME_RECOMMENDATIONS_STORAGE_KEY);
   vi.restoreAllMocks();
 });
 
-describe("YUBERA discovery banner", () => {
-  it("uses the prepared static banner artwork without recreating its embedded copy", () => {
-    renderHome([]);
-    expect(screen.getByRole("img", { name: /Найди своё аниме/ })).toHaveAttribute(
-      "src",
-      "/images/yubera/yubera_random_discovery.webp",
-    );
-    expect(screen.queryByText("Найди своё аниме")).not.toBeInTheDocument();
-    expect(screen.queryByText("Открой для себя что-то новое")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Случайное аниме" })).toBeDisabled();
+describe("YUBERA home recommendations", () => {
+  it("renders the recommendation carousel and removes the random discovery banner", () => {
+    renderHome([makeAnime("1", "Первое аниме"), makeAnime("2", "Второе аниме")]);
+    expect(screen.getByRole("heading", { name: "Рекомендуем" })).toBeInTheDocument();
+    expect(screen.queryByText("Случайное аниме")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /Найди своё аниме/ })).not.toBeInTheDocument();
   });
 
-  it("selects a random title from the full current animeList and delegates navigation to onSelect", () => {
+  it("opens a recommendation card through the existing anime navigation callback", () => {
     const first = makeAnime("1", "Первое аниме");
     const second = makeAnime("2", "Второе аниме");
     const onSelect = vi.fn();
-    vi.spyOn(Math, "random").mockReturnValue(0.99);
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-
     renderHome([first, second], onSelect);
-    fireEvent.click(screen.getByRole("button", { name: "Случайное аниме" }));
-
-    expect(Math.random).toHaveBeenCalledTimes(1);
+    const recommendationCard = screen.getAllByRole("button", { name: /^Рекомендуем:/ })[0];
+    const recommendedTitle = recommendationCard?.getAttribute("aria-label") ?? "";
+    fireEvent.click(recommendationCard!);
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith(second);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledWith(recommendedTitle.includes("Первое аниме") ? first : second);
   });
 
-  it("opens the only available title and safely disables the action for an empty catalogue", () => {
-    const onlyAnime = makeAnime("42", "Единственное аниме");
-    const onSelect = renderHome([onlyAnime]);
-    fireEvent.click(screen.getByRole("button", { name: "Случайное аниме" }));
-    expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith(onlyAnime);
-
-    cleanup();
-    const emptyOnSelect = renderHome([]);
-    const emptyButton = screen.getByRole("button", { name: "Случайное аниме" });
-    expect(emptyButton).toBeDisabled();
-    fireEvent.click(emptyButton);
-    expect(emptyOnSelect).not.toHaveBeenCalled();
+  it("does not render a carousel for an empty catalogue", () => {
+    renderHome([]);
+    expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();
   });
 });

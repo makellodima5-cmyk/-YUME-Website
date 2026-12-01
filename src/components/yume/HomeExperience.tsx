@@ -1,11 +1,14 @@
-import { useMemo, type ReactNode } from "react";
-import { ChevronRight, Star, Megaphone, Radio, Layers, Send, Shuffle } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronRight, Star, Megaphone, Radio, Layers, Send } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { COLLECTIONS } from "@/data/anime";
 import { displayAnimeTitle, displayAnimeKind, useYumePreferences, type TranslationKey } from "@/data/preferences";
 import { PosterArt } from "./Poster";
 import type { View } from "./Header";
 import { matchesCollectionGenres } from "@/data/catalog-utils";
+import { readPlaybackProgress, PLAYBACK_PROGRESS_UPDATED_EVENT } from "@/data/playback-progress";
+import { getHomeRecommendations } from "@/data/home-recommendations";
+import { HomeRecommendationCarousel } from "./HomeRecommendationCarousel";
 
 type HomeExperienceProps = {
   animeList: Anime[];
@@ -83,11 +86,17 @@ export function HomeExperience({
 }: HomeExperienceProps) {
   const { language, t } = useYumePreferences();
   const ru = language === "ru";
-  const selectRandomAnime = () => {
-    if (animeList.length === 0) return;
-    const selectedAnime = animeList[Math.floor(Math.random() * animeList.length)] ?? animeList[0];
-    if (selectedAnime) onSelect(selectedAnime);
-  };
+  const [recommendations, setRecommendations] = useState<Anime[]>([]);
+  useEffect(() => {
+    const refreshRecommendations = () => setRecommendations(getHomeRecommendations(animeList, readPlaybackProgress()));
+    refreshRecommendations();
+    window.addEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshRecommendations);
+    window.addEventListener("storage", refreshRecommendations);
+    return () => {
+      window.removeEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshRecommendations);
+      window.removeEventListener("storage", refreshRecommendations);
+    };
+  }, [animeList]);
   const collectionCards = useMemo(() => COLLECTIONS.slice(0, 3).map((collection) => {
     const matches = animeList.filter((anime) => matchesCollectionGenres(anime.genres, collection.genres));
     const posters = matches
@@ -102,25 +111,7 @@ export function HomeExperience({
   return (
     <main id="main-content" className="yubera-with-bottom-nav yubera-home-page px-3 pb-10 pt-0 sm:px-4">
       <div className="mx-auto w-full max-w-[1120px]">
-        <section className="yubera-home-discovery">
-          <img
-            src="/images/yubera/yubera_random_discovery.webp"
-            alt={ru ? "YUBERA — Найди своё аниме. Открой для себя что-то новое." : "YUBERA — Find your anime. Discover something new."}
-            className="yubera-home-discovery-image"
-            loading="eager"
-            decoding="async"
-            fetchPriority="high"
-          />
-          <button
-            type="button"
-            onClick={selectRandomAnime}
-            disabled={animeList.length === 0}
-            className="yubera-home-discovery-button"
-          >
-            <Shuffle aria-hidden="true" />
-            <span>{ru ? "Случайное аниме" : "Random anime"}</span>
-          </button>
-        </section>
+        <HomeRecommendationCarousel items={recommendations} onSelect={onSelect} />
 
         {showSupport && (
         <button type="button" onClick={onSupport} className="group my-3 flex min-h-[78px] w-full items-center gap-3 rounded-[20px] border border-[#744532] bg-gradient-to-r from-[#1d1b21] via-[#28202a] to-[#33201f] px-3.5 py-2.5 text-left shadow-[0_0_18px_rgba(255,100,61,.12)] transition hover:border-[#ff765c]/80 sm:my-4 sm:px-5">
