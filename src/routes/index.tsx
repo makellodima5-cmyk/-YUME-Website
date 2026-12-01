@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownWideNarrow, ChevronDown, ChevronRight, X, UserRound, ShieldCheck, Play, CircleCheck, Download, Database, Settings, History, Bell, CheckCheck, Sparkles, Home, LayoutGrid, Bookmark, Newspaper, ArrowLeft, Layers } from "lucide-react";
 import { COLLECTIONS, type Anime } from "@/data/anime";
@@ -6,6 +6,7 @@ import { getShikimoriCatalog, getShikimoriAnimes } from "@/data/shikimori";
 import { getExactReleaseDate, isNewRelease, isUpcomingAnnouncement } from "@/data/anime-sections";
 import { Header, type View } from "@/components/yume/Header";
 import { HomeExperience } from "@/components/yume/HomeExperience";
+import { RandomAnimeScreen } from "@/components/yume/RandomAnimeScreen";
 import { SupportPage } from "@/components/yume/SupportPage";
 import { YuberaPlusAdminPanel } from "@/components/yume/YuberaPlusAdminPanel";
 import { AuthPage } from "@/components/yume/AuthPage";
@@ -138,7 +139,19 @@ export const Route = createFileRoute("/")({
       };
     }
 
-    const catalog = await getShikimoriCatalog({ data: {} });
+    let catalog: Awaited<ReturnType<typeof getShikimoriCatalog>>;
+    try {
+      catalog = await getShikimoriCatalog({ data: {} });
+    } catch (error) {
+      console.error("[YUBERA] Catalogue loader failed:", error);
+      return {
+        catalogMode: "paged", anime: [], popular: [],
+        sectionFeeds: { airing: [], newReleases: [], announcements: [] },
+        catalogTotal: 0, catalogPage: 1, catalogFacets: null,
+        apiError: "Каталог временно недоступен. Попробуйте загрузить его ещё раз.",
+        catalogProgress: { status: "partial" as const, imported: 0, target: null },
+      };
+    }
     if (deps.section === "collections" && deps.collection) {
       const selectedCollection = COLLECTIONS.find((item) => item.id === deps.collection);
       if (selectedCollection) {
@@ -309,6 +322,7 @@ function Index() {
   const ANIME = catalogAnime;
   // Initialize view before effects that read it during server-side rendering.
   const [view, setViewRaw] = useState<View>(section ?? "home");
+  const [randomAnime, setRandomAnime] = useState<Anime | null>(null);
   const [adminUserId, setAdminUserId] = useState<string | null>(null);
   const [newsDetailOpen, setNewsDetailOpen] = useState(false);
 
@@ -329,7 +343,7 @@ function Index() {
   const [catalogLoadState, setCatalogLoadState] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const [catalogLoadError, setCatalogLoadError] = useState<string | null>(null);
   const catalogLoadStarted = useRef(false);
-  const [catalogLoadAttempt, setCatalogLoadAttempt] = useState(0);
+
   const [isTelegramMiniApp, setIsTelegramMiniApp] = useState(false);
   const [telegramDetectionComplete, setTelegramDetectionComplete] = useState(false);
   const [telegramConsentRequired, setTelegramConsentRequired] = useState(false);
@@ -1320,6 +1334,22 @@ function Index() {
     return () => window.removeEventListener("yume-open-auth", openAuth);
   }, []);
 
+  const pickRandomAnime = (excludeId?: string): Anime | null => {
+    const candidates = ANIME.filter((anime) => anime.id && anime.status !== "Анонс" && anime.kodikAvailable !== false);
+    if (!candidates.length) return null;
+    const withoutPrevious = excludeId ? candidates.filter((anime) => anime.id !== excludeId) : candidates;
+    const pool = withoutPrevious.length ? withoutPrevious : candidates;
+    return pool[Math.floor(Math.random() * pool.length)] ?? null;
+  };
+  const openRandomAnime = () => {
+    const selected = pickRandomAnime(randomAnime?.id);
+    setRandomAnime(selected);
+    setView("random-anime");
+  };
+  useEffect(() => {
+    if (view === "random-anime" && !randomAnime && ANIME.length > 0) setRandomAnime(pickRandomAnime());
+  }, [view, randomAnime, ANIME]);
+
   const setView = (v: View, selectedAdminUserId?: string) => {
     setAdminUserId(v === "profile" ? selectedAdminUserId ?? null : null);
     setNewsDetailOpen(false);
@@ -1695,7 +1725,7 @@ function Index() {
               {catalogLoadState === "error" && (
                 <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
                   <span>{t("catalog.loadError")}</span>
-                  <button type="button" onClick={() => { catalogLoadStarted.current = false; setCatalogLoadState("idle"); setCatalogLoadAttempt((value) => value + 1); }} className="rounded-lg border border-amber-100/20 px-3 py-1.5 font-semibold hover:bg-amber-100/10">{t("home.retry")}</button>
+                  <button type="button" onClick={() => { void router.invalidate(); }} className="rounded-lg border border-amber-100/20 px-3 py-1.5 font-semibold hover:bg-amber-100/10">{t("home.retry")}</button>
                 </div>
               )}
               <Grid items={visibleCatalogResults} onSelect={select} empty={t("catalog.noResultsFormal")} />
@@ -1712,6 +1742,8 @@ function Index() {
             </>
           )}
         </main>
+      ) : view === "random-anime" ? (
+        <RandomAnimeScreen anime={randomAnime} onBack={() => setView("home")} onOpen={select} onRandom={() => { const next = pickRandomAnime(randomAnime?.id); setRandomAnime(next); return next; }} />
       ) : view === "home" ? (
         <HomeExperience
           animeList={ANIME}
@@ -1723,6 +1755,7 @@ function Index() {
           onSeeAll={setView}
           onOpenCollection={openCollection}
           onSupport={() => setView("support")}
+          onRandomAnime={openRandomAnime}
           showSupport={true}
         />
       ) : view === "support" ? (

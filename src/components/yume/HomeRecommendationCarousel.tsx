@@ -56,7 +56,13 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   }, [items.length]);
 
   const scrollToCard = (index: number) => {
-    cardRefs.current[index]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    const track = trackRef.current;
+    const card = cardRefs.current[index];
+    if (!track || !card) return;
+    const trackRect = track.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const targetLeft = track.scrollLeft + cardRect.left - trackRect.left + cardRect.width / 2 - track.clientWidth / 2;
+    track.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
   };
 
   useEffect(() => {

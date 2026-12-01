@@ -144,3 +144,7 @@ describe("catalog return position", () => {
     expect(parseCatalogReturnState(JSON.stringify({ search: { section: "home" }, scrollY: 300 }))).toBeNull();
   });
 });
+  it("accepts random anime as a directly addressable section", () => {
+    expect(validateCatalogSearch({ section: "random-anime" }).section).toBe("random-anime");
+  });
+

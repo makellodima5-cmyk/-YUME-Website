@@ -44,7 +44,7 @@ function makeAnime(id: string, title: string): Anime {
   };
 }
 
-function renderHome(animeList: Anime[], onSelect = vi.fn()) {
+function renderHome(animeList: Anime[], onSelect = vi.fn(), onRandomAnime = vi.fn()) {
   render(
     <HomeExperience
       animeList={animeList}
@@ -56,6 +56,7 @@ function renderHome(animeList: Anime[], onSelect = vi.fn()) {
       onSeeAll={vi.fn()}
       onOpenCollection={vi.fn()}
       onSupport={vi.fn()}
+      onRandomAnime={onRandomAnime}
     />,
   );
   return onSelect;
@@ -68,12 +69,12 @@ afterEach(() => {
 });
 
 describe("YUBERA home recommendations", () => {
-  it("renders recommendation badges without a section heading and removes the random discovery banner", () => {
+  it("renders recommendation badges without a section heading and adds the random anime banner", () => {
     renderHome([makeAnime("1", "Первое аниме"), makeAnime("2", "Второе аниме")]);
     expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();
     expect(screen.getAllByText("Рекомендуем")).toHaveLength(2);
-    expect(screen.queryByText("Случайное аниме")).not.toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: /Найди своё аниме/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Случайное аниме — подобрать тайтл" })).toBeInTheDocument();
+
   });
 
   it("opens a recommendation card through the existing anime navigation callback", () => {
@@ -92,4 +93,11 @@ describe("YUBERA home recommendations", () => {
     renderHome([]);
     expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();
   });
+  it("opens the random anime screen from the home banner", () => {
+    const onRandomAnime = vi.fn();
+    renderHome([makeAnime("1", "Первое аниме")], vi.fn(), onRandomAnime);
+    fireEvent.click(screen.getByRole("button", { name: "Случайное аниме — подобрать тайтл" }));
+    expect(onRandomAnime).toHaveBeenCalledTimes(1);
+  });
+
 });
