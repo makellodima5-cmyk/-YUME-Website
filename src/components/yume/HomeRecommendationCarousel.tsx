@@ -18,21 +18,18 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   const requestedIds = useRef(new Set<string>());
 
   useEffect(() => {
-    let cancelled = false;
     items.forEach((anime) => {
-      if (screenshots[anime.id] || requestedIds.current.has(anime.id)) return;
+      if (requestedIds.current.has(anime.id)) return;
       requestedIds.current.add(anime.id);
       getShikimoriAnimeScreenshots({ data: { animeId: anime.id } })
         .then((result) => {
-          if (cancelled) return;
           setScreenshots((current) => ({ ...current, [anime.id]: result.items ?? [] }));
         })
         .catch(() => {
-          if (!cancelled) setScreenshots((current) => ({ ...current, [anime.id]: [] }));
+          setScreenshots((current) => ({ ...current, [anime.id]: [] }));
         });
     });
-    return () => { cancelled = true; };
-  }, [items, screenshots]);
+  }, [items]);
 
   useEffect(() => {
     const track = trackRef.current;
