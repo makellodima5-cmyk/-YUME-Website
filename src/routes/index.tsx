@@ -1346,6 +1346,9 @@ function Index() {
     setRandomAnime(selected);
     setView("random-anime");
   };
+  useEffect(() => {
+    if (view === "random-anime" && !randomAnime && ANIME.length > 0) setRandomAnime(pickRandomAnime());
+  }, [view, randomAnime, ANIME]);
 
   const setView = (v: View, selectedAdminUserId?: string) => {
     setAdminUserId(v === "profile" ? selectedAdminUserId ?? null : null);
