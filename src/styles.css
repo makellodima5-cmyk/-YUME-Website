@@ -2127,3 +2127,67 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 @keyframes yubera-random-result-in { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }\n@keyframes yubera-dice-roll { 0%{transform:rotate(0) scale(1)} 45%{transform:rotate(180deg) scale(1.12)} 100%{transform:rotate(720deg) scale(1)} }
 @media (max-width:520px) { .yubera-random-heading { justify-content:flex-start;gap:12px;margin:8px auto 22px; } .yubera-random-heading svg { width:42px;height:42px; } .yubera-random-card { border-radius:24px;padding:12px; } .yubera-random-details { grid-template-columns:minmax(110px,40%) minmax(0,1fr);gap:12px; } .yubera-random-poster { border-radius:16px;max-height:420px; } .yubera-random-meta { gap:6px;margin-top:11px; } .yubera-random-meta span { padding:6px 9px;font-size:11px; } .yubera-random-genres { margin-top:11px;font-size:12px; } .yubera-random-description { margin-top:10px;padding-top:9px;font-size:12px;line-height:1.45;-webkit-line-clamp:5; } .yubera-random-actions { margin-top:18px;gap:10px; } .yubera-random-open,.yubera-random-again { min-height:52px;font-size:16px; } }
 @media (prefers-reduced-motion:reduce) { .yubera-home-random-banner,.yubera-random-card,.yubera-random-again { transition:none; } .yubera-random-again svg.is-rolling { animation:none; } .yubera-random-details { animation:none; } }
+
+
+/* YUBERA unified color tokens from the approved global color specification. */
+:root {
+  --yubera-accent: #F47724;
+  --yubera-accent-light: #FF9A3D;
+  --yubera-accent-pressed: #D85D16;
+  --yubera-bg: #111216;
+  --yubera-surface: #1A1B20;
+  --yubera-card: #202126;
+  --yubera-inner: #27282E;
+  --yubera-border: #35363D;
+  --yubera-divider: #2B2C32;
+  --primary: var(--yubera-accent);
+  --primary-foreground: #FFFFFF;
+  --accent: color-mix(in srgb, var(--yubera-accent) 14%, var(--yubera-card));
+  --accent-foreground: #F2F2F3;
+  --ring: var(--yubera-accent);
+  --magenta: var(--yubera-accent-light);
+  --background: var(--yubera-bg);
+  --foreground: #F2F2F3;
+  --card: var(--yubera-card);
+  --card-foreground: #F2F2F3;
+  --popover: var(--yubera-surface);
+  --popover-foreground: #F2F2F3;
+  --secondary: var(--yubera-inner);
+  --secondary-foreground: #F2F2F3;
+  --muted: var(--yubera-surface);
+  --muted-foreground: #A7A7AD;
+  --border: var(--yubera-border);
+  --input: color-mix(in srgb, var(--yubera-border) 72%, transparent);
+  --gradient-neon: linear-gradient(120deg, var(--yubera-accent), var(--yubera-accent-light));
+  --shadow-neon: 0 8px 26px -14px color-mix(in srgb, var(--yubera-accent) 30%, transparent);
+  --body-gradient: radial-gradient(ellipse 70% 22% at 50% 0%, color-mix(in srgb, var(--yubera-accent) 9%, transparent) 0%, transparent 76%), linear-gradient(180deg, #111216 0%, #111216 100%);
+}
+html[data-theme="light"] {
+  --background: #F7F6F5;
+  --foreground: #242328;
+  --card: #FFFFFF;
+  --card-foreground: #242328;
+  --popover: #FFFFFF;
+  --popover-foreground: #242328;
+  --primary: var(--yubera-accent);
+  --primary-foreground: #FFFFFF;
+  --secondary: #ECEBE9;
+  --secondary-foreground: #34343A;
+  --muted: #ECEBE9;
+  --muted-foreground: #6C6C73;
+  --accent: color-mix(in srgb, var(--yubera-accent) 12%, white);
+  --accent-foreground: #34343A;
+  --border: #D8D7D5;
+  --input: #D8D7D5;
+  --ring: var(--yubera-accent);
+  --body-gradient: radial-gradient(ellipse 70% 20% at 50% 0%, color-mix(in srgb, var(--yubera-accent) 6%, transparent) 0%, transparent 78%), linear-gradient(180deg, #F7F6F5 0%, #F7F6F5 100%);
+}
+/* Normalize older one-off orange utilities without changing semantic red, gold, or success colors. */
+[class*="text-[#FF5738]"], [class*="text-[#FF704F]"], [class*="text-[#FF6847]"], [class*="text-[#FF6245]"], [class*="text-[#ff6042]"], [class*="text-[#ff6043]"], [class*="text-[#ff6a4c]"], [class*="text-[#ff743d]"], [class*="text-[#ff783e]"], [class*="text-[#ff5a3c]"], [class*="text-[#ff5a3d]"], [class*="text-[#ff7658]"], [class*="text-[#ff7547]"], [class*="text-[#ff795b]"], [class*="text-[#ff805f]"], [class*="text-[#ff4f35]"], [class*="text-[#e94f35]"], [class*="text-[#e96a4d]"], [class*="text-[#e8402d]"], [class*="text-[#ff783e]"], [class*="text-[#ff7a00]"], [class*="text-[#ff5d21]"] { color: var(--yubera-accent-light) !important; }
+[class*="border-[#FF5738]"], [class*="border-[#FF704F]"], [class*="border-[#FF6847]"], [class*="border-[#FF6245]"], [class*="border-[#ff6042]"], [class*="border-[#ff6043]"], [class*="border-[#ff6a4c]"], [class*="border-[#ff743d]"], [class*="border-[#ff783e]"], [class*="border-[#ff5a3c]"], [class*="border-[#ff5a3d]"], [class*="border-[#ff7658]"], [class*="border-[#ff7547]"], [class*="border-[#ff795b]"], [class*="border-[#ff805f]"], [class*="border-[#ff4f35]"], [class*="border-[#e94f35]"], [class*="border-[#e96a4d]"], [class*="border-[#e8402d]"], [class*="border-[#ff7a00]"], [class*="border-[#ff5d21]"] { border-color: var(--yubera-accent) !important; }
+[class*="bg-[#FF5738]"], [class*="bg-[#FF704F]"], [class*="bg-[#FF6847]"], [class*="bg-[#FF6245]"], [class*="bg-[#ff6042]"], [class*="bg-[#ff6043]"], [class*="bg-[#ff6a4c]"], [class*="bg-[#ff743d]"], [class*="bg-[#ff783e]"], [class*="bg-[#ff5a3c]"], [class*="bg-[#ff5a3d]"], [class*="bg-[#ff7658]"], [class*="bg-[#ff7547]"], [class*="bg-[#ff795b]"], [class*="bg-[#ff805f]"], [class*="bg-[#ff4f35]"], [class*="bg-[#e94f35]"], [class*="bg-[#e96a4d]"], [class*="bg-[#e8402d]"], [class*="bg-[#ff7a00]"], [class*="bg-[#ff5d21]"] { background-color: color-mix(in srgb, var(--yubera-accent) calc(var(--tw-bg-opacity, 1) * 100%), transparent) !important; }
+[class*="from-[#FF5738]"], [class*="from-[#FF704F]"], [class*="from-[#FF6847]"], [class*="from-[#FF6245]"], [class*="from-[#ff6042]"], [class*="from-[#ff6043]"], [class*="from-[#ff6a4c]"], [class*="from-[#ff743d]"], [class*="from-[#ff783e]"], [class*="from-[#ff5a3c]"], [class*="from-[#ff5a3d]"], [class*="from-[#ff7658]"], [class*="from-[#ff7547]"], [class*="from-[#ff795b]"], [class*="from-[#ff805f]"], [class*="from-[#ff4f35]"], [class*="from-[#e94f35]"], [class*="from-[#e96a4d]"], [class*="from-[#e8402d]"], [class*="from-[#ff7a00]"], [class*="from-[#ff5d21]"] { --tw-gradient-from: var(--yubera-accent) var(--tw-gradient-from-position) !important; --tw-gradient-to: color-mix(in srgb, var(--yubera-accent) 0%, transparent) var(--tw-gradient-to-position) !important; }
+[class*="via-[#FF5738]"], [class*="via-[#FF704F]"], [class*="via-[#FF6847]"], [class*="via-[#FF6245]"], [class*="via-[#ff6042]"], [class*="via-[#ff6043]"], [class*="via-[#ff6a4c]"], [class*="via-[#ff743d]"], [class*="via-[#ff783e]"], [class*="via-[#ff5a3c]"], [class*="via-[#ff5a3d]"], [class*="via-[#ff7658]"], [class*="via-[#ff7547]"], [class*="via-[#ff795b]"], [class*="via-[#ff805f]"], [class*="via-[#ff4f35]"], [class*="via-[#e94f35]"], [class*="via-[#e96a4d]"], [class*="via-[#e8402d]"], [class*="via-[#ff7a00]"], [class*="via-[#ff5d21]"] { --tw-gradient-via: var(--yubera-accent-light) var(--tw-gradient-via-position) !important; }
+[class*="to-[#FF5738]"], [class*="to-[#FF704F]"], [class*="to-[#FF6847]"], [class*="to-[#FF6245]"], [class*="to-[#ff6042]"], [class*="to-[#ff6043]"], [class*="to-[#ff6a4c]"], [class*="to-[#ff743d]"], [class*="to-[#ff783e]"], [class*="to-[#ff5a3c]"], [class*="to-[#ff5a3d]"], [class*="to-[#ff7658]"], [class*="to-[#ff7547]"], [class*="to-[#ff795b]"], [class*="to-[#ff805f]"], [class*="to-[#ff4f35]"], [class*="to-[#e94f35]"], [class*="to-[#e96a4d]"], [class*="to-[#e8402d]"], [class*="to-[#ff7a00]"], [class*="to-[#ff5d21]"] { --tw-gradient-to: var(--yubera-accent-light) var(--tw-gradient-to-position) !important; }
+[class*="bg-[#171127]"], [class*="bg-[#120C20]"], [class*="bg-[#090714]"], [class*="bg-[#0b0a19]"], [class*="bg-[#080710]"], [class*="bg-[#1b1233]"], [class*="bg-[#15102b]"], [class*="bg-[#110c25]"], [class*="bg-[#0c081b]"], [class*="bg-[#170d2b]"] { background-color: var(--yubera-bg) !important; }
+[class*="bg-[#241633]"], [class*="bg-[#2e1c3d]"], [class*="bg-[#29252f]"], [class*="bg-[#241c2c]"], [class*="bg-[#1b1920]"], [class*="bg-[#171820]"], [class*="bg-[#20212a]"], [class*="bg-[#22232b]"] { background-color: var(--yubera-card) !important; }
