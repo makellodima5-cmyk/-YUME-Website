@@ -6,6 +6,7 @@ import { getShikimoriCatalog, getShikimoriAnimes } from "@/data/shikimori";
 import { getExactReleaseDate, isNewRelease, isUpcomingAnnouncement } from "@/data/anime-sections";
 import { Header, type View } from "@/components/yume/Header";
 import { HomeExperience } from "@/components/yume/HomeExperience";
+import { RandomAnimeScreen } from "@/components/yume/RandomAnimeScreen";
 import { SupportPage } from "@/components/yume/SupportPage";
 import { YuberaPlusAdminPanel } from "@/components/yume/YuberaPlusAdminPanel";
 import { AuthPage } from "@/components/yume/AuthPage";
@@ -309,6 +310,7 @@ function Index() {
   const ANIME = catalogAnime;
   // Initialize view before effects that read it during server-side rendering.
   const [view, setViewRaw] = useState<View>(section ?? "home");
+  const [randomAnime, setRandomAnime] = useState<Anime | null>(null);
   const [adminUserId, setAdminUserId] = useState<string | null>(null);
   const [newsDetailOpen, setNewsDetailOpen] = useState(false);
 
@@ -1319,6 +1321,19 @@ function Index() {
     }
     return () => window.removeEventListener("yume-open-auth", openAuth);
   }, []);
+
+  const pickRandomAnime = (excludeId?: string): Anime | null => {
+    const candidates = ANIME.filter((anime) => anime.id && anime.status !== "Анонс" && anime.kodikAvailable !== false);
+    if (!candidates.length) return null;
+    const withoutPrevious = excludeId ? candidates.filter((anime) => anime.id !== excludeId) : candidates;
+    const pool = withoutPrevious.length ? withoutPrevious : candidates;
+    return pool[Math.floor(Math.random() * pool.length)] ?? null;
+  };
+  const openRandomAnime = () => {
+    const selected = pickRandomAnime(randomAnime?.id);
+    setRandomAnime(selected);
+    setView("random-anime");
+  };
 
   const setView = (v: View, selectedAdminUserId?: string) => {
     setAdminUserId(v === "profile" ? selectedAdminUserId ?? null : null);
