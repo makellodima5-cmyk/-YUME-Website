@@ -116,7 +116,7 @@ describe("Profile and My library pages", () => {
     const levelCard = await screen.findByRole("button", { name: "Уровень 2: Любитель аниме" });
     const hero = container.querySelector<HTMLElement>('[aria-label="Профиль пользователя"]');
     expect(hero).toBeInTheDocument();
-    expect(hero).toHaveClass("rounded-[24px]", "p-4");
+    expect(hero).not.toHaveClass("rounded-[24px]", "border", "bg-[#17181e]", "p-4");
     expect(hero?.querySelector('img[src="/images/yubera/yubera_banner.webp"]')).not.toBeInTheDocument();
     expect(levelCard).toHaveTextContent("Уровень 2");
     expect(levelCard).toHaveTextContent("Любитель аниме");
@@ -129,6 +129,10 @@ describe("Profile and My library pages", () => {
     expect(counters).toHaveTextContent("Тайтлов");
     expect(counters).toHaveTextContent("Лайков");
     expect(counters).toHaveTextContent("0");
+    expect(counters?.querySelector("div")).toHaveClass("border-l-2", "border-l-[#FF704F]", "flex");
+    const collectionsHeading = screen.getByText("Мои подборки").closest("h3");
+    expect(collectionsHeading?.querySelector("span")).toHaveClass("bg-[#FF704F]");
+    expect(collectionsHeading?.parentElement?.parentElement).not.toHaveClass("rounded-[22px]", "border");
   });
 
   it("shows the compact Plus badge and omits progress for the maximum XP level", async () => {
@@ -212,6 +216,16 @@ describe("Profile and My library pages", () => {
     }));
     const { container } = render(withPreferences(<Profile animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} />));
     fireEvent.click(await screen.findByRole("button", { name: "Редактировать профиль" }));
+    const visibilitySwitch = await screen.findByRole("switch", { name: "Публичный профиль" });
+    expect(visibilitySwitch).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(visibilitySwitch);
+    expect(await screen.findByRole("switch", { name: "Закрытый профиль" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText("Ваш профиль не виден в общем поиске и недоступен для общего просмотра.")).toBeInTheDocument();
+    const closedSwitch = screen.getByRole("switch", { name: "Закрытый профиль" });
+    fireEvent.click(closedSwitch);
+    expect(screen.getByRole("switch", { name: "Публичный профиль" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("switch", { name: "Публичный профиль" }));
+    expect(screen.getByRole("switch", { name: "Закрытый профиль" })).toHaveAttribute("aria-checked", "false");
     const uploadButton = await screen.findByRole("button", { name: "Загрузить" });
     expect(uploadButton).toBeInTheDocument();
     const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
@@ -222,6 +236,7 @@ describe("Profile and My library pages", () => {
     fireEvent.click(screen.getByRole("button", { name: "Сохранить изменения" }));
     await waitFor(() => expect(postBodies.length).toBe(1));
     expect(postBodies[0].avatarDataUrl).toMatch(/^data:image\/jpeg;base64,/);
+    expect(postBodies[0].visibility).toBe("private");
     expect(await screen.findByLabelText("Профиль пользователя")).toBeInTheDocument();
   });
 
@@ -597,6 +612,8 @@ describe("YUBERA profile navigation and public profile", () => {
     await screen.findByText("Мои подборки");
     fireEvent.click(screen.getByRole("button", { name: /Создать подборку/ }));
 
+    expect(screen.queryByText("Обложка подборки")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Выбрать обложку/ })).not.toBeInTheDocument();
     const titleInput = await screen.findByPlaceholderText("Введите название");
     titleInput.focus();
     fireEvent.change(titleInput, { target: { value: "P" } });
