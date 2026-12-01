@@ -43,7 +43,7 @@ export function RandomAnimeScreen({ anime, onBack, onOpen, onRandom }: {
         <section className={"yubera-random-card" + (fadeCard ? " is-fading" : "")} aria-live="polite">
           {anime ? (
             <>
-              <div className="yubera-random-details">
+              <div key={anime.id} className="yubera-random-details">
                 <PosterArt anime={anime} showAgeRating={false} className="yubera-random-poster" />
                 <div className="yubera-random-copy">
                   <h2>{displayAnimeTitle(anime, language)}</h2>
