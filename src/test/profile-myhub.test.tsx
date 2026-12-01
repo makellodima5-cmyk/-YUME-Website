@@ -216,6 +216,22 @@ describe("Profile and My library pages", () => {
     }));
     const { container } = render(withPreferences(<Profile animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} />));
     fireEvent.click(await screen.findByRole("button", { name: "Редактировать профиль" }));
+    const visibilitySwitch = await screen.findByRole("switch", { name: "Публичный профиль" });
+    expect(visibilitySwitch).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(visibilitySwitch);
+    expect(await screen.findByRole("switch", { name: "Закрытый профиль" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText("Ваш профиль не виден в общем поиске и недоступен для общего просмотра.")).toBeInTheDocument();
+    const closedSwitch = screen.getByRole("switch", { name: "Закрытый профиль" });
+    expect(closedSwitch).toHaveClass("bg-white/20");
+    fireEvent.click(closedSwitch);
+    expect(screen.getByRole("switch", { name: "Публичный профиль" })).toHaveAttribute("aria-checked", "true");
+    expect(visibilitySwitch).toHaveClass("duration-300", "ease-in-out", "bg-[#FF5738]");
+    const thumb = visibilitySwitch.querySelector("span");
+    expect(thumb).toHaveClass("left-1", "translate-x-6");
+    expect(thumb).not.toHaveClass("translate-x-7");
+    fireEvent.click(screen.getByRole("button", { name: "Публичный профиль" }));
+    expect(screen.getByRole("switch", { name: "Закрытый профиль" })).toHaveAttribute("aria-checked", "false");
+
     expect(container.querySelector('img[src="https://telegram.example/avatar.jpg"]')).toBeInTheDocument();
     expect(container.querySelector('img[src="https://old.example/custom-avatar.jpg"]')).not.toBeInTheDocument();
     expect(container.querySelector('img[src^="data:image/jpeg;base64,"]')).not.toBeInTheDocument();
@@ -226,6 +242,7 @@ describe("Profile and My library pages", () => {
     await waitFor(() => expect(postBodies).toHaveLength(1));
     expect(postBodies[0]).not.toHaveProperty("avatarDataUrl");
     expect(postBodies[0]).not.toHaveProperty("avatarAnimeId");
+    expect(postBodies[0].visibility).toBe("private");
     expect(await screen.findByLabelText("Профиль пользователя")).toBeInTheDocument();
   });
 
