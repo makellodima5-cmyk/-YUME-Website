@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownWideNarrow, ChevronDown, ChevronRight, X, UserRound, ShieldCheck, Play, CircleCheck, Download, Database, Settings, History, Bell, CheckCheck, Sparkles, Home, LayoutGrid, Bookmark, Newspaper, ArrowLeft, Layers } from "lucide-react";
 import { COLLECTIONS, type Anime } from "@/data/anime";
@@ -331,7 +331,7 @@ function Index() {
   const [catalogLoadState, setCatalogLoadState] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const [catalogLoadError, setCatalogLoadError] = useState<string | null>(null);
   const catalogLoadStarted = useRef(false);
-  const [catalogLoadAttempt, setCatalogLoadAttempt] = useState(0);
+
   const [isTelegramMiniApp, setIsTelegramMiniApp] = useState(false);
   const [telegramDetectionComplete, setTelegramDetectionComplete] = useState(false);
   const [telegramConsentRequired, setTelegramConsentRequired] = useState(false);
@@ -1710,7 +1710,7 @@ function Index() {
               {catalogLoadState === "error" && (
                 <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
                   <span>{t("catalog.loadError")}</span>
-                  <button type="button" onClick={() => { catalogLoadStarted.current = false; setCatalogLoadState("idle"); setCatalogLoadAttempt((value) => value + 1); }} className="rounded-lg border border-amber-100/20 px-3 py-1.5 font-semibold hover:bg-amber-100/10">{t("home.retry")}</button>
+                  <button type="button" onClick={() => { void router.invalidate(); }} className="rounded-lg border border-amber-100/20 px-3 py-1.5 font-semibold hover:bg-amber-100/10">{t("home.retry")}</button>
                 </div>
               )}
               <Grid items={visibleCatalogResults} onSelect={select} empty={t("catalog.noResultsFormal")} />
