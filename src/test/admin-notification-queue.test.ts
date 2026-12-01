@@ -29,7 +29,7 @@ function createDatabase(options: { notice?: boolean; targetCount?: number; deliv
               bot_active: options.botActive ?? 1,
               title: "Обновление Yubera",
               body: "Появилась важная новость",
-              target_url: "/",
+              target_url: options.targetUrl ?? "/",
             } as T;
           }
           return null;
