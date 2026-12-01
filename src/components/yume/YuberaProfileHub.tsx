@@ -24,13 +24,6 @@ type CollectionFormSnapshot = { title: string; description: string; cover: strin
 type ProfileFormSnapshot = { bio: string; visibility: "public" | "private"; frame: string | null; avatarDataUrl: string | null };
 type Props = { animeList: Anime[]; onSelect: (anime: Anime) => void; onBack: () => void; onSettings?: () => void; settingsExpanded?: boolean; onLegal?: () => void; onAbout?: () => void; onAdmin?: () => void; onSupport?: () => void; onAccount?: () => void; onScreenChange?: (screen: Screen) => void; adminUserId?: string | null };
 
-const covers = [
-  "YUBERA_Collection_Cover_Action.webp",
-  "YUBERA_Collection_Cover_Adventure_Fantasy.webp",
-  "YUBERA_Collection_Cover_Romance.webp",
-  "YUBERA_Collection_Cover_Slice_of_Life.webp",
-  "YUBERA_Collection_Cover_Thriller_Mystery.webp",
-];
 const levelAssets = ["YUBERA_Level_01_Option_A.webp","YUBERA_Level_02.webp","YUBERA_Level_03.webp","YUBERA_Level_04.webp","YUBERA_Level_05_Transparent.webp","YUBERA_Level_06.webp","YUBERA_Level_07_Transparent.webp","YUBERA_Level_08_Transparent.webp","YUBERA_Level_09_Transparent.webp","YUBERA_Level_10_New_Design.webp"];
 const levels = YUBERA_XP_LEVELS.map(({ title, min, max }) => [
   title,
@@ -304,11 +297,12 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       setLikeBusyCollectionId(null);
     }
   };
-  const publicCollectionRow = (item: Collection) => (
+  const publicCollectionRow = (item: Collection) => {
+    const poster = (item.animeIds ?? []).map(id => animeList.find(anime => anime.id === id)).find((anime): anime is Anime => Boolean(anime?.posterUrl));
+    return (
     <div key={item.id} className="flex items-center gap-3 border-b border-white/5 py-3 last:border-0">
       <button type="button" onClick={() => void openCollection(item, false)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-white/5">
-          {item.cover_key ? <img src={"/images/yubera/" + item.cover_key} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-white/25"><Layers3 className="h-6 w-6" /></span>}
+        <span className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-white/5">{poster ? <PosterArt anime={poster} className="h-full w-full object-cover"/> : <span className="grid h-full w-full place-items-center text-white/25"><Layers3 className="h-6 w-6" /></span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-white">{item.title}</span>
@@ -321,7 +315,8 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
         <span>{item.like_count}</span>
       </button>
     </div>
-  );
+    );
+  };
 
   const saveProfile = async () => {
     const result = await request({ action: "profile.update", bio, visibility, avatarFrame: frame, ...(avatarUploadDataUrl ? { avatarDataUrl: avatarUploadDataUrl } : {}) });
@@ -459,7 +454,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
   const collectionRow = (item: Collection) => (
     <div key={item.id} className="relative flex items-center gap-3 border-b border-white/5 py-3 last:border-0">
       <button type="button" onClick={() => void openCollection(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-white/5">{item.cover_key && <img src={`/images/yubera/${item.cover_key}`} alt="" className="h-full w-full object-cover" />}{Boolean(item.is_pinned) && <span className="absolute left-1 top-1 rounded-full bg-[#FF5738] p-1 text-white"><Pin className="h-3 w-3" /></span>}</div>
+        <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-white/5">{collectionPosterById[item.id] && <PosterArt anime={collectionPosterById[item.id]} className="h-full w-full object-cover"/>}{Boolean(item.is_pinned) && <span className="absolute left-1 top-1 rounded-full bg-[#FF5738] p-1 text-white"><Pin className="h-3 w-3" /></span>}</div>
         <span className="min-w-0"><span className="block truncate font-semibold text-white">{item.title}</span><span className="text-xs text-white/50">{formatCollectionTitleCount(item.title_count)} · {item.like_count} лайков</span></span>
       </button>
       <button type="button" onClick={() => setMenuId(menuId === item.id ? null : item.id)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/5 text-white/70" aria-label="Действия подборки">•••</button>
@@ -468,7 +463,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
         <div className="absolute right-10 top-12 z-20 w-52 rounded-xl border border-white/15 bg-[#202127] p-1 shadow-2xl">
           <button onClick={() => void collectionAction({action:"collection.pin",id:item.id,pinned:!item.is_pinned})} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5"><Pin className="h-4 w-4 text-white/55"/>{item.is_pinned ? "Открепить" : "Закрепить"}</button>
           <div className="mx-2 h-px bg-white/10" />
-          <button onClick={() => {setCollectionFormReturnScreen("collections");setTitle(item.title);setDescription(item.description);setIsPublic(Boolean(item.is_public));setCover(item.cover_key);setEditingCollectionId(item.id);setCollectionFormInitial({title:item.title,description:item.description,cover:item.cover_key,isPublic:Boolean(item.is_public),editingCollectionId:item.id});setMenuId(null);changeScreen("edit-collection");}} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5"><Pencil className="h-4 w-4 text-white/55"/>Редактировать</button>
+          <button onClick={() => {setCollectionFormReturnScreen("collections");setTitle(item.title);setDescription(item.description);setIsPublic(Boolean(item.is_public));setCover(null);setEditingCollectionId(item.id);setCollectionFormInitial({title:item.title,description:item.description,cover:null,isPublic:Boolean(item.is_public),editingCollectionId:item.id});setMenuId(null);changeScreen("edit-collection");}} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5"><Pencil className="h-4 w-4 text-white/55"/>Редактировать</button>
           <div className="mx-2 h-px bg-white/10" />
           <button onClick={() => {setDeleteTarget(item);setMenuId(null);}} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-[#FF5738] hover:bg-white/5"><Trash2 className="h-4 w-4"/>Удалить</button>
         </div>
@@ -492,7 +487,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     {screen === "home" && !getTelegramWebApp()?.initData && <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-sm text-white/80" aria-label="Назад"><ArrowLeft className="h-4 w-4" />Назад</button>}
     {error && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>}
     {screen === "home" && <>
-      <section aria-label="Профиль пользователя" className="rounded-[24px] border border-white/10 bg-[#17181e] p-4 sm:p-5">
+      <section aria-label="Профиль пользователя" className="px-1 py-1">
         <div className="flex items-start gap-3">
           {avatar(profile, "h-[88px] w-[88px] sm:h-[104px] sm:w-[104px]")}
           <div className="min-w-0 flex-1 pt-1">
@@ -507,7 +502,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
           <button type="button" onClick={() => changeScreen("edit")} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]" aria-label="Редактировать профиль"><Pencil className="h-4 w-4"/></button>
         </div>
       </section>
-      <section aria-label="Уровень и поддержка проекта" className="mt-3 rounded-[22px] border border-white/10 bg-[#17181e] p-3 sm:p-4">
+      <section aria-label="Уровень и поддержка проекта" className="mt-3 w-full rounded-[22px] border border-white/10 bg-[#17181e] p-3 sm:max-w-[720px] sm:p-4">
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={() => changeScreen("level")} aria-label={`Уровень ${profile.xp.level}: ${levelTitle}`} className="flex min-w-0 items-center gap-2 text-left"><img src={`/images/yubera/${levelAsset}`} alt="" className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"/><span className="min-w-0"><b className="block text-sm leading-tight sm:text-base">Уровень {profile.xp.level}</b><span className="mt-0.5 block line-clamp-2 text-xs leading-snug text-white/60">{levelTitle}</span></span></button>
           <button type="button" onClick={() => changeScreen("support-status")} aria-label={`Статус поддержки: ${profile.support.title}`} className="flex min-w-0 items-center gap-2 border-l border-white/10 pl-3 text-left">{profile.support.asset ? <img src={`/images/yubera/${profile.support.asset}`} alt="" className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"/> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#FF5738]/15 text-[#FF704F]"><Star className="h-5 w-5"/></span>}<span className="min-w-0"><b className="block text-sm leading-tight sm:text-base">Поддержка проекта</b><span className="mt-0.5 block line-clamp-2 text-xs leading-snug text-[#FF9A77]">{profile.support.level > 0 ? profile.support.title : "Без статуса"}</span><span className="mt-0.5 block text-[10px] text-white/45">Статус поддержки</span></span></button>
@@ -515,15 +510,15 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
         {nextXpThreshold !== null && xpProgress !== null && <div className="mt-3"><div data-testid="profile-xp-progress" className="h-2 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-[#FF5738] transition-[width] duration-300" style={{width:`${xpProgress}%`}}/></div><div className="mt-2 flex items-start justify-between gap-2 text-[11px] leading-snug text-white/65 sm:text-xs"><span>{xpTotal.toLocaleString("ru-RU")} / {nextXpThreshold.toLocaleString("ru-RU")} XP</span><span className="text-right">До {profile.xp.nextLevel ?? profile.xp.level + 1} уровня: {Math.max(0, nextXpThreshold - xpTotal).toLocaleString("ru-RU")} XP</span></div></div>}
         {nextXpThreshold === null && <p className="mt-3 text-xs text-[#FF9A77]">Максимальный уровень достигнут</p>}
       </section>
-      <section aria-label="Счётчики профиля" className="mt-3 grid grid-cols-3 gap-2">
+      <section aria-label="Счётчики профиля" className="mt-3 grid grid-cols-3 gap-2 sm:max-w-[720px]">
         {[
           {label:"Подборок",value:collections.length,icon:<Layers3 className="h-5 w-5"/>},
           {label:"Тайтлов",value:collections.reduce((sum,item)=>sum+(item.animeIds?.length ?? item.title_count),0),icon:<Bookmark className="h-5 w-5"/>},
           {label:"Лайков",value:collections.reduce((sum,item)=>sum+item.like_count,0),icon:<Heart className="h-5 w-5"/>},
-        ].map(stat=><div key={stat.label} className="rounded-[18px] border border-white/10 bg-[#202127] px-2 py-3 text-center"><span className="mx-auto mb-1 grid h-6 w-6 place-items-center text-[#FF704F]">{stat.icon}</span><b className="block text-xl font-bold leading-none sm:text-2xl">{stat.value.toLocaleString("ru-RU")}</b><span className="mt-1 block text-xs text-white/60">{stat.label}</span></div>)}
+        ] .map(stat=><div key={stat.label} className="flex min-h-[72px] items-center gap-2 rounded-[18px] border border-white/10 border-l-2 border-l-[#FF704F] bg-[#202127] px-2.5 py-3 text-left sm:gap-3 sm:px-4"><span className="grid h-7 w-7 shrink-0 place-items-center text-[#FF704F] sm:h-8 sm:w-8">{stat.icon}</span><span className="min-w-0"><b className="block text-lg font-bold leading-none sm:text-2xl">{stat.value.toLocaleString("ru-RU")}</b><span className="mt-1 block text-[11px] leading-tight text-white/60 sm:text-xs">{stat.label}</span></span></div>)}
       </section>
-      <section className="mt-3 rounded-[22px] border border-white/10 bg-[#17181e] p-3 sm:p-4">
-        <div className="mb-3 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-base font-semibold"><Layers3 className="h-5 w-5 text-[#FF704F]"/>Мои подборки</h3><button type="button" onClick={() => changeScreen("collections")} className="shrink-0 text-xs font-semibold text-[#FF704F]">Все подборки <ChevronRight className="inline h-3.5 w-3.5"/></button></div>
+      <section className="mt-4">
+        <div className="mb-3 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-base font-semibold"><span aria-hidden="true" className="h-6 w-1 rounded-full bg-[#FF704F]"/><span>Мои подборки</span></h3><button type="button" onClick={() => changeScreen("collections")} className="shrink-0 text-xs font-semibold text-white/75">Все подборки <ChevronRight className="inline h-3.5 w-3.5"/></button></div>
         <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2"><button type="button" onClick={startCreateCollection} className="relative flex h-[235px] w-[176px] shrink-0 snap-start flex-col items-center justify-center rounded-[18px] border border-dashed border-white/25 bg-white/[0.025] text-center text-sm text-white/65"><Plus className="mb-2 h-8 w-8 text-[#FF704F]"/><span className="font-semibold">Создать подборку</span></button>
           {orderedCollections.slice(0,5).map(item=>{const poster=collectionPosterById[item.id];return <button type="button" key={item.id} onClick={() => void openCollection(item)} className="relative h-[235px] w-[176px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-white/10 bg-[#202127] text-left">{poster ? <PosterArt anime={poster} className="absolute inset-0 h-full w-full object-cover"/> : <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#24242b] to-[#101116] text-white/20"><Layers3 className="h-10 w-10"/></div>}<div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent"/><span className="absolute inset-x-3 bottom-3"><b className="block line-clamp-2 text-sm leading-tight text-white">{item.title}</b><span className="mt-2 flex items-center gap-1.5 text-[11px] text-white/75">{item.is_public ? <Globe2 className="h-3.5 w-3.5"/> : <LockKeyhole className="h-3.5 w-3.5"/>}{item.is_public ? "Публичная" : "Приватная"}</span><span className="mt-1.5 flex items-center gap-1 text-xs text-[#FF704F]"><Heart className="h-3.5 w-3.5" />{item.like_count.toLocaleString("ru-RU")}</span></span></button>;})}
         </div>
@@ -545,12 +540,10 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
           <textarea id="yubera-profile-bio" value={bio} onChange={e=>setBio(e.target.value)} maxLength={250} rows={3} className="min-h-[92px] w-full resize-y rounded-2xl border border-white/15 bg-black/20 px-4 py-3 text-[15px] leading-relaxed text-white outline-none placeholder:text-white/40 focus:border-[#FF704F]" placeholder="Расскажите о себе"/>
         </YuberaCard>
         <YuberaCard className="p-4 sm:p-5">
-          <div className="mb-3 flex items-start gap-3"><Eye className="mt-0.5 h-8 w-8 shrink-0 text-[#FF5738]"/><div className="min-w-0"><h3 className="text-base font-bold sm:text-lg">Видимость профиля</h3><p className="mt-1 text-sm leading-relaxed text-white/55">Определите, кто может находить и просматривать ваш профиль.</p></div></div>
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            <button type="button" aria-pressed={visibility==="public"} onClick={()=>setVisibility("public")} className={"flex min-h-[126px] min-w-0 flex-col rounded-2xl border p-3 text-left transition-all duration-200 sm:p-4 "+(visibility==="public"?"-translate-y-0.5 border-[#FF6847] bg-[#FF5738]/[0.13] shadow-[0_0_18px_rgba(255,87,56,0.10)]":"border-white/10 bg-white/[0.02] hover:border-white/20")}><Globe2 className={"mb-2 h-7 w-7 "+(visibility==="public"?"text-[#FF704F]":"text-white/45")}/><b className="text-sm sm:text-base">Публичный</b><span className="mt-1 flex-1 text-xs leading-snug text-white/55 sm:text-sm">Доступен в поиске и открыт для всех</span><span className={"mt-3 flex items-center gap-1.5 text-xs font-semibold "+(visibility==="public"?"text-[#FF704F]":"text-white/35")}><span className={"grid h-5 w-5 place-items-center rounded-full border "+(visibility==="public"?"border-[#FF704F] bg-[#FF5738]":"border-white/35")}>{visibility==="public"&&<Check className="h-3.5 w-3.5 text-white"/>}</span>{visibility==="public"?"Выбран":""}</span></button>
-            <button type="button" aria-pressed={visibility==="private"} onClick={()=>setVisibility("private")} className={"flex min-h-[126px] min-w-0 flex-col rounded-2xl border p-3 text-left transition-all duration-200 sm:p-4 "+(visibility==="private"?"-translate-y-0.5 border-[#FF6847] bg-[#FF5738]/[0.13] shadow-[0_0_18px_rgba(255,87,56,0.10)]":"border-white/10 bg-white/[0.02] hover:border-white/20")}><LockKeyhole className={"mb-2 h-7 w-7 "+(visibility==="private"?"text-[#FF704F]":"text-white/45")}/><b className="text-sm sm:text-base">Закрытый</b><span className="mt-1 flex-1 text-xs leading-snug text-white/55 sm:text-sm">Не отображается в поиске и недоступен для общего доступа</span><span className={"mt-3 flex items-center gap-1.5 text-xs font-semibold "+(visibility==="private"?"text-[#FF704F]":"text-white/35")}><span className={"grid h-5 w-5 place-items-center rounded-full border "+(visibility==="private"?"border-[#FF704F] bg-[#FF5738]":"border-white/35")}>{visibility==="private"&&<Check className="h-3.5 w-3.5 text-white"/>}</span>{visibility==="private"?"Выбран":""}</span></button>
-          </div>
-        </YuberaCard>
+          <div className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3"><Eye className="mt-0.5 h-7 w-7 shrink-0 text-[#FF5738]"/><div className="min-w-0"><h3 className="text-base font-bold sm:text-lg">{visibility === "public" ? "Публичный профиль" : "Закрытый профиль"}</h3><p className="mt-1 text-sm leading-relaxed text-white/55">{visibility === "public" ? "Ваш профиль виден другим пользователям и доступен в поиске." : "Ваш профиль не виден в общем поиске и недоступен для общего просмотра."}</p></div></div>
+          <button type="button" role="switch" aria-checked={visibility === "public"} aria-label={visibility === "public" ? "Публичный профиль" : "Закрытый профиль"} onClick={() => setVisibility(current => current === "public" ? "private" : "public")} className={"relative h-8 w-14 shrink-0 rounded-full transition-colors " + (visibility === "public" ? "bg-[#FF5738]" : "bg-white/20")}><span className={"absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-transform " + (visibility === "public" ? "translate-x-7" : "translate-x-1")}/></button>
+        </div></YuberaCard>
         <YuberaCard className="p-4 sm:p-5">
           <div className="mb-3 flex items-start gap-3"><ImageIcon className="mt-0.5 h-8 w-8 shrink-0 text-[#FF5738]"/><div className="min-w-0"><h3 className="text-base font-bold sm:text-lg">Рамка аватара</h3><p className="mt-1 text-sm text-white/55">Выберите рамку для своего аватара.</p></div></div>
           <div className={`mb-3 grid ${profile.isAdmin?"grid-cols-3":"grid-cols-2"} rounded-full border border-white/15 bg-black/20 p-1`}>
@@ -601,17 +594,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
           </div>
           <textarea id="yubera-collection-description" value={description} onChange={e=>setDescription(e.target.value)} maxLength={250} rows={4} className="w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none focus:border-[#FF5738]" placeholder="Расскажите о подборке" />
         </YuberaCard>
-        <YuberaCard>
-          <div className="mb-1 flex items-center gap-2"><ImageIcon className="h-4 w-4 text-[#FF5738]" /><h3 className="text-sm font-semibold">Обложка подборки</h3></div>
-          <p className="mb-3 text-xs text-white/45">Выберите изображение для подборки</p>
-          <div className="flex gap-3 overflow-x-auto pb-2">
-            {covers.map(asset=><button key={asset} type="button" onClick={()=>setCover(current=>current===asset?null:asset)} aria-pressed={cover===asset} aria-label={cover===asset?"Снять выбор обложки":"Выбрать обложку"} className={"relative h-28 w-24 shrink-0 overflow-hidden rounded-xl border-2 bg-white/5 transition " + (cover===asset?"border-[#FF5738] shadow-[0_0_0_2px_rgba(255,118,88,0.15)]":"border-white/10 hover:border-white/30")}>
-              <img src={"/images/yubera/" + asset} alt="" className="h-full w-full object-cover" onError={event=>{event.currentTarget.style.display="none";}} />
-              {cover===asset && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-[#FF5738] text-white"><Check className="h-3.5 w-3.5" /></span>}
-            </button>)}
-          </div>
-          <p className="mt-1 text-[11px] text-white/35">Обложку можно не выбирать</p>
-        </YuberaCard>
+        
         <YuberaCard>
           <div className="mb-3 flex items-center gap-2"><Eye className="h-4 w-4 text-[#FF5738]" /><h3 className="text-sm font-semibold">Видимость</h3></div>
           <div className="grid grid-cols-2 gap-2">
