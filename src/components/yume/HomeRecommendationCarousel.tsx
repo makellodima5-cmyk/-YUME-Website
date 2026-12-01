@@ -15,7 +15,8 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [screenshots, setScreenshots] = useState<Record<string, Screenshot[]>>({});
-  const requestedIds = useRef(new Set<string>());\n  const pauseAutoAdvance = useRef(false);
+  const requestedIds = useRef(new Set<string>());
+  const pauseAutoAdvance = useRef(false);
 
   useEffect(() => {
     items.forEach((anime) => {
