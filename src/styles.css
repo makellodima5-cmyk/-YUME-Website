@@ -2142,7 +2142,6 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 }
 .yubera-profile-collection-card {
   isolation: isolate;
-  transform: translateZ(0);
   transition: transform 220ms cubic-bezier(.2,.75,.25,1), border-color 220ms ease, box-shadow 220ms ease, filter 220ms ease;
 }
 @media (hover: hover) and (pointer: fine) {

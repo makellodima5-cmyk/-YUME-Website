@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { Anime } from "@/data/anime";
 import { YumePreferencesProvider } from "@/data/preferences";
-import { getStableCollectionPoster, YuberaProfileHub } from "@/components/yume/YuberaProfileHub";
+import { YuberaProfileHub } from "@/components/yume/YuberaProfileHub";
 
 vi.mock("@/components/yume/Poster", () => ({
   PosterArt: ({ anime }: { anime: { id: string } }) => <span data-testid="poster-art" data-anime-id={anime.id} />,
@@ -74,17 +74,6 @@ beforeEach(() => {
 });
 
 describe("YUBERA collection cards", () => {
-  it("chooses a stable poster regardless of the catalogue map insertion order", () => {
-    const first = anime("anime-a");
-    const second = anime("anime-b");
-    const firstMap = new Map([[first.id, first], [second.id, second]]);
-    const reversedMap = new Map([[second.id, second], [first.id, first]]);
-
-    expect(getStableCollectionPoster("collection-1", [first.id, second.id], firstMap)?.id)
-      .toBe(getStableCollectionPoster("collection-1", [second.id, first.id], reversedMap)?.id);
-    expect(getStableCollectionPoster("collection-1", ["missing"], firstMap)).toBeUndefined();
-  });
-
   it("shows created collections before the create action and uses a two-column grid in All collections", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({
       profile,

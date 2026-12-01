@@ -65,30 +65,6 @@ function AdminUserControls({user,onRefresh}:{user:{id:string;username:string;isP
   {message&&<p role="status" className="text-sm text-emerald-300">{message}</p>}{error&&<p role="alert" className="break-words text-sm text-red-300">{error}</p>}
  </div>;
 }
-function stableCollectionPosterRank(collectionId: string, animeId: string): number {
-  const value = collectionId + ":" + animeId;
-  let hash = 2166136261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-export function getStableCollectionPoster(
-  collectionId: string,
-  animeIds: string[],
-  animeById: ReadonlyMap<string, Anime>,
-): Anime | undefined {
-  return animeIds
-    .map((id) => animeById.get(id))
-    .filter((anime): anime is Anime => Boolean(anime?.posterUrl))
-    .sort((a, b) =>
-      stableCollectionPosterRank(collectionId, a.id) - stableCollectionPosterRank(collectionId, b.id)
-      || a.id.localeCompare(b.id),
-    )[0];
-}
-
 function formatCollectionTitleCount(value: number): string {
   const remainder100 = value % 100;
   const remainder10 = value % 10;
@@ -204,8 +180,10 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
   const collectionPosterById = useMemo(() => {
     const posters: Record<string, Anime> = {};
     for (const item of orderedCollections) {
-      const poster = getStableCollectionPoster(item.id, item.animeIds ?? [], animeById);
-      if (poster) posters[item.id] = poster;
+      const candidates = (item.animeIds ?? [])
+        .map((id) => animeById.get(id))
+        .filter((anime): anime is Anime => Boolean(anime?.posterUrl));
+      if (candidates.length) posters[item.id] = candidates[Math.floor(Math.random() * candidates.length)];
     }
     return posters;
   }, [orderedCollections, animeById]);
