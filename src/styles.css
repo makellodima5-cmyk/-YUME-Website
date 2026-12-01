@@ -2130,12 +2130,12 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 
 
 /* Shared interaction finish for action buttons. Navigation bars retain their own visual language. */
-:where(button:not(.yubera-bottom-nav button):not(.yubera-topbar button)):focus-visible {
+:where(button:not(.yubera-bottom-nav button)):focus-visible {
   outline: 2px solid color-mix(in srgb, var(--primary) 82%, white);
   outline-offset: 3px;
 }
 @media (hover: hover) and (pointer: fine) {
-  :where(button:not(.yubera-bottom-nav button):not(.yubera-topbar button)):hover:not(:disabled) {
+  :where(button:not(.yubera-bottom-nav button)):hover:not(:disabled) {
     filter: brightness(1.075) saturate(1.05);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 34%, transparent), 0 7px 18px rgba(0, 0, 0, .16);
   }
