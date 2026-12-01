@@ -73,8 +73,8 @@ describe("YUBERA home recommendations", () => {
     renderHome([makeAnime("1", "Первое аниме"), makeAnime("2", "Второе аниме")]);
     expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();
     expect(screen.getAllByText("Рекомендуем")).toHaveLength(2);
-    expect(screen.queryByText("Случайное аниме")).not.toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: /Найди своё аниме/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Случайное аниме — подобрать тайтл" })).toBeInTheDocument();
+
   });
 
   it("opens a recommendation card through the existing anime navigation callback", () => {
