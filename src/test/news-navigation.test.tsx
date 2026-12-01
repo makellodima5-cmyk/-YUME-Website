@@ -79,7 +79,7 @@ describe("News article navigation", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Тестовая публикация/ }));
     const player = await screen.findByTitle("YouTube trailer");
     expect(player).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0");
-    expect(player).toHaveAttribute("allowFullScreen");
+    expect(player).toHaveAttribute("allowfullscreen");
   });
 
   it("does not render a video player when a news article has no trailer link", async () => {
