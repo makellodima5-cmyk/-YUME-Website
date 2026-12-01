@@ -91,7 +91,8 @@ function trailerEmbedUrl(value: string | null | undefined): string | null {
     const youtubeId = youtubeVideoId(url.toString());
     if (youtubeId) return "https://www.youtube-nocookie.com/embed/" + youtubeId + "?rel=0";
     if (host === "rutube.ru" || host === "m.rutube.ru") {
-      const id = /\/(?:video|play\/embed)\/([a-f0-9]+)/i.exec(url.pathname)?.[1];
+      const match = /\/(?:video|play\/embed)\/([a-f0-9]+)/i.exec(url.pathname);
+      const id = match ? match[1] : null;
       return id ? "https://rutube.ru/play/embed/" + id : null;
     }
     if (["vk.com", "vkvideo.ru", "vk.ru"].includes(host) && (url.pathname.includes("video_ext.php") || url.pathname.startsWith("/video"))) return url.toString();
