@@ -1,6 +1,9 @@
 name: Temporary recommendation QA
 
 on:
+  push:
+    branches:
+      - feature/home-recommendations-carousel
   pull_request:
     branches:
       - main
