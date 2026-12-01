@@ -35,13 +35,13 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
     const track = trackRef.current;
     if (!track) return;
     const updateActive = () => {
-      const center = track.scrollLeft + track.clientWidth / 2;
+      const trackCenter = track.getBoundingClientRect().left + track.clientWidth / 2;
       let closest = 0;
       let distance = Number.POSITIVE_INFINITY;
       cardRefs.current.forEach((card, index) => {
         if (!card) return;
-        const cardCenter = card.offsetLeft + card.offsetWidth / 2;
-        const nextDistance = Math.abs(cardCenter - center);
+        const cardCenter = card.getBoundingClientRect().left + card.getBoundingClientRect().width / 2;
+        const nextDistance = Math.abs(cardCenter - trackCenter);
         if (nextDistance < distance) {
           distance = nextDistance;
           closest = index;
