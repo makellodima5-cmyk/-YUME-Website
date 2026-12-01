@@ -6,12 +6,15 @@ function youtubeVideoId(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     const url = new URL(value.trim().startsWith("//") ? "https:" + value.trim() : value.trim());
-    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = url.hostname.toLowerCase().startsWith("www.") ? url.hostname.toLowerCase().slice(4) : url.hostname.toLowerCase();
     let id = "";
     if (host === "youtu.be") id = url.pathname.split("/").filter(Boolean)[0] ?? "";
     else if (["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(host)) {
       if (url.pathname === "/watch") id = url.searchParams.get("v") ?? "";
-      else id = /^\\/(?:embed|shorts|live|v)\\/([^/?#]+)/.exec(url.pathname)?.[1] ?? "";
+      else {
+        const segments = url.pathname.split("/").filter(Boolean);
+        if (["embed", "shorts", "live", "v"].includes(segments[0] ?? "")) id = segments[1] ?? "";
+      }
     }
     return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
   } catch { return null; }
