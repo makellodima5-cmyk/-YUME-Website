@@ -55,7 +55,7 @@ function renderHome(animeList: Anime[], onSelect = vi.fn()) {
       onSelect={onSelect}
       onSeeAll={vi.fn()}
       onOpenCollection={vi.fn()}
-      onSupport={vi.fn()}
+      onSupport={vi.fn()}\n      onRandomAnime={vi.fn()}
     />,
   );
   return onSelect;
