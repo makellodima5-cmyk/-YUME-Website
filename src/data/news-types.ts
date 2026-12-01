@@ -19,4 +19,5 @@ export type YuberaNewsArticleDetails = {
   bodyText: string;
   youtubeVideoId: string | null;
   youtubeEmbedInBody: boolean;
+  trailerEmbedUrl?: string | null;
 };

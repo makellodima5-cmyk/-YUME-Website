@@ -21,6 +21,9 @@ describe("applySecurityHeaders", () => {
     expect(csp).toContain("script-src 'self' 'nonce-");
     expect(csp).toContain("script-src-attr 'none'");
     expect(csp).toContain("frame-src 'self'");
+    expect(csp).toContain("https://rutube.ru");
+    expect(csp).toContain("https://vkvideo.ru");
+    expect(csp).toContain("https://vimeo.com");
     expect(response.headers.get("Content-Security-Policy-Report-Only")).toBe(csp);
     expect(csp).toContain("report-uri /api/csp-report");
     expect(csp).toContain("report-to csp-endpoint");

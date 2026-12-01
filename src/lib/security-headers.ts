@@ -36,7 +36,7 @@ function policy(nonce: string): string {
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https://telegram.org https://*.telegram.org https://shikimori.one https://*.shikimori.one",
-    "frame-src 'self' https://oauth.telegram.org https://www.youtube-nocookie.com https://youtube.com https://www.youtube.com https://*.youtube.com https://kodik.info https://*.kodik.info https://kodik.biz https://*.kodik.biz https://kodik.cc https://*.kodik.cc https://kodik.online https://*.kodik.online https://kodikplayer.com https://*.kodikplayer.com https://kodikres.com https://*.kodikres.com",
+    "frame-src 'self' https://oauth.telegram.org https://www.youtube-nocookie.com https://youtube.com https://www.youtube.com https://*.youtube.com https://rutube.ru https://*.rutube.ru https://vk.com https://*.vk.com https://vkvideo.ru https://*.vkvideo.ru https://vimeo.com https://*.vimeo.com https://kodik.info https://*.kodik.info https://kodik.biz https://*.kodik.biz https://kodik.cc https://*.kodik.cc https://kodik.online https://*.kodik.online https://kodikplayer.com https://*.kodikplayer.com https://kodikres.com https://*.kodikres.com",
     "media-src 'self' blob: data: https:",
     "worker-src 'self' blob:",
     "manifest-src 'self'",

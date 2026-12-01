@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readShikimoriSharedCache, writeShikimoriSharedCache } from "@/data/shikimori-kv-cache.server";
 import type { YuberaNewsArticle, YuberaNewsArticleDetails } from "@/data/news-types";
+import { fetchLinkedAnimeTrailer } from "@/data/shikimori-trailer.shared";
 
 type ShikimoriTopic = {
   id: number;
@@ -19,11 +20,13 @@ type ShikimoriTopic = {
   } | null;
 };
 
+
 type NewsResponse = { articles: YuberaNewsArticle[]; source: "Shikimori"; limited: true; updatedAt: string };
 
 const CACHE_KEY = "news:forum:page-1:limit-30";
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const ARTICLE_CACHE_TTL_MS = 60 * 60 * 1000;
+const ARTICLE_CACHE_VERSION = "v2";
 const UPSTREAM_TIMEOUT_MS = 8000;
 const SUMMARY_LIMIT = 520;
 
@@ -77,6 +80,7 @@ function youtubeVideoId(value: string | null | undefined): string | null {
     return null;
   }
 }
+
 
 function extractYoutubeVideo(html: string): { id: string | null; embedded: boolean } {
   const iframeSources = Array.from(html.matchAll(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi), (match) => match[1]);
@@ -132,19 +136,23 @@ async function fetchShikimoriTopic(id: number): Promise<ShikimoriTopic> {
 }
 
 async function loadNewsArticle(id: number): Promise<YuberaNewsArticleDetails> {
-  const cacheKey = `news:article:${id}`;
+  const cacheKey = `news:article:${ARTICLE_CACHE_VERSION}:${id}`;
   const cached = await readShikimoriSharedCache<YuberaNewsArticleDetails>(cacheKey);
   if (cached) return cached;
   const topic = await fetchShikimoriTopic(id);
   const bodyHtml = typeof topic.html_body === "string" ? topic.html_body : "";
   const bodyText = plainText(topic.body, 100000);
   const video = extractYoutubeVideo(bodyHtml + " " + (topic.body ?? ""));
+  const linkedId = Number(topic.linked_id ?? topic.linked?.id);
+  const hasLinkedAnime = Number.isSafeInteger(linkedId) && linkedId > 0 && (topic.linked_type ?? "").toLowerCase() === "anime";
+  const trailerUrl = video.id && !video.embedded ? "https://www.youtube-nocookie.com/embed/" + video.id + "?rel=0" : (!video.embedded && hasLinkedAnime ? await fetchLinkedAnimeTrailer(linkedId) : null);
   const detail: YuberaNewsArticleDetails = {
     id,
     bodyHtml,
     bodyText,
     youtubeVideoId: video.id,
     youtubeEmbedInBody: video.embedded,
+    trailerEmbedUrl: trailerUrl,
   };
   await writeShikimoriSharedCache(cacheKey, detail, ARTICLE_CACHE_TTL_MS);
   return detail;
@@ -190,7 +198,7 @@ async function handleNews(request: Request): Promise<Response> {
     try {
       return json(await loadNewsArticle(id));
     } catch {
-      const stale = await readShikimoriSharedCache<YuberaNewsArticleDetails>(`news:article:${id}`);
+      const stale = await readShikimoriSharedCache<YuberaNewsArticleDetails>(`news:article:${ARTICLE_CACHE_VERSION}:${id}`);
       if (stale) return json(stale);
       return json({ error: "news_article_temporarily_unavailable" }, 503);
     }
