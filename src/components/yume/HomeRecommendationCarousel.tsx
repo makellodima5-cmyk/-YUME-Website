@@ -59,7 +59,16 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
     cardRefs.current[index]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
   };
 
-  useEffect(() => {\n    if (items.length < 2) return;\n    const timer = window.setInterval(() => {\n      if (pauseAutoAdvance.current || document.visibilityState !== "visible") return;\n      scrollToCard((activeIndex + 1) % items.length);\n    }, 3000);\n    return () => window.clearInterval(timer);\n  }, [activeIndex, items.length]);\n\n  if (!items.length) return null;
+  useEffect(() => {
+    if (items.length < 2) return;
+    const timer = window.setInterval(() => {
+      if (pauseAutoAdvance.current || document.visibilityState !== "visible") return;
+      scrollToCard((activeIndex + 1) % items.length);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [activeIndex, items.length]);
+
+  if (!items.length) return null;
   return (
     <section className="yubera-home-section yubera-home-recommendations" aria-label={ru ? "Рекомендуем" : "Recommendations"}>
       <div ref={trackRef} className="yubera-home-recommendations-track" aria-label={ru ? "Карусель рекомендаций" : "Recommendation carousel"}>
