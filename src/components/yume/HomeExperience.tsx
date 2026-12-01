@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronRight, Star, Megaphone, Radio, Layers, Send } from "lucide-react";
+import { ChevronRight, Star, Megaphone, Radio, Layers, Send, Dices } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { COLLECTIONS } from "@/data/anime";
 import { displayAnimeTitle, displayAnimeKind, useYumePreferences, type TranslationKey } from "@/data/preferences";
@@ -82,7 +82,7 @@ function collectionCountLabel(count: number, language: "ru" | "en", t: (key: Tra
 }
 
 export function HomeExperience({
-  animeList, popular, newReleases, announcements, airing, onSelect, onSeeAll, onOpenCollection, onSupport, showSupport = false,
+  animeList, popular, newReleases, announcements, airing, onSelect, onSeeAll, onOpenCollection, onSupport, onRandomAnime, showSupport = false,
 }: HomeExperienceProps) {
   const { language, t } = useYumePreferences();
   const ru = language === "ru";
