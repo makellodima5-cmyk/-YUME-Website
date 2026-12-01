@@ -70,7 +70,8 @@ afterEach(() => {
 describe("YUBERA home recommendations", () => {
   it("renders recommendation badges without a section heading and removes the random discovery banner", () => {
     renderHome([makeAnime("1", "Первое аниме"), makeAnime("2", "Второе аниме")]);
-    expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();\n    expect(screen.getAllByText("Рекомендуем")).toHaveLength(5);
+    expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Рекомендуем")).toHaveLength(5);
     expect(screen.queryByText("Случайное аниме")).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /Найди своё аниме/ })).not.toBeInTheDocument();
   });
