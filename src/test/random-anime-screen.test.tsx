@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RandomAnimeScreen } from "@/components/yume/RandomAnimeScreen";
 import type { Anime } from "@/data/anime";
@@ -41,7 +41,7 @@ describe("RandomAnimeScreen", () => {
     expect(repeat).toBeDisabled();
     fireEvent.click(repeat);
     expect(onRandom).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(420);
+    act(() => { vi.advanceTimersByTime(420); });
     expect(onRandom).toHaveBeenCalledTimes(1);
     expect(repeat).not.toBeDisabled();
   });
