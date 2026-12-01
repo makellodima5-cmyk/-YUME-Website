@@ -1,0 +1,140 @@
+import type { Anime } from "@/data/anime";
+import type { PlaybackProgressEntry } from "@/data/playback-progress";
+
+export const HOME_RECOMMENDATIONS_STORAGE_KEY = "yubera-home-recommendations-v1";
+export const HOME_RECOMMENDATIONS_TTL_MS = 24 * 60 * 60 * 1000;
+
+type Snapshot = {
+  updatedAt: number;
+  historySignature: string;
+  animeIds: string[];
+};
+
+function stableHash(value: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function seededRandom(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state += 0x6D2B79F5;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle<T>(items: T[], seed: number): T[] {
+  const result = items.slice();
+  const random = seededRandom(seed);
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [result[i], result[j]] = [result[j]!, result[i]!];
+  }
+  return result;
+}
+
+function isOngoingOrUpcoming(anime: Anime): boolean {
+  const status = anime.status.toLowerCase();
+  return ["ongoing", "airing", "онгоинг", "выходит", "анонс", "upcoming", "planned", "not yet aired"].some((marker) => status.includes(marker));
+}
+
+function fullyCompletedAnimeIds(progress: PlaybackProgressEntry[], catalog: Anime[]): Set<string> {
+  const completedByAnime = new Map<string, number>();
+  for (const entry of progress) {
+    if (!entry.completed) continue;
+    completedByAnime.set(entry.animeId, Math.max(completedByAnime.get(entry.animeId) ?? 0, entry.episode));
+  }
+  return new Set(catalog.filter((anime) => {
+    const total = anime.episodes;
+    if (!Number.isFinite(total) || total <= 0 || isOngoingOrUpcoming(anime)) return false;
+    return (completedByAnime.get(anime.id) ?? 0) >= total;
+  }).map((anime) => anime.id));
+}
+
+function historySignature(progress: PlaybackProgressEntry[], catalog: Anime[]): string {
+  const byId = new Map(catalog.map((anime) => [anime.id, anime]));
+  const watched = progress.filter((entry) => entry.completed)
+    .map((entry) => entry.animeId)
+    .filter((id) => byId.has(id));
+  const uniqueIds = Array.from(new Set(watched)).sort();
+  const genreCounts = new Map<string, number>();
+  for (const id of uniqueIds) {
+    for (const genre of byId.get(id)?.genres ?? []) {
+      const normalized = genre.trim().toLocaleLowerCase();
+      if (normalized) genreCounts.set(normalized, (genreCounts.get(normalized) ?? 0) + 1);
+    }
+  }
+  return uniqueIds.length ? uniqueIds.join(",") + "|" + Array.from(genreCounts.entries()).sort(([a],[b]) => a.localeCompare(b)).map(([g,c]) => g + ":" + c).join(",") : "new-user";
+}
+
+function selectPool(catalog: Anime[], progress: PlaybackProgressEntry[], seed: number): Anime[] {
+  const fullyCompleted = fullyCompletedAnimeIds(progress, catalog);
+  const eligible = catalog.filter((anime) => anime.id !== "" && !fullyCompleted.has(anime.id) && anime.kodikAvailable !== false);
+  const watchedGenres = new Map<string, number>();
+  for (const entry of progress) {
+    if (!entry.completed) continue;
+    const anime = catalog.find((item) => item.id === entry.animeId);
+    for (const genre of anime?.genres ?? []) {
+      const normalized = genre.trim().toLocaleLowerCase();
+      if (normalized) watchedGenres.set(normalized, (watchedGenres.get(normalized) ?? 0) + 1);
+    }
+  }
+  if (watchedGenres.size === 0) {
+    return shuffle(eligible, seed).slice(0, 20);
+  }
+  return eligible
+    .slice()
+    .sort((a, b) => {
+      const score = (anime: Anime) => anime.genres.reduce((sum, genre) => sum + (watchedGenres.get(genre.trim().toLocaleLowerCase()) ?? 0), 0);
+      const genreScore = score(b) - score(a);
+      if (genreScore !== 0) return genreScore;
+      return (b.rating ?? 0) - (a.rating ?? 0) || a.title.localeCompare(b.title);
+    })
+    .slice(0, 20);
+}
+
+export function buildHomeRecommendations(catalog: Anime[], progress: PlaybackProgressEntry[], seed: number): Anime[] {
+  const pool = selectPool(catalog, progress, seed);
+  if (!pool.length) return [];
+  const rotation = seed % pool.length;
+  return [...pool.slice(rotation), ...pool.slice(0, rotation)].slice(0, 5);
+}
+
+export function getHomeRecommendations(catalog: Anime[], progress: PlaybackProgressEntry[], now = Date.now()): Anime[] {
+  const signature = historySignature(progress, catalog);
+  const dailySeed = stableHash(new Date(now).toISOString().slice(0, 10) + "|" + signature);
+  const fresh = () => buildHomeRecommendations(catalog, progress, dailySeed);
+  if (typeof window === "undefined") return fresh();
+  try {
+    const raw = window.localStorage.getItem(HOME_RECOMMENDATIONS_STORAGE_KEY);
+    if (raw) {
+      const snapshot = JSON.parse(raw) as Snapshot;
+      const isValid = Number.isFinite(snapshot.updatedAt)
+        && snapshot.historySignature === signature
+        && Array.isArray(snapshot.animeIds)
+        && snapshot.updatedAt <= now
+        && now - snapshot.updatedAt < HOME_RECOMMENDATIONS_TTL_MS;
+      if (isValid) {
+        const byId = new Map(catalog.map((anime) => [anime.id, anime]));
+        const cached = snapshot.animeIds.map((id) => byId.get(id)).filter((anime): anime is Anime => Boolean(anime));
+        if (cached.length === 5) return cached;
+      }
+    }
+    const selected = fresh();
+    window.localStorage.setItem(HOME_RECOMMENDATIONS_STORAGE_KEY, JSON.stringify({
+      updatedAt: now,
+      historySignature: signature,
+      animeIds: selected.map((anime) => anime.id),
+    } satisfies Snapshot));
+    return selected;
+  } catch {
+    return fresh();
+  }
+}
