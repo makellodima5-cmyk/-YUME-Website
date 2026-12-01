@@ -68,9 +68,9 @@ afterEach(() => {
 });
 
 describe("YUBERA home recommendations", () => {
-  it("renders the recommendation carousel and removes the random discovery banner", () => {
+  it("renders recommendation badges without a section heading and removes the random discovery banner", () => {
     renderHome([makeAnime("1", "Первое аниме"), makeAnime("2", "Второе аниме")]);
-    expect(screen.getByRole("heading", { name: "Рекомендуем" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();\n    expect(screen.getAllByText("Рекомендуем")).toHaveLength(5);
     expect(screen.queryByText("Случайное аниме")).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /Найди своё аниме/ })).not.toBeInTheDocument();
   });
