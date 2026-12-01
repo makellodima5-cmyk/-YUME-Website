@@ -40,7 +40,7 @@ describe("YUBERA community foundation", () => {
     expect(component).toContain("collection.item.remove");
     expect(component).toContain("Публичные подборки");
     expect(component).toContain("YuberaFriendsPanel");
-    expect(component).toContain("w-max max-w-none flex-nowrap items-center gap-1 whitespace-nowrap");
+    expect(component).toContain("mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#FF704F]");
     expect(component).toContain("h-9 w-9 sm:h-11 sm:w-11");
     expect(friendsPanel).toContain("Загрузить ещё подписчиков");
     expect(friendsPanel).toContain("Поиск по нику или @username");
@@ -142,9 +142,11 @@ describe("YUBERA community foundation", () => {
     expect(server).toContain("FROM yume_saved_anime WHERE user_id=? AND list_type='watchlist'");
     expect(server).toContain("FROM yume_view_history WHERE user_id=?");
     expect(server).toContain("stats: isOwner ?");
-    expect(component).toContain("profile.stats?.favorites");
-    expect(component).toContain("profile.stats?.watchlist");
-    expect(component).toContain("profile.stats?.history");
+    expect(component).not.toContain("profile.stats?.favorites");
+    expect(component).not.toContain("profile.stats?.watchlist");
+    expect(component).not.toContain("profile.stats?.history");
+    expect(component).toContain("collections.reduce((sum,item)=>sum+(item.animeIds?.length ?? item.title_count),0)");
+    expect(component).toContain("collections.reduce((sum,item)=>sum+item.like_count,0)");
   });
 
   it("keeps donation checkout off the informational support-status screen", async () => {
@@ -298,7 +300,9 @@ describe("YUBERA community foundation", () => {
     expect(edit).toContain("Не отображается в поиске и недоступен для общего доступа");
     expect(edit).toContain('setVisibility("public")');
     expect(edit).toContain('setVisibility("private")');
-    expect(edit).toContain("Аватар и никнейм берутся из Telegram");
+    expect(edit).toContain("Никнейм и Telegram username берутся из аккаунта");
+    expect(edit).toContain("Загрузить");
+    expect(edit).toContain("avatarDataUrl");
     expect(edit).toContain("maxLength={250}");
   });
 
