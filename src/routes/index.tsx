@@ -185,7 +185,10 @@ export const Route = createFileRoute("/")({
         const results = filterAndSortCatalog(allItems, deps.q ?? "", filters, sort, deps.lang ?? "ru", displayGenre);
         const pageSize = 20, pageCount = getCatalogPageCount(results.length, pageSize);
         const page = Math.min(Math.max(1, deps.page ?? 1), pageCount);
-        const years = allItems.map(a => a.year).filter(y => Number.isFinite(y) && y > 0);
+        const yearRange = allItems.reduce((range, anime) => {
+          if (!Number.isFinite(anime.year) || anime.year <= 0) return range;
+          return { min: Math.min(range.min, anime.year), max: Math.max(range.max, anime.year) };
+        }, { min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY });
         return {
           catalogMode: "paged",
           anime: paginateCatalog(results, page, pageSize), popular: [],
@@ -196,8 +199,8 @@ export const Route = createFileRoute("/")({
             statuses: ["Онгоинг","Анонс","Вышел","Неизвестно"],
             types: Array.from(new Set(allItems.map(a=>a.kind?.trim() || (a.episodes===1 ? "Фильм" : "TV")))).filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru")),
             ageRatings: Array.from(new Set(allItems.map(a=>a.ageRating).filter((v):v is string=>Boolean(v)))),
-            yearMin: years.length ? Math.min(...years) : 1900,
-            yearMax: years.length ? Math.max(...years) : new Date().getFullYear(),
+            yearMin: Number.isFinite(yearRange.min) ? yearRange.min : 1900,
+            yearMax: Number.isFinite(yearRange.max) ? yearRange.max : new Date().getFullYear(),
           },
           apiError: catalog.error, catalogProgress: catalog.progress,
         };
