@@ -68,4 +68,25 @@ describe("News article navigation", () => {
     expect(await screen.findByRole("heading", { name: "Тестовая публикация" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /К новостям/ })).toBeInTheDocument();
   });
+  it("embeds a Shikimori trailer link in the news article player when present", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("?id=")) return jsonResponse({
+        id: article.id, bodyHtml: "<p>Full article</p>", bodyText: "", youtubeVideoId: "dQw4w9WgXcQ", youtubeEmbedInBody: false,
+      });
+      return jsonResponse({ articles: [article] });
+    }));
+    render(<YumePreferencesProvider><News animeList={[]} /></YumePreferencesProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /Тестовая публикация/ }));
+    const player = await screen.findByTitle("YouTube trailer");
+    expect(player).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0");
+    expect(player).toHaveAttribute("allowFullScreen");
+  });
+
+  it("does not render a video player when a news article has no trailer link", async () => {
+    render(<YumePreferencesProvider><News animeList={[]} /></YumePreferencesProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /Тестовая публикация/ }));
+    await screen.findByRole("heading", { name: "Тестовая публикация" });
+    expect(screen.queryByTitle("YouTube trailer")).not.toBeInTheDocument();
+  });
+
 });
