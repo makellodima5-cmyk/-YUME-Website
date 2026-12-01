@@ -135,7 +135,6 @@
 /* Keep homepage sections transparent so the shared YUME color atmosphere is visible behind them. */
 .home-content-world {
   position: relative;
-  isolation: isolate;
   background: transparent;
 }
 
@@ -2127,3 +2126,65 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 @keyframes yubera-random-result-in { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }\n@keyframes yubera-dice-roll { 0%{transform:rotate(0) scale(1)} 45%{transform:rotate(180deg) scale(1.12)} 100%{transform:rotate(720deg) scale(1)} }
 @media (max-width:520px) { .yubera-random-heading { justify-content:flex-start;gap:12px;margin:8px auto 22px; } .yubera-random-heading svg { width:42px;height:42px; } .yubera-random-card { border-radius:24px;padding:12px; } .yubera-random-details { grid-template-columns:minmax(110px,40%) minmax(0,1fr);gap:12px; } .yubera-random-poster { border-radius:16px;max-height:420px; } .yubera-random-meta { gap:6px;margin-top:11px; } .yubera-random-meta span { padding:6px 9px;font-size:11px; } .yubera-random-genres { margin-top:11px;font-size:12px; } .yubera-random-description { margin-top:10px;padding-top:9px;font-size:12px;line-height:1.45;-webkit-line-clamp:5; } .yubera-random-actions { margin-top:18px;gap:10px; } .yubera-random-open,.yubera-random-again { min-height:52px;font-size:16px; } }
 @media (prefers-reduced-motion:reduce) { .yubera-home-random-banner,.yubera-random-card,.yubera-random-again { transition:none; } .yubera-random-again svg.is-rolling { animation:none; } .yubera-random-details { animation:none; } }
+
+
+/* Shared interaction finish for action buttons. Navigation bars retain their own visual language. */
+:where(button:not(.yubera-bottom-nav button):not([data-overlay-dismiss])):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 82%, white);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(button:not(.yubera-bottom-nav button):not([data-overlay-dismiss])):hover:not(:disabled) {
+    filter: brightness(1.075) saturate(1.05);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 34%, transparent), 0 7px 18px rgba(0, 0, 0, .16);
+  }
+}
+.yubera-profile-collection-card {
+  isolation: isolate;
+  transition: transform 220ms cubic-bezier(.2,.75,.25,1), border-color 220ms ease, box-shadow 220ms ease, filter 220ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .yubera-profile-collection-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(255, 112, 79, .62);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .30), 0 0 0 1px rgba(255, 112, 79, .16);
+    filter: brightness(1.04);
+  }
+}
+.yubera-profile-collection-card:focus-visible {
+  outline: 2px solid #FF704F;
+  outline-offset: 3px;
+  border-color: rgba(255, 112, 79, .72);
+}
+.yubera-profile-collection-card:active:not(:disabled) {
+  transform: scale(.985);
+}
+.yubera-profile-collection-create {
+  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .yubera-profile-collection-create:hover:not(:disabled) {
+    border-color: rgba(255, 112, 79, .78);
+    background: rgba(255, 112, 79, .08);
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(255, 87, 56, .10);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yubera-profile-collection-card,
+  .yubera-profile-collection-create {
+    transition: none !important;
+  }
+  .yubera-profile-collection-card:hover,
+  .yubera-profile-collection-card:active {
+    transform: none !important;
+  }
+}
+
+.yubera-profile-collection-card-main:focus-visible {
+  outline: 2px solid #FF704F;
+  outline-offset: -3px;
+}
+.yubera-profile-collection-card:has(.yubera-profile-collection-card-main:active) {
+  transform: scale(.985);
+}

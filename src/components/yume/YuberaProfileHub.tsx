@@ -176,14 +176,17 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
   };
   const changeScreen = (next: Screen) => { setMenuId(null); setError(""); setScreen(next); onScreenChange?.(next); window.scrollTo({ top: 0, behavior: "auto" }); };
   const orderedCollections = useMemo(() => [...collections].sort((a,b) => Number(b.is_pinned)-Number(a.is_pinned)), [collections]);
+  const animeById = useMemo(() => new Map(animeList.map((anime) => [anime.id, anime])), [animeList]);
   const collectionPosterById = useMemo(() => {
     const posters: Record<string, Anime> = {};
     for (const item of orderedCollections) {
-      const candidates = (item.animeIds ?? []).map(id => animeList.find(anime => anime.id === id)).filter((anime): anime is Anime => Boolean(anime?.posterUrl));
+      const candidates = (item.animeIds ?? [])
+        .map((id) => animeById.get(id))
+        .filter((anime): anime is Anime => Boolean(anime?.posterUrl));
       if (candidates.length) posters[item.id] = candidates[Math.floor(Math.random() * candidates.length)];
     }
     return posters;
-  }, [orderedCollections, animeList]);
+  }, [orderedCollections, animeById]);
   const pinned = orderedCollections.filter(item => item.is_pinned);
   const rest = orderedCollections.filter(item => !item.is_pinned);
 
@@ -414,6 +417,72 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       changeScreen("collection-detail");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось открыть подборку"); }
   };
+  const renderCollectionPosterCard = (item: Collection, fluid = false, showActions = false) => {
+    const poster = collectionPosterById[item.id];
+    return (
+      <div
+        key={item.id}
+        className={`yubera-profile-collection-card relative h-[235px] ${fluid ? "w-full" : "w-[176px] shrink-0"} ${menuId === item.id ? "z-50" : ""} overflow-visible rounded-[18px] border border-white/10 bg-[#202127]`}
+      >
+        <button
+          type="button"
+          onClick={() => void openCollection(item)}
+          aria-label={item.title}
+          className="yubera-profile-collection-card-main absolute inset-0 h-full w-full overflow-hidden rounded-[18px] text-left"
+        >
+          {poster
+            ? <PosterArt anime={poster} className="absolute inset-0 h-full w-full object-cover" />
+            : <span className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#24242b] to-[#101116] text-white/20"><Layers3 className="h-10 w-10" /></span>}
+          <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" />
+          {Boolean(item.is_pinned) && <span className={`absolute ${showActions ? "left-2" : "right-2"} top-2 rounded-full border border-white/20 bg-black/55 p-1.5 text-white`}><Pin className="h-3.5 w-3.5" /></span>}
+          <span className="absolute inset-x-3 bottom-3">
+            <b className="block line-clamp-2 text-sm leading-tight text-white">{item.title}</b>
+            <span className="mt-2 flex items-center gap-1.5 text-[11px] text-white/75">
+              {item.is_public ? <Globe2 className="h-3.5 w-3.5" /> : <LockKeyhole className="h-3.5 w-3.5" />}
+              {item.is_public ? "Публичная" : "Приватная"}
+            </span>
+            <span className="mt-1.5 flex items-center gap-1 text-xs text-[#FF704F]"><Heart className="h-3.5 w-3.5" />{item.like_count.toLocaleString("ru-RU")}</span>
+          </span>
+        </button>
+        {showActions && <>
+          <button
+            type="button"
+            onClick={() => setMenuId(menuId === item.id ? null : item.id)}
+            className="absolute right-2 top-2 z-20 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/65 text-lg font-bold text-white shadow-lg backdrop-blur-sm"
+            aria-label={"Действия подборки: " + item.title}
+            aria-expanded={menuId === item.id}
+          >•••</button>
+          {menuId === item.id && <>
+            <button type="button" aria-label="Закрыть меню подборки" tabIndex={-1} data-overlay-dismiss onClick={() => setMenuId(null)} className="fixed inset-0 z-30 cursor-default" />
+            <div className="absolute right-2 top-12 z-40 w-[min(13rem,calc(100vw-3rem))] rounded-xl border border-white/15 bg-[#202127] p-1 shadow-2xl">
+              <button type="button" onClick={() => void collectionAction({ action: "collection.pin", id: item.id, pinned: !item.is_pinned })} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5">
+                <Pin className="h-4 w-4 text-white/55" />{item.is_pinned ? "Открепить" : "Закрепить"}
+              </button>
+              <div className="mx-2 h-px bg-white/10" />
+              <button type="button" onClick={() => {
+                setCollectionFormReturnScreen("collections");
+                setTitle(item.title);
+                setDescription(item.description);
+                setIsPublic(Boolean(item.is_public));
+                setCover(null);
+                setEditingCollectionId(item.id);
+                setCollectionFormInitial({ title: item.title, description: item.description, cover: null, isPublic: Boolean(item.is_public), editingCollectionId: item.id });
+                setMenuId(null);
+                changeScreen("edit-collection");
+              }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5">
+                <Pencil className="h-4 w-4 text-white/55" />Редактировать
+              </button>
+              <div className="mx-2 h-px bg-white/10" />
+              <button type="button" onClick={() => { setDeleteTarget(item); setMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-[#FF5738] hover:bg-white/5">
+                <Trash2 className="h-4 w-4" />Удалить
+              </button>
+            </div>
+          </>}
+        </>}
+      </div>
+    );
+  };
+
   const collectionRow = (item: Collection) => (
     <div key={item.id} className="relative flex items-center gap-3 border-b border-white/5 py-3 last:border-0">
       <button type="button" onClick={() => void openCollection(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
@@ -422,7 +491,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       </button>
       <button type="button" onClick={() => setMenuId(menuId === item.id ? null : item.id)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/5 text-white/70" aria-label="Действия подборки">•••</button>
       {menuId === item.id && <>
-        <button type="button" aria-label="Закрыть меню" onClick={() => setMenuId(null)} className="fixed inset-0 z-10 cursor-default" />
+        <button type="button" aria-label="Закрыть меню" onClick={() => setMenuId(null)} className="fixed inset-0 z-10 cursor-default" data-overlay-dismiss tabIndex={-1} />
         <div className="absolute right-10 top-12 z-20 w-52 rounded-xl border border-white/15 bg-[#202127] p-1 shadow-2xl">
           <button onClick={() => void collectionAction({action:"collection.pin",id:item.id,pinned:!item.is_pinned})} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/5"><Pin className="h-4 w-4 text-white/55"/>{item.is_pinned ? "Открепить" : "Закрепить"}</button>
           <div className="mx-2 h-px bg-white/10" />
@@ -482,8 +551,12 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       </section>
       <section className="mt-4">
         <div className="mb-3 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-base font-semibold"><span aria-hidden="true" className="h-6 w-1 rounded-full bg-[#FF704F]"/><span>Мои подборки</span></h3><button type="button" onClick={() => changeScreen("collections")} className="shrink-0 text-xs font-semibold text-white/75">Все подборки <ChevronRight className="inline h-3.5 w-3.5"/></button></div>
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2"><button type="button" onClick={startCreateCollection} className="relative flex h-[235px] w-[176px] shrink-0 snap-start flex-col items-center justify-center rounded-[18px] border border-dashed border-white/25 bg-white/[0.025] text-center text-sm text-white/65"><Plus className="mb-2 h-8 w-8 text-[#FF704F]"/><span className="font-semibold">Создать подборку</span></button>
-          {orderedCollections.slice(0,5).map(item=>{const poster=collectionPosterById[item.id];return <button type="button" key={item.id} onClick={() => void openCollection(item)} className="relative h-[235px] w-[176px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-white/10 bg-[#202127] text-left">{poster ? <PosterArt anime={poster} className="absolute inset-0 h-full w-full object-cover"/> : <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#24242b] to-[#101116] text-white/20"><Layers3 className="h-10 w-10"/></div>}<div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent"/><span className="absolute inset-x-3 bottom-3"><b className="block line-clamp-2 text-sm leading-tight text-white">{item.title}</b><span className="mt-2 flex items-center gap-1.5 text-[11px] text-white/75">{item.is_public ? <Globe2 className="h-3.5 w-3.5"/> : <LockKeyhole className="h-3.5 w-3.5"/>}{item.is_public ? "Публичная" : "Приватная"}</span><span className="mt-1.5 flex items-center gap-1 text-xs text-[#FF704F]"><Heart className="h-3.5 w-3.5" />{item.like_count.toLocaleString("ru-RU")}</span></span></button>;})}
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+          {orderedCollections.slice(0, 5).map((item) => renderCollectionPosterCard(item))}
+          <button type="button" onClick={startCreateCollection} className="yubera-profile-collection-create relative flex h-[235px] w-[176px] shrink-0 snap-start flex-col items-center justify-center rounded-[18px] border border-dashed border-white/25 bg-white/[0.025] text-center text-sm text-white/65">
+            <Plus className="mb-2 h-8 w-8 text-[#FF704F]" />
+            <span className="font-semibold">Создать подборку</span>
+          </button>
         </div>
       </section>
       <div className="mt-3 space-y-2"><Action icon={<Users />} label="Друзья" detail="Подписки, подписчики и поиск" onClick={() => changeScreen("friends")} /><Action icon={<Settings />} label="Настройки приложения" detail="Тема, язык и другие параметры" onClick={() => onSettings?.()} expanded={settingsExpanded} controls="app-settings" /><Action icon={<ShieldCheck />} label="Правовая информация" detail="Пользовательское соглашение, политика конфиденциальности" onClick={() => onLegal?.()} /><Action icon={<Info />} label="О Yubera" detail="О проекте и версии сайта" onClick={() => onAbout?.()} />{profile.isAdmin && <Action icon={<Shield />} label="Панель администратора" detail="Управление сайтом и каталогом" onClick={() => onAdmin?.()} />}<Action icon={<LifeBuoy />} label="Поддержка" detail="Помощь и сообщения о проблемах" onClick={() => onSupport?.()} /></div>
@@ -536,7 +609,22 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
         </div>
       </div>
     </>}
-    {screen === "collection-detail" && activeCollection && <><Header title={activeCollection.title} subtitle={activeCollection.description || "Подборка аниме"}/><YuberaCard><div className="mb-3 flex items-center justify-between"><b>{activeCollectionItems.length} / {activeCollectionTitleLimit} тайтлов</b><span className="text-xs text-white/45">{activeCollection.is_public ? "Публичная" : "Приватная"}</span></div>{activeCollectionItems.length ? activeCollectionItems.map(id=>{const anime=animeList.find(item=>item.id===id);return <div key={id} className="flex items-center gap-3 border-b border-white/5 py-3 last:border-0">{anime?.posterUrl ? <img src={anime.posterUrl} alt="" className="h-16 w-12 rounded-lg object-cover"/> : <div className="h-16 w-12 rounded-lg bg-white/5"/>}<button onClick={()=>anime&&onSelect(anime)} className="min-w-0 flex-1 text-left"><b className="block truncate">{anime?.title || `Аниме #${id}`}</b><span className="text-xs text-white/45">{anime?.original || ""}</span></button>{activeCollectionIsOwner && <button disabled={busy} onClick={async()=>{const result=await request({action:"collection.item.remove",id:activeCollection.id,animeId:id});if(result){setActiveCollectionItems(items=>items.filter(value=>value!==id));await load();}}} className="rounded-lg bg-white/5 p-2 text-white/55" aria-label="Убрать из подборки"><Trash2 className="h-4 w-4"/></button>}</div>}) : <p className="py-5 text-center text-sm text-white/45">В этой подборке пока нет аниме</p>}</YuberaCard>{activeCollectionIsOwner && <YuberaCard className="mt-3"><h3 className="mb-3 font-semibold">Добавить аниме</h3><input value={animeSearch} onChange={e=>setAnimeSearch(e.target.value)} placeholder="Найти аниме в каталоге" className="mb-3 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm"/><div className="max-h-80 space-y-1 overflow-y-auto">{animeList.filter(item=>!activeCollectionItems.includes(item.id)&&(!animeSearch.trim()||[item.title,item.englishTitle,item.original].filter(Boolean).some(value=>value!.toLocaleLowerCase().includes(animeSearch.toLocaleLowerCase())))).slice(0,30).map(anime=><div key={anime.id} className="flex items-center gap-3 rounded-lg p-2 hover:bg-white/5">{anime.posterUrl?<img src={anime.posterUrl} alt="" className="h-12 w-9 rounded object-cover"/>:<div className="h-12 w-9 rounded bg-white/5"/>}<span className="min-w-0 flex-1 truncate text-sm">{anime.title}</span><button disabled={busy||activeCollectionItems.length >= activeCollectionTitleLimit} onClick={async()=>{const result=await request({action:"collection.item.add",id:activeCollection.id,animeId:anime.id});if(result){setActiveCollectionItems(items=>[...items,anime.id]);await load();}}} className="rounded-lg bg-[#FF5738]/15 px-3 py-2 text-xs font-semibold text-[#FF5738]">Добавить</button></div>)}</div></YuberaCard>}</>}{screen === "collections" && <><Header title="Мои подборки" subtitle="Ваши личные подборки аниме"/>{pinned.length>0 && <YuberaCard className="mb-3"><h3 className="mb-2 font-semibold"><Pin className="mr-2 inline h-4 w-4 text-[#FF5738]"/>Закреплённые подборки <span className="float-right rounded-full bg-white/10 px-2 text-xs">{pinned.length}</span></h3>{pinned.map(collectionRow)}</YuberaCard>}<YuberaCard className="mb-4"><h3 className="mb-2 font-semibold"><Layers3 className="mr-2 inline h-4 w-4 text-[#FF5738]"/>Остальные подборки <span className="float-right rounded-full bg-white/10 px-2 text-xs">{rest.length}</span></h3>{rest.length?rest.map(collectionRow):<p className="py-4 text-center text-sm text-white/45">Пока нет подборок</p>}</YuberaCard><button onClick={startCreateCollection} className="w-full rounded-2xl border border-dashed border-white/30 py-4 font-semibold"><Plus className="mr-2 inline h-5 w-5"/>Создать подборку</button></>}
+    {screen === "collection-detail" && activeCollection && <><Header title={activeCollection.title} subtitle={activeCollection.description || "Подборка аниме"}/><YuberaCard><div className="mb-3 flex items-center justify-between"><b>{activeCollectionItems.length} / {activeCollectionTitleLimit} тайтлов</b><span className="text-xs text-white/45">{activeCollection.is_public ? "Публичная" : "Приватная"}</span></div>{activeCollectionItems.length ? activeCollectionItems.map(id=>{const anime=animeList.find(item=>item.id===id);return <div key={id} className="flex items-center gap-3 border-b border-white/5 py-3 last:border-0">{anime?.posterUrl ? <img src={anime.posterUrl} alt="" className="h-16 w-12 rounded-lg object-cover"/> : <div className="h-16 w-12 rounded-lg bg-white/5"/>}<button onClick={()=>anime&&onSelect(anime)} className="min-w-0 flex-1 text-left"><b className="block truncate">{anime?.title || `Аниме #${id}`}</b><span className="text-xs text-white/45">{anime?.original || ""}</span></button>{activeCollectionIsOwner && <button disabled={busy} onClick={async()=>{const result=await request({action:"collection.item.remove",id:activeCollection.id,animeId:id});if(result){setActiveCollectionItems(items=>items.filter(value=>value!==id));await load();}}} className="rounded-lg bg-white/5 p-2 text-white/55" aria-label="Убрать из подборки"><Trash2 className="h-4 w-4"/></button>}</div>}) : <p className="py-5 text-center text-sm text-white/45">В этой подборке пока нет аниме</p>}</YuberaCard>{activeCollectionIsOwner && <YuberaCard className="mt-3"><h3 className="mb-3 font-semibold">Добавить аниме</h3><input value={animeSearch} onChange={e=>setAnimeSearch(e.target.value)} placeholder="Найти аниме в каталоге" className="mb-3 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm"/><div className="max-h-80 space-y-1 overflow-y-auto">{animeList.filter(item=>!activeCollectionItems.includes(item.id)&&(!animeSearch.trim()||[item.title,item.englishTitle,item.original].filter(Boolean).some(value=>value!.toLocaleLowerCase().includes(animeSearch.toLocaleLowerCase())))).slice(0,30).map(anime=><div key={anime.id} className="flex items-center gap-3 rounded-lg p-2 hover:bg-white/5">{anime.posterUrl?<img src={anime.posterUrl} alt="" className="h-12 w-9 rounded object-cover"/>:<div className="h-12 w-9 rounded bg-white/5"/>}<span className="min-w-0 flex-1 truncate text-sm">{anime.title}</span><button disabled={busy||activeCollectionItems.length >= activeCollectionTitleLimit} onClick={async()=>{const result=await request({action:"collection.item.add",id:activeCollection.id,animeId:anime.id});if(result){setActiveCollectionItems(items=>[...items,anime.id]);await load();}}} className="rounded-lg bg-[#FF5738]/15 px-3 py-2 text-xs font-semibold text-[#FF5738]">Добавить</button></div>)}</div></YuberaCard>}</>}{screen === "collections" && <>
+      <Header title="Мои подборки" subtitle="Ваши личные подборки аниме" />
+      <div className="space-y-4">
+        {pinned.length > 0 && <section>
+          <h3 className="mb-2 font-semibold"><Pin className="mr-2 inline h-4 w-4 text-[#FF5738]" />Закреплённые подборки <span className="float-right rounded-full bg-white/10 px-2 text-xs">{pinned.length}</span></h3>
+          <div className="grid grid-cols-2 gap-3">{pinned.map((item) => renderCollectionPosterCard(item, true, true))}</div>
+        </section>}
+        <section>
+          <h3 className="mb-2 font-semibold"><Layers3 className="mr-2 inline h-4 w-4 text-[#FF5738]" />Остальные подборки <span className="float-right rounded-full bg-white/10 px-2 text-xs">{rest.length}</span></h3>
+          {rest.length
+            ? <div className="grid grid-cols-2 gap-3">{rest.map((item) => renderCollectionPosterCard(item, true, true))}</div>
+            : <p className="rounded-2xl border border-dashed border-white/10 py-6 text-center text-sm text-white/45">{pinned.length ? "Других подборок пока нет" : "Пока нет подборок"}</p>}
+        </section>
+      </div>
+      <button type="button" onClick={startCreateCollection} className="yubera-profile-collection-create mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-white/30 py-3 font-semibold"><Plus className="h-5 w-5" />Создать подборку</button>
+    </>}
     {(screen === "create" || screen === "edit-collection") && <>
       <Header title={screen === "edit-collection" ? "Редактировать подборку" : "Создать подборку"} subtitle="Соберите аниме в одном месте" />
       <div className="space-y-3">
