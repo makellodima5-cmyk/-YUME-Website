@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PlayCircle } from "lucide-react";
+import { Play } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { getShikimoriAnimeScreenshots } from "@/data/shikimori";
 import { toSameOriginShikimoriImage } from "@/lib/shikimori-image-proxy";
@@ -61,12 +61,6 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   if (!items.length) return null;
   return (
     <section className="yubera-home-section yubera-home-recommendations" aria-label={ru ? "Рекомендуем" : "Recommendations"}>
-      <div className="yubera-home-section-heading">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="yubera-home-section-mark" />
-          <h2>{ru ? "Рекомендуем" : "Recommended"}</h2>
-        </div>
-      </div>
       <div ref={trackRef} className="yubera-home-recommendations-track" aria-label={ru ? "Карусель рекомендаций" : "Recommendation carousel"}>
         {items.map((anime, index) => {
           const image = screenshots[anime.id]?.[0]?.previewUrl || screenshots[anime.id]?.[0]?.originalUrl;
@@ -94,7 +88,7 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
                 <span className="yubera-home-recommendation-title">{displayAnimeTitle(anime, language)}</span>
                 {anime.genres.length > 0 && <span className="yubera-home-recommendation-genres">{anime.genres.slice(0, 3).join(" · ")}</span>}
               </span>
-              <span className="yubera-home-recommendation-play" aria-hidden="true"><PlayCircle className="h-10 w-10" strokeWidth={1.8} /></span>
+              <span className="yubera-home-recommendation-play" aria-hidden="true"><Play className="h-5 w-5 fill-white text-white" strokeWidth={1.5} /></span>
             </button>
           );
         })}

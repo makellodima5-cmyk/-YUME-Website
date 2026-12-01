@@ -921,7 +921,7 @@ html[data-theme="light"] .yubera-bottom-nav { background:rgba(247,245,246,.96); 
 
 
 /* Reference-accurate YUBERA home shelves. */
-.yubera-home-page { padding-inline: clamp(12px,3.2vw,24px); }
+.yubera-home-page { padding-inline: clamp(12px,3.2vw,24px); padding-top: calc(72px + max(env(safe-area-inset-top, 0px), var(--yume-tg-content-safe-top, var(--yume-tg-safe-top, 0px)))); }
 .yubera-home-section { margin-top:26px; }
 .yubera-home-section-heading {
   display:flex; align-items:center; justify-content:space-between; gap:12px;
@@ -2012,6 +2012,7 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 
 /* Home recommendations carousel: screenshot-based cards with centered snapping. */
 .yubera-home-recommendations { margin-top: 0; }
+.yubera-home-recommendations > .yubera-home-section-heading { display:none; }
 .yubera-home-recommendations-track {
   display:flex;
   align-items:center;
@@ -2028,7 +2029,7 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
   position:relative;
   isolation:isolate;
   flex:0 0 min(78vw,460px);
-  aspect-ratio:16/10;
+  aspect-ratio:2.15/1;
   overflow:hidden;
   scroll-snap-align:center;
   border:1px solid rgba(255,255,255,.13);
