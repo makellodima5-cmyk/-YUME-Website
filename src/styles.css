@@ -2029,7 +2029,7 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
   position:relative;
   isolation:isolate;
   flex:0 0 min(78vw,460px);
-  aspect-ratio:16/10;
+  aspect-ratio:2.15/1;
   overflow:hidden;
   scroll-snap-align:center;
   border:1px solid rgba(255,255,255,.13);
