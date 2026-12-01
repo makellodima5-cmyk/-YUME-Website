@@ -313,7 +313,7 @@ export async function handleTelegramOidc(request: Request): Promise<Response> {
       await db.prepare("INSERT INTO yume_users (id, provider, provider_user_id, telegram_user_id, telegram_first_name, telegram_last_name, telegram_username, telegram_language_code, telegram_photo_url, privacy_consent_at, privacy_policy_version, terms_agreed_at, terms_version) VALUES (?, 'telegram', ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)")
         .bind(userId, telegramId, telegramId, firstName, lastName, username, photoUrl, now, "2026-10-24", now, "2026-10-24").run();
     } else {
-      await db.prepare("UPDATE yume_users SET telegram_first_name = ?, telegram_last_name = ?, telegram_username = ?, telegram_photo_url = COALESCE(?, telegram_photo_url) WHERE id = ?")
+      await db.prepare("UPDATE yume_users SET telegram_first_name = ?, telegram_last_name = ?, telegram_username = ?, telegram_photo_url = ? WHERE id = ?")
         .bind(firstName, lastName, username, photoUrl, userId).run();
     }
     if (nativePayload) {
