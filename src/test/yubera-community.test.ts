@@ -40,7 +40,7 @@ describe("YUBERA community foundation", () => {
     expect(component).toContain("collection.item.remove");
     expect(component).toContain("Публичные подборки");
     expect(component).toContain("YuberaFriendsPanel");
-    expect(component).toContain("w-max max-w-none flex-nowrap items-center gap-1 whitespace-nowrap");
+    expect(component).toContain("mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#FF704F]");
     expect(component).toContain("h-9 w-9 sm:h-11 sm:w-11");
     expect(friendsPanel).toContain("Загрузить ещё подписчиков");
     expect(friendsPanel).toContain("Поиск по нику или @username");
@@ -298,7 +298,7 @@ describe("YUBERA community foundation", () => {
     expect(edit).toContain("Не отображается в поиске и недоступен для общего доступа");
     expect(edit).toContain('setVisibility("public")');
     expect(edit).toContain('setVisibility("private")');
-    expect(edit).toContain("Аватар и никнейм берутся из Telegram");
+    expect(edit).toContain("Никнейм и Telegram username берутся из аккаунта");\n    expect(edit).toContain("Загрузить");\n    expect(edit).toContain("avatarDataUrl");
     expect(edit).toContain("maxLength={250}");
   });
 
