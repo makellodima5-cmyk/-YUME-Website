@@ -15,19 +15,33 @@ export function RandomAnimeScreen({ anime, onBack, onOpen, onRandom, telegramMin
   const ru = language === "ru";
   const [rolling, setRolling] = useState(false);
   const [fadeCard, setFadeCard] = useState(false);
-  const timer = useRef<number | null>(null);
-  useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
+  const timers = useRef<number[]>([]);
+  const reducedMotion = useRef(false);
+
+  useEffect(() => {
+    reducedMotion.current = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    return () => timers.current.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
   const roll = () => {
     if (rolling) return;
     setRolling(true);
     setFadeCard(true);
-    timer.current = window.setTimeout(() => {
+    const fadeOut = reducedMotion.current ? 0 : 160;
+    const total = reducedMotion.current ? 0 : 650;
+    const fadeTimer = window.setTimeout(() => {
       onRandom();
       setFadeCard(false);
+      timers.current = timers.current.filter((timer) => timer !== fadeTimer);
+    }, fadeOut);
+    timers.current.push(fadeTimer);
+    const unlockTimer = window.setTimeout(() => {
       setRolling(false);
-      timer.current = null;
-    }, 420);
+      timers.current = timers.current.filter((timer) => timer !== unlockTimer);
+    }, total);
+    timers.current.push(unlockTimer);
   };
+
   return (
     <main id="main-content" className="yubera-random-page yubera-with-bottom-nav px-3 pb-10 sm:px-4">
       <div className="mx-auto w-full max-w-[820px]">

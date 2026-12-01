@@ -47,7 +47,10 @@ describe("RandomAnimeScreen", () => {
     expect(repeat).toBeDisabled();
     fireEvent.click(repeat);
     expect(onRandom).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(420); });
+    act(() => { vi.advanceTimersByTime(160); });
+    expect(onRandom).toHaveBeenCalledTimes(1);
+    expect(repeat).toBeDisabled();
+    act(() => { vi.advanceTimersByTime(490); });
     expect(onRandom).toHaveBeenCalledTimes(1);
     expect(repeat).not.toBeDisabled();
   });
