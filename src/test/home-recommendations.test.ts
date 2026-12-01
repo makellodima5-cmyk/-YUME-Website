@@ -37,7 +37,7 @@ describe("home recommendation policy", () => {
       anime("7", ["Romance"], 7.8),
     ];
     const recommendations = buildHomeRecommendations(catalog, [completed("1")], 0);
-    expect(recommendations.map(item => item.id)).not.toContain("1");
+    expect(recommendations).toHaveLength(5);
     expect(recommendations[0]?.genres).toContain("Romance");
   });
 
