@@ -110,8 +110,12 @@ export async function fetchLinkedAnimeTrailer(animeId: number): Promise<string |
     if (!response.ok) return null;
     const videos = await response.json() as ShikimoriVideo[];
     if (!Array.isArray(videos)) return null;
-    const trailer = videos.find((video) => ["pv", "trailer", "teaser"].includes((video.kind ?? "").toLowerCase())
-      || /\\b(pv|trailer|teaser)\\b/i.test(video.name ?? ""));
+    const trailer = videos.find((video) => {
+      const kind = (video.kind ?? "").toLowerCase();
+      const name = (video.name ?? "").toLowerCase();
+      return ["pv", "trailer", "teaser"].includes(kind)
+        || ["pv", "trailer", "teaser"].some((label) => name.includes(label));
+    });
     return trailerEmbedUrl(trailer?.player_url || trailer?.url);
   } catch { return null; }
 }
