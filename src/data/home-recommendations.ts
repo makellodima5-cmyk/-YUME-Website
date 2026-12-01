@@ -93,9 +93,10 @@ function selectPool(catalog: Anime[], progress: PlaybackProgressEntry[], seed: n
     .slice()
     .sort((a, b) => {
       const score = (anime: Anime) => anime.genres.reduce((sum, genre) => sum + (watchedGenres.get(genre.trim().toLocaleLowerCase()) ?? 0), 0);
-      const genreScore = score(b) - score(a);
-      if (genreScore !== 0) return genreScore;
-      return (b.rating ?? 0) - (a.rating ?? 0) || a.title.localeCompare(b.title);
+      const combinedScore = (anime: Anime) => score(anime) * 10 + (anime.rating ?? 0);
+      const rankedScore = combinedScore(b) - combinedScore(a);
+      if (rankedScore !== 0) return rankedScore;
+      return a.title.localeCompare(b.title);
     })
     .slice(0, 20);
 }
