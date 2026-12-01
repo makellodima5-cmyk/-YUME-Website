@@ -108,12 +108,12 @@ function SafeNewsHtml({ html }: { html: string }) {
   return createElement(Fragment, null, ...Array.from(document.body.childNodes).map((node, index) => renderSafeNewsNode(node, String(index))));
 }
 
-function VideoPlayer({ videoId }: { videoId: string }) {
+function VideoPlayer({ embedUrl }: { embedUrl: string }) {
   return (
     <div className="relative mx-auto my-6 aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-[#101116] shadow-xl">
       <iframe
         title="YouTube trailer"
-        src={"https://www.youtube-nocookie.com/embed/" + videoId + "?rel=0"}
+        src={embedUrl}
         className="absolute inset-0 h-full w-full"
         loading="lazy"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -236,7 +236,7 @@ export function NewsArticle({
           </div>
         )}
 
-        {details?.youtubeVideoId && !details.youtubeEmbedInBody && <VideoPlayer videoId={details.youtubeVideoId} />}
+        {(details?.trailerEmbedUrl || (details?.youtubeVideoId && !details.youtubeEmbedInBody ? "https://www.youtube-nocookie.com/embed/" + details.youtubeVideoId + "?rel=0" : null)) && <VideoPlayer embedUrl={details.trailerEmbedUrl || "https://www.youtube-nocookie.com/embed/" + details!.youtubeVideoId + "?rel=0"} />}
 
         <section className="mt-6 rounded-2xl border border-border bg-card p-5 md:p-7">
           {hasFullHtml ? (
