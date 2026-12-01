@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Bookmark, Check, ChevronRight, ChevronDown, Crown, Eye, FileText, Globe2, Heart, Image as ImageIcon, Info, Layers3, LifeBuoy, LockKeyhole, LogOut, Pencil, Pin, Plus, Search, Settings, Shield, ShieldCheck, Sparkles, Star, Trash2, Type, Users, X } from "lucide-react";
 import { TelegramStarsDonation } from "./TelegramStarsDonation";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
@@ -6,11 +6,12 @@ import { YuberaPlusPanel } from "./YuberaPlusPanel";
 import { YuberaFriendsPanel } from "./YuberaFriendsPanel";
 import { TelegramAvatarImage } from "./TelegramAvatarImage";
 import type { Anime } from "@/data/anime";
+import { PosterArt } from "./Poster";
 import { YUBERA_SUPPORT_LEVELS, YUBERA_XP_LEVELS, YUBERA_XP_REWARDS, YUBERA_XP_RULES } from "@/data/yubera-config";
 
 type Screen = "home" | "edit" | "collections" | "collection-detail" | "create" | "edit-collection" | "friends" | "level" | "support-status" | "plus" | "public-profile" | "public-collections";
 type ProfileData = {
-  id: string; displayName: string; username: string | null; photoUrl: string | null; bio: string;
+  id: string; displayName: string; username: string | null; photoUrl: string | null; avatarUrl?: string | null; avatarDataUrl?: string | null; bio: string;
   avatarFrame: string | null; availableSupportFrames?: string[]; availableAdminFrames?: string[]; isAdmin?: boolean; visibility: "public" | "private"; isPlus: boolean; isFollowing?: boolean;
   followers: number; following: number; publicCollections: number; publicTitles: number; collectionLikes: number;
   xp: { total?: number; level: number; title: string; nextLevel?: number | null; nextTitle?: string | null; nextThreshold?: number | null; progress?: number; remaining?: number };
@@ -18,9 +19,9 @@ type ProfileData = {
   stats?: { favorites: number; watchlist: number; history: number } | null;
   adminControls?: boolean;
 };
-type Collection = { id: string; title: string; description: string; cover_key: string | null; is_public: number; is_pinned: number; title_count: number; like_count: number; liked: number };
+type Collection = { id: string; title: string; description: string; cover_key: string | null; is_public: number; is_pinned: number; title_count: number; like_count: number; liked: number; animeIds?: string[] };
 type CollectionFormSnapshot = { title: string; description: string; cover: string | null; isPublic: boolean; editingCollectionId: string | null };
-type ProfileFormSnapshot = { bio: string; visibility: "public" | "private"; frame: string | null };
+type ProfileFormSnapshot = { bio: string; visibility: "public" | "private"; frame: string | null; avatarDataUrl: string | null };
 type Props = { animeList: Anime[]; onSelect: (anime: Anime) => void; onBack: () => void; onSettings?: () => void; settingsExpanded?: boolean; onLegal?: () => void; onAbout?: () => void; onAdmin?: () => void; onSupport?: () => void; onAccount?: () => void; onScreenChange?: (screen: Screen) => void; adminUserId?: string | null };
 
 const covers = [
@@ -71,6 +72,30 @@ function AdminUserControls({user,onRefresh}:{user:{id:string;username:string;isP
   {message&&<p role="status" className="text-sm text-emerald-300">{message}</p>}{error&&<p role="alert" className="break-words text-sm text-red-300">{error}</p>}
  </div>;
 }
+async function prepareAvatarDataUrl(file: File): Promise<string> {
+  if (file.size > 2 * 1024 * 1024) throw new Error("Изображение должно быть не больше 2 МБ.");
+  if (!["image/jpeg", "image/png"].includes(file.type)) throw new Error("Выберите изображение JPG или PNG.");
+  if (typeof createImageBitmap !== "function") throw new Error("Браузер не поддерживает обработку изображения. Попробуйте другое устройство.");
+  const bitmap = await createImageBitmap(file);
+  try {
+    const sourceSize = Math.min(bitmap.width, bitmap.height);
+    const sx = Math.floor((bitmap.width - sourceSize) / 2);
+    const sy = Math.floor((bitmap.height - sourceSize) / 2);
+    for (const size of [512, 384, 320, 256]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = size; canvas.height = size;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Не удалось обработать изображение.");
+      context.drawImage(bitmap, sx, sy, sourceSize, sourceSize, 0, 0, size, size);
+      for (const quality of [0.82, 0.72, 0.62, 0.52]) {
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        if (dataUrl.length <= 180_000) return dataUrl;
+      }
+    }
+  } finally { bitmap.close?.(); }
+  throw new Error("Не удалось подготовить изображение. Выберите фотографию попроще.");
+}
+
 function formatCollectionTitleCount(value: number): string {
   const remainder100 = value % 100;
   const remainder10 = value % 10;
@@ -92,7 +117,10 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
   const [visibility, setVisibility] = useState<"public" | "private">("private");
   const [frame, setFrame] = useState<string | null>(null);
   const [frameCategory, setFrameCategory] = useState<"support" | "plus" | "admin">("support");
-  const [profileFormInitial, setProfileFormInitial] = useState<ProfileFormSnapshot>({ bio: "", visibility: "private", frame: null });
+  const [profileFormInitial, setProfileFormInitial] = useState<ProfileFormSnapshot>({ bio: "", visibility: "private", frame: null, avatarDataUrl: null });
+  const [avatarUploadDataUrl, setAvatarUploadDataUrl] = useState<string | null>(null);
+  const [avatarUploadBusy, setAvatarUploadBusy] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [discardProfileOpen, setDiscardProfileOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -157,7 +185,8 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       setBio(data.profile.bio || "");
       setVisibility(data.profile.visibility || "private");
       setFrame(data.profile.avatarFrame || null);
-      setProfileFormInitial({ bio: data.profile.bio || "", visibility: data.profile.visibility || "private", frame: data.profile.avatarFrame || null });
+      setAvatarUploadDataUrl(null);
+      setProfileFormInitial({ bio: data.profile.bio || "", visibility: data.profile.visibility || "private", frame: data.profile.avatarFrame || null, avatarDataUrl: null });
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Ошибка загрузки"); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -182,6 +211,14 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
   };
   const changeScreen = (next: Screen) => { setMenuId(null); setError(""); setScreen(next); onScreenChange?.(next); window.scrollTo({ top: 0, behavior: "auto" }); };
   const orderedCollections = useMemo(() => [...collections].sort((a,b) => Number(b.is_pinned)-Number(a.is_pinned)), [collections]);
+  const collectionPosterById = useMemo(() => {
+    const posters: Record<string, Anime> = {};
+    for (const item of orderedCollections) {
+      const candidates = (item.animeIds ?? []).map(id => animeList.find(anime => anime.id === id)).filter((anime): anime is Anime => Boolean(anime?.posterUrl));
+      if (candidates.length) posters[item.id] = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+    return posters;
+  }, [orderedCollections, animeList]);
   const pinned = orderedCollections.filter(item => item.is_pinned);
   const rest = orderedCollections.filter(item => !item.is_pinned);
 
@@ -287,7 +324,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
   );
 
   const saveProfile = async () => {
-    const result = await request({ action: "profile.update", bio, visibility, avatarFrame: frame });
+    const result = await request({ action: "profile.update", bio, visibility, avatarFrame: frame, ...(avatarUploadDataUrl ? { avatarDataUrl: avatarUploadDataUrl } : {}) });
     if (result) { await load(); changeScreen("home"); }
   };
   const createCollection = async () => {
@@ -334,7 +371,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     changeScreen(collectionFormReturnScreen);
   };
   const cancelProfileEdit = () => {
-    const dirty = bio !== profileFormInitial.bio || visibility !== profileFormInitial.visibility || frame !== profileFormInitial.frame;
+    const dirty = bio !== profileFormInitial.bio || visibility !== profileFormInitial.visibility || frame !== profileFormInitial.frame || avatarUploadDataUrl !== profileFormInitial.avatarDataUrl;
     if (dirty) setDiscardProfileOpen(true);
     else changeScreen("home");
   };
@@ -343,7 +380,17 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     setBio(profileFormInitial.bio);
     setVisibility(profileFormInitial.visibility);
     setFrame(profileFormInitial.frame);
+    setAvatarUploadDataUrl(profileFormInitial.avatarDataUrl);
+    setAvatarUploadDataUrl(profileFormInitial.avatarDataUrl);
     changeScreen("home");
+  };
+
+  const onAvatarFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; event.target.value = ""; if (!file) return;
+    setAvatarUploadBusy(true); setError("");
+    try { setAvatarUploadDataUrl(await prepareAvatarDataUrl(file)); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось загрузить изображение."); }
+    finally { setAvatarUploadBusy(false); }
   };
 
   const goBack = () => {
@@ -379,12 +426,13 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     </button>
   );
   const avatar = (p: ProfileData | null, size = "h-[76px] w-[76px]") => {
+    const avatarSource = p?.avatarDataUrl || p?.avatarUrl || p?.photoUrl;
     const hasFrame = Boolean(p?.avatarFrame);
     const adminFrame = Boolean(p?.avatarFrame?.startsWith("Admin_Frame_"));
     return (
       <div className={`relative ${size} shrink-0 rounded-full ${hasFrame ? "bg-transparent" : "border-2 border-[#FF5738] bg-[#252630] p-1"}`}>
         <TelegramAvatarImage
-          src={p?.photoUrl}
+          src={avatarSource}
           loading="eager"
           className={hasFrame ? `absolute ${adminFrame ? "inset-[17%] h-[66%] w-[66%]" : "inset-[14%] h-[72%] w-[72%]"} rounded-full object-cover` : "h-full w-full rounded-full object-cover"}
           fallback={hasFrame
@@ -445,81 +493,53 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     {screen === "home" && !getTelegramWebApp()?.initData && <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-sm text-white/80" aria-label="Назад"><ArrowLeft className="h-4 w-4" />Назад</button>}
     {error && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>}
     {screen === "home" && <>
-      <section aria-label="Профиль пользователя" className="overflow-hidden rounded-[28px] border border-white/10 bg-[#17181e] px-3 pb-2 pt-2">
-        <div className="relative h-[clamp(170px,46vw,190px)] overflow-hidden rounded-[21px]">
-          <img src="/images/yubera/yubera_banner.webp" alt="" className="h-full w-full object-cover object-[center_38%]" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#17181e]/95 via-[#17181e]/20 to-transparent" />
-          <div className="absolute inset-x-2 bottom-2 flex items-end gap-2">
-            <div className="shrink-0">{avatar(profile, "h-[72px] w-[72px]")}</div>
-            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2">
-              <div className="col-span-2 flex min-w-0 flex-nowrap items-center gap-x-1.5">
-                <h2 className="min-w-0 whitespace-nowrap text-[clamp(15px,3.9vw,22px)] font-bold leading-tight">{profile.displayName}</h2>
-                {profile.isAdmin && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#ff6347]/65 bg-[#281714]/90 px-1.5 py-1 text-[9px] font-bold leading-none text-[#ff6847]"><ShieldCheck className="h-3.5 w-3.5 shrink-0"/>АДМИН</span>}
-                {profile.isPlus && <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border border-[#ffc66d]/55 bg-[#ffc66d]/10 px-1.5 py-1 text-[9px] font-bold leading-none text-[#ffc66d]"><Crown className="h-4 w-4 shrink-0" strokeWidth={2.75}/>Plus</span>}
-              </div>
-              <div className="min-w-0 self-start">
-                {profile.username && <p className="whitespace-normal break-words text-[13px] leading-tight text-white/75">@{profile.username}</p>}
-                {profile.bio.trim() && <div className="mt-1 min-w-0">
-                  <p className="line-clamp-1 max-w-[8.5rem] whitespace-pre-wrap break-words text-[11px] leading-snug text-white/80">{profile.bio}</p>
-                  {profile.bio.length > 45 && <button type="button" onClick={() => setBioSheet({ title: "Описание профиля", bio: profile.bio })} className="relative z-20 mt-1 inline-flex w-max max-w-none flex-nowrap items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-primary transition-colors">Читать полностью <ChevronDown className="h-3.5 w-3.5 shrink-0" /></button>}
-                </div>}
-              </div>
-              <button type="button" onClick={() => changeScreen("edit")} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 self-center whitespace-nowrap rounded-full bg-white/10 px-3 py-2 text-[12px] font-semibold leading-none text-white" aria-label="Редактировать профиль"><Pencil className="h-3.5 w-3.5 shrink-0" /><span>Редактировать</span></button>
+      <section aria-label="Профиль пользователя" className="rounded-[24px] border border-white/10 bg-[#17181e] p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          {avatar(profile, "h-[88px] w-[88px] sm:h-[104px] sm:w-[104px]")}
+          <div className="min-w-0 flex-1 pt-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <h2 className="min-w-0 text-lg font-bold leading-tight sm:text-2xl">{profile.displayName}</h2>
+              {profile.isPlus && <span className="rounded-full border border-[#ffc66d]/50 bg-[#ffc66d]/10 px-2 py-0.5 text-[10px] font-bold text-[#ffc66d]">PLUS</span>}
+              {profile.isAdmin && <span className="rounded-full border border-[#FF5738]/45 bg-[#FF5738]/10 px-2 py-0.5 text-[10px] font-bold text-[#FF704F]">АДМИН</span>}
             </div>
+            {profile.username && <p className="mt-1 break-words text-sm text-white/60">@{profile.username}</p>}
+            {profile.bio.trim() && <div className="mt-2"><p className="line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-white/75">{profile.bio}</p>{profile.bio.length > 100 && <button type="button" onClick={() => setBioSheet({ title: "Описание профиля", bio: profile.bio })} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#FF704F]">Читать полностью <ChevronDown className="h-3.5 w-3.5"/></button>}</div>}
           </div>
-        </div>
-        <div className="mt-2 grid grid-cols-[1.12fr_1fr] gap-2">
-          <button type="button" onClick={() => changeScreen("level")} aria-label={`Уровень ${profile.xp.level}: ${levelTitle}`} className="flex min-h-[58px] min-w-0 items-center gap-1.5 rounded-2xl border border-white/10 bg-[#202127] px-2 py-2 text-left">
-            <img src={`/images/yubera/${levelAsset}`} alt="" className="h-9 w-9 shrink-0 object-contain" />
-            <span className="min-w-0 flex-1">
-              <b className="block whitespace-normal break-normal text-[12px] font-semibold leading-[1.15] text-white">{levelTitle}</b>
-              <span className="mt-1 block whitespace-normal break-normal text-[10px] leading-tight text-white/65">
-                Уровень {profile.xp.level} · {xpTotal.toLocaleString("ru-RU")}{nextXpThreshold !== null ? ` / ${nextXpThreshold.toLocaleString("ru-RU")} XP` : " XP"}
-              </span>
-              {xpProgress !== null && <span data-testid="profile-xp-progress" className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-gradient-to-r from-[#FF5738] to-[#FF6245]" style={{ width: `${xpProgress}%` }} /></span>}
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-white/65" />
-          </button>
-          <button type="button" onClick={() => changeScreen("support-status")} aria-label={`Статус поддержки: ${profile.support.title}`} className="flex min-h-[58px] min-w-0 items-center gap-1.5 rounded-2xl border border-white/10 bg-[#202127] px-2 py-2 text-left">
-            {profile.support.asset
-              ? <img src={`/images/yubera/${profile.support.asset}`} alt="" className="h-9 w-9 shrink-0 object-contain" />
-              : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FF5738]/15 text-[#FF5738]"><Star className="h-5 w-5" /></span>}
-            <span className="min-w-0 flex-1">
-              <b className="block whitespace-normal break-normal text-[12px] font-semibold leading-[1.15] text-white">{profile.support.level > 0 ? profile.support.title : "Поддержка"}</b>
-              <span className="mt-1 block whitespace-normal break-normal text-[10px] leading-tight text-white/65">Статус поддержки</span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-white/65" />
-          </button>
-        </div>
-        <div className="mt-2 grid grid-cols-3 divide-x divide-white/10 rounded-[20px] border border-white/10 bg-black/20 text-center">
-          {[[ "В избранном", profile.stats?.favorites ], [ "В моём списке", profile.stats?.watchlist ], [ "В истории", profile.stats?.history ]].map(([label, value]) => <div key={String(label)} className="min-w-0 px-1 py-2"><b className="block text-[22px] font-bold leading-none">{typeof value === "number" ? value : "—"}</b><span className="mt-1.5 block whitespace-nowrap text-[clamp(10px,2.7vw,12px)] leading-tight text-white/65">{label}</span></div>)}
+          <button type="button" onClick={() => changeScreen("edit")} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]" aria-label="Редактировать профиль"><Pencil className="h-4 w-4"/></button>
         </div>
       </section>
-      <YuberaCard className="mt-2 p-3">
-        <div className="mb-2 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Layers3 className="h-4 w-4 text-[#FF5738]" />Мои подборки</h3><button type="button" onClick={() => changeScreen("collections")} className="shrink-0 text-xs text-[#FF5738]">Все подборки <ChevronRight className="inline h-3 w-3" /></button></div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <button type="button" onClick={startCreateCollection} className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-xl border border-dashed border-white/30 text-center text-xs text-white/75"><Plus className="h-6 w-6 text-[#FF5738]" /><span>Создать подборку</span></button>
-          {orderedCollections.slice(0, 5).map(item => <button type="button" key={item.id} onClick={() => void openCollection(item)} className="relative h-[92px] w-32 shrink-0 overflow-hidden rounded-xl border border-white/10 text-left">{item.cover_key ? <img src={`/images/yubera/${item.cover_key}`} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <div className="absolute inset-0 bg-white/5" />}<div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent" /><span className="absolute bottom-2 left-2 right-2"><b className="block truncate text-xs">{item.title}</b><span className="text-[10px] text-white/75">{item.title_count} тайтлов</span></span></button>)}
+      <section aria-label="Уровень и поддержка проекта" className="mt-3 rounded-[22px] border border-white/10 bg-[#17181e] p-3 sm:p-4">
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => changeScreen("level")} aria-label={`Уровень ${profile.xp.level}: ${levelTitle}`} className="flex min-w-0 items-center gap-2 text-left"><img src={`/images/yubera/${levelAsset}`} alt="" className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"/><span className="min-w-0"><b className="block text-sm leading-tight sm:text-base">Уровень {profile.xp.level}</b><span className="mt-0.5 block line-clamp-2 text-xs leading-snug text-white/60">{levelTitle}</span></span></button>
+          <button type="button" onClick={() => changeScreen("support-status")} aria-label={`Статус поддержки: ${profile.support.title}`} className="flex min-w-0 items-center gap-2 border-l border-white/10 pl-3 text-left">{profile.support.asset ? <img src={`/images/yubera/${profile.support.asset}`} alt="" className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"/> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#FF5738]/15 text-[#FF704F]"><Star className="h-5 w-5"/></span>}<span className="min-w-0"><b className="block text-sm leading-tight sm:text-base">Поддержка проекта</b><span className="mt-0.5 block line-clamp-2 text-xs leading-snug text-[#FF9A77]">{profile.support.level > 0 ? profile.support.title : "Без статуса"}</span></span></button>
         </div>
-      </YuberaCard>
-      <div className="mt-2 space-y-2">
-        <Action icon={<Users />} label="Друзья" detail="Пользователи, на которых вы подписаны" onClick={() => changeScreen("friends")} />
-        <Action icon={<Settings />} label="Настройки приложения" detail="Тема, язык и другие параметры" onClick={() => onSettings?.()} expanded={settingsExpanded} controls="app-settings" />
-        <Action icon={<ShieldCheck />} label="Правовая информация" detail="Политика конфиденциальности и правила сайта" onClick={() => onLegal?.()} />
-        <Action icon={<Info />} label="О Yubera" detail="О проекте и версии сайта" onClick={() => onAbout?.()} />
-        {profile.isAdmin && <Action icon={<Shield />} label="Панель администратора" detail="Управление сайтом и каталогом" onClick={() => onAdmin?.()} />}
-        <Action icon={<LifeBuoy />} label="Поддержка" detail="Помощь и сообщения о проблемах" onClick={() => onSupport?.()} />
-      </div>
+        {nextXpThreshold !== null && xpProgress !== null && <div className="mt-3"><div data-testid="profile-xp-progress" className="h-2 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-[#FF5738] transition-[width] duration-300" style={{width:`${xpProgress}%`}}/></div><div className="mt-2 flex items-start justify-between gap-2 text-[11px] leading-snug text-white/65 sm:text-xs"><span>{xpTotal.toLocaleString("ru-RU")} / {nextXpThreshold.toLocaleString("ru-RU")} XP</span><span className="text-right">До {profile.xp.nextLevel ?? profile.xp.level + 1} уровня: {Math.max(0, nextXpThreshold - xpTotal).toLocaleString("ru-RU")} XP</span></div></div>}
+        {nextXpThreshold === null && <p className="mt-3 text-xs text-[#FF9A77]">Максимальный уровень достигнут</p>}
+      </section>
+      <section aria-label="Счётчики профиля" className="mt-3 grid grid-cols-3 gap-2">
+        {[
+          {label:"Подборок",value:collections.length,icon:<Layers3 className="h-5 w-5"/>},
+          {label:"Тайтлов",value:collections.reduce((sum,item)=>sum+(item.animeIds?.length ?? item.title_count),0),icon:<Bookmark className="h-5 w-5"/>},
+          {label:"Лайков",value:collections.reduce((sum,item)=>sum+item.like_count,0),icon:<Heart className="h-5 w-5"/>},
+        ].map(stat=><div key={stat.label} className="rounded-[18px] border border-white/10 bg-[#202127] px-2 py-3 text-center"><span className="mx-auto mb-1 grid h-6 w-6 place-items-center text-[#FF704F]">{stat.icon}</span><b className="block text-xl font-bold leading-none sm:text-2xl">{stat.value.toLocaleString("ru-RU")}</b><span className="mt-1 block text-xs text-white/60">{stat.label}</span></div>)}
+      </section>
+      <section className="mt-3 rounded-[22px] border border-white/10 bg-[#17181e] p-3 sm:p-4">
+        <div className="mb-3 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-base font-semibold"><Layers3 className="h-5 w-5 text-[#FF704F]"/>Мои подборки</h3><button type="button" onClick={() => changeScreen("collections")} className="shrink-0 text-xs font-semibold text-[#FF704F]">Все подборки <ChevronRight className="inline h-3.5 w-3.5"/></button></div>
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2"><button type="button" onClick={startCreateCollection} className="relative flex h-[235px] w-[176px] shrink-0 snap-start flex-col items-center justify-center rounded-[18px] border border-dashed border-white/25 bg-white/[0.025] text-center text-sm text-white/65"><Plus className="mb-2 h-8 w-8 text-[#FF704F]"/><span className="font-semibold">Создать подборку</span><span className="mt-1 text-xs">Новая коллекция</span></button>
+          {orderedCollections.slice(0,5).map(item=>{const poster=collectionPosterById[item.id];return <button type="button" key={item.id} onClick={() => void openCollection(item)} className="relative h-[235px] w-[176px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-white/10 bg-[#202127] text-left">{poster ? <PosterArt anime={poster} className="absolute inset-0 h-full w-full object-cover"/> : <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#24242b] to-[#101116] text-white/20"><Layers3 className="h-10 w-10"/></div>}<div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent"/><span className="absolute inset-x-3 bottom-3"><b className="block line-clamp-2 text-sm leading-tight text-white">{item.title}</b><span className="mt-2 flex items-center gap-1.5 text-[11px] text-white/75">{item.is_public ? <Globe2 className="h-3.5 w-3.5"/> : <LockKeyhole className="h-3.5 w-3.5"/>}{item.is_public ? "Публичная" : "Приватная"}</span><span className="mt-1.5 flex items-center gap-1 text-xs text-[#FF704F]"><Heart className="h-3.5 w-3.5" />{item.like_count.toLocaleString("ru-RU")}</span></span></button>;})}
+        </div>
+      </section>
+      <div className="mt-3 space-y-2"><Action icon={<Users />} label="Друзья" detail="Подписки, подписчики и поиск" onClick={() => changeScreen("friends")} /><Action icon={<Settings />} label="Настройки приложения" detail="Тема, язык и другие параметры" onClick={() => onSettings?.()} expanded={settingsExpanded} controls="app-settings" /><Action icon={<ShieldCheck />} label="Правовая информация" detail="Пользовательское соглашение, политика конфиденциальности" onClick={() => onLegal?.()} /><Action icon={<Info />} label="О проекте" detail="Версия, описание и цели проекта" onClick={() => onAbout?.()} />{profile.isAdmin && <Action icon={<Shield />} label="Панель администратора" detail="Управление сайтом и каталогом" onClick={() => onAdmin?.()} />}<Action icon={<LifeBuoy />} label="Поддержка" detail="Помощь и сообщения о проблемах" onClick={() => onSupport?.()} /></div>
     </>}
     {screen === "edit" && <>
-      <Header title="Редактирование профиля" subtitle="Настройте описание, видимость и оформление профиля"/>
+      <Header title="Редактирование профиля"/>
       <div className="space-y-3">
         <YuberaCard className="p-4 sm:p-5">
           <div className="flex items-center gap-4">
-            <div className="shrink-0">{avatar(profile,"h-[88px] w-[88px] sm:h-[104px] sm:w-[104px]")}</div>
-            <div className="min-w-0"><h3 className="truncate text-xl font-bold text-white sm:text-2xl">{profile.displayName}</h3><p className="mt-1 truncate text-sm text-white/55 sm:text-base">@{profile.username || "username"}</p></div>
+            <div className="shrink-0">{avatar(avatarUploadDataUrl ? { ...profile, photoUrl: avatarUploadDataUrl, avatarUrl: null, avatarDataUrl: null } : profile,"h-[88px] w-[88px] sm:h-[104px] sm:w-[104px]")}</div>
+            <div className="min-w-0 flex-1"><h3 className="truncate text-xl font-bold text-white sm:text-2xl">{profile.displayName}</h3><p className="mt-1 truncate text-sm text-white/55 sm:text-base">@{profile.username || "username"}</p><input ref={avatarInputRef} type="file" accept="image/jpeg,image/png" className="hidden" onChange={onAvatarFileChange}/><button type="button" disabled={avatarUploadBusy} onClick={()=>avatarInputRef.current?.click()} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-white/85 disabled:opacity-50"><ImageIcon className="h-4 w-4 text-[#FF704F]"/>{avatarUploadBusy?"Обрабатываем…":"Загрузить"}</button><p className="mt-1 text-[11px] text-white/40">JPG или PNG, до 2 МБ</p></div>
           </div>
-          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-white/[0.055] px-4 py-3 text-sm leading-relaxed text-white/65"><Info className="mt-0.5 h-5 w-5 shrink-0 text-white/60"/><span>Аватар и никнейм берутся из Telegram и не могут быть изменены на сайте.</span></div>
+          <div className="mt-4 flex items-start gap-3 rounded-2xl bg-white/[0.055] px-4 py-3 text-sm leading-relaxed text-white/65"><Info className="mt-0.5 h-5 w-5 shrink-0 text-white/60"/><span>Никнейм и Telegram username берутся из аккаунта. Загруженный аватар применится после сохранения.</span></div>
         </YuberaCard>
         <YuberaCard className="p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-3"><label htmlFor="yubera-profile-bio" className="flex min-w-0 items-center gap-3 text-base font-semibold sm:text-lg"><FileText className="h-7 w-7 shrink-0 text-[#FF5738]"/><span>Описание профиля</span></label><span className="shrink-0 text-xs tabular-nums text-white/50 sm:text-sm">{bio.length} / 250</span></div>
