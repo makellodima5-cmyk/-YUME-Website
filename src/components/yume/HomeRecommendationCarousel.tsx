@@ -15,11 +15,13 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [screenshots, setScreenshots] = useState<Record<string, Screenshot[]>>({});
+  const requestedIds = useRef(new Set<string>());
 
   useEffect(() => {
     let cancelled = false;
     items.forEach((anime) => {
-      if (screenshots[anime.id]) return;
+      if (screenshots[anime.id] || requestedIds.current.has(anime.id)) return;
+      requestedIds.current.add(anime.id);
       getShikimoriAnimeScreenshots({ data: { animeId: anime.id } })
         .then((result) => {
           if (cancelled) return;
