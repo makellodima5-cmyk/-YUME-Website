@@ -44,7 +44,7 @@ function makeAnime(id: string, title: string): Anime {
   };
 }
 
-function renderHome(animeList: Anime[], onSelect = vi.fn()) {
+function renderHome(animeList: Anime[], onSelect = vi.fn(), onRandomAnime = vi.fn()) {
   render(
     <HomeExperience
       animeList={animeList}
@@ -56,7 +56,7 @@ function renderHome(animeList: Anime[], onSelect = vi.fn()) {
       onSeeAll={vi.fn()}
       onOpenCollection={vi.fn()}
       onSupport={vi.fn()}
-      onRandomAnime={vi.fn()}
+      onRandomAnime={onRandomAnime}
     />,
   );
   return onSelect;
