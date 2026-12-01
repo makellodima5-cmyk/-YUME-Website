@@ -305,8 +305,9 @@ describe("YUBERA community foundation", () => {
     expect(edit).toContain("setVisibility(current => current === \"public\" ? \"private\" : \"public\")");
     expect(edit).not.toContain("min-h-[126px]");
     expect(edit).not.toContain("Никнейм и Telegram username берутся из аккаунта");
-    expect(edit).toContain("Загрузить");
-    expect(edit).toContain("avatarDataUrl");
+    expect(edit).not.toContain("Загрузить");
+    expect(edit).not.toContain('type="file"');
+    expect(edit).toContain("Фотография профиля берётся из Telegram.");
     expect(edit).toContain("maxLength={250}");
   });
 
@@ -369,23 +370,23 @@ describe("YUBERA community foundation", () => {
     expect(update).toContain("!adminCheck");
   });
 
-  it("supports custom profile name and bounded avatar upload/catalog selection", async () => {
+  it("uses Telegram photos and clears legacy uploaded avatar values without a schema migration", async () => {
     const server = await readFile(resolve(process.cwd(), "src/data/yubera-community.server.ts"), "utf8");
     const migration = await readFile(resolve(process.cwd(), "migrations-clean/0015_yubera_profile_customization.sql"), "utf8");
-    expect(migration).toContain("custom_name TEXT");
+    const component = await readFile(resolve(process.cwd(), "src/components/yume/YuberaProfileHub.tsx"), "utf8");
     expect(migration).toContain("avatar_url TEXT");
     expect(migration).toContain("avatar_data_url TEXT");
     expect(server).toContain("customName.length < 3 || customName.length > 20");
-    expect(server).toContain("getR2Anime(input.avatarAnimeId)");
-    expect(server).toContain("avatar_too_large");
-     expect(server).toContain("avatarImageDimensions(bytes, match[1] as \"jpeg\" | \"png\")");
-    expect(server).toContain("input.avatarDataUrl == null");
-    expect(server).toContain("dimensions.width > 2048");
-    expect(server).toContain("bytes.length > 150_000");
+    expect(server).toContain("UPDATE yume_profiles SET avatar_url = NULL, avatar_data_url = NULL");
+    expect(server).toContain("username: account.user.telegram_username, photoUrl: account.user.telegram_photo_url");
+    expect(server).not.toContain("avatarDataUrl: account.profile.avatar_data_url");
+    expect(server).not.toContain("getR2Anime(input.avatarAnimeId)");
+    expect(server).not.toContain("avatarImageDimensions");
+    expect(component).toContain("const avatarSource = p?.photoUrl");
+    expect(component).not.toContain("avatarUploadDataUrl");
+    expect(component).not.toContain("onAvatarFileChange");
     expect(server).toContain("created_at FROM yume_users WHERE id = ?");
     expect(server).toContain("json_group_array(anime_id)");
     expect(server).toContain("animeIds");
-    expect(server).toContain("avatarDataUrl: account.profile.avatar_data_url ?? null");
   });
-
 });

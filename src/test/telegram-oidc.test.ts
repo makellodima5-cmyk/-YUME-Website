@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { env as cloudflareEnv } from "cloudflare:workers";
-import { handleTelegramNativeOidcStart, handleTelegramOidc } from "@/data/telegram-oidc.server";
+import { handleTelegramNativeOidcStart, handleTelegramOidc, normalizeTelegramPictureUrl } from "@/data/telegram-oidc.server";
 
 type ExecutedStatement = { sql: string; values: unknown[] };
 
@@ -59,6 +59,20 @@ afterEach(() => {
   delete runtimeEnv.TELEGRAM_OIDC_CLIENT_ID;
   delete runtimeEnv.TELEGRAM_OIDC_CLIENT_SECRET;
   delete runtimeEnv.TELEGRAM_OIDC_RATE_LIMITER;
+});
+
+describe("Telegram OIDC profile picture", () => {
+  it("accepts bounded HTTPS picture URLs from verified Telegram claims", () => {
+    expect(normalizeTelegramPictureUrl("https://t.me/i/userpic/320/example.jpg")).toBe("https://t.me/i/userpic/320/example.jpg");
+  });
+
+  it("rejects unsafe, malformed, credentialed, and oversized picture URLs", () => {
+    expect(normalizeTelegramPictureUrl("http://t.me/avatar.jpg")).toBeNull();
+    expect(normalizeTelegramPictureUrl("javascript:alert(1)")).toBeNull();
+    expect(normalizeTelegramPictureUrl("https://user:pass@t.me/avatar.jpg")).toBeNull();
+    expect(normalizeTelegramPictureUrl("x".repeat(2049))).toBeNull();
+    expect(normalizeTelegramPictureUrl(null)).toBeNull();
+  });
 });
 
 describe("Telegram OIDC browser binding", () => {
