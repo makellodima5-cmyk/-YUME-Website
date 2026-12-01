@@ -422,7 +422,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
     return (
       <div
         key={item.id}
-        className={`yubera-profile-collection-card relative h-[235px] ${fluid ? "w-full" : "w-[176px] shrink-0"} overflow-visible rounded-[18px] border border-white/10 bg-[#202127]`}
+        className={`yubera-profile-collection-card relative h-[235px] ${fluid ? "w-full" : "w-[176px] shrink-0"} ${menuId === item.id ? "z-50" : ""} overflow-visible rounded-[18px] border border-white/10 bg-[#202127]`}
       >
         <button
           type="button"
@@ -434,7 +434,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
             ? <PosterArt anime={poster} className="absolute inset-0 h-full w-full object-cover" />
             : <span className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#24242b] to-[#101116] text-white/20"><Layers3 className="h-10 w-10" /></span>}
           <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" />
-          {Boolean(item.is_pinned) && <span className="absolute right-2 top-2 rounded-full border border-white/20 bg-black/55 p-1.5 text-white"><Pin className="h-3.5 w-3.5" /></span>}
+          {Boolean(item.is_pinned) && <span className={`absolute ${showActions ? "left-2" : "right-2"} top-2 rounded-full border border-white/20 bg-black/55 p-1.5 text-white`}><Pin className="h-3.5 w-3.5" /></span>}
           <span className="absolute inset-x-3 bottom-3">
             <b className="block line-clamp-2 text-sm leading-tight text-white">{item.title}</b>
             <span className="mt-2 flex items-center gap-1.5 text-[11px] text-white/75">

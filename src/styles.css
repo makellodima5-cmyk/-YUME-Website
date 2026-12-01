@@ -135,7 +135,6 @@
 /* Keep homepage sections transparent so the shared YUME color atmosphere is visible behind them. */
 .home-content-world {
   position: relative;
-  isolation: isolate;
   background: transparent;
 }
 
