@@ -1727,6 +1727,8 @@ function Index() {
             </>
           )}
         </main>
+      ) : view === "random-anime" ? (
+        <RandomAnimeScreen anime={randomAnime} onBack={() => setView("home")} onOpen={select} onRandom={() => { const next = pickRandomAnime(randomAnime?.id); setRandomAnime(next); return next; }} />
       ) : view === "home" ? (
         <HomeExperience
           animeList={ANIME}
@@ -1738,6 +1740,7 @@ function Index() {
           onSeeAll={setView}
           onOpenCollection={openCollection}
           onSupport={() => setView("support")}
+          onRandomAnime={openRandomAnime}
           showSupport={true}
         />
       ) : view === "support" ? (
