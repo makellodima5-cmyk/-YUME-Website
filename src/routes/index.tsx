@@ -169,37 +169,52 @@ export const Route = createFileRoute("/")({
     }
 
     if (deps.section === "catalog") {
-      const allItems = catalog.items;
-      const filters: CatalogFiltersValue = {
-        ...EMPTY_CATALOG_FILTERS,
-        genres: (deps.genres ?? "").split(",").filter(Boolean).slice(0, 20),
-        status: deps.status ?? EMPTY_CATALOG_FILTERS.status,
-        yearFrom: deps.from === undefined ? "" : String(deps.from),
-        yearTo: deps.to === undefined ? "" : String(deps.to),
-        minRating: deps.rating ?? 0,
-        type: deps.kind ?? EMPTY_CATALOG_FILTERS.type,
-        ageRating: deps.age ?? EMPTY_CATALOG_FILTERS.ageRating,
-      };
-      const sort = (deps.sort ?? "rating") as "rating" | "newest" | "oldest" | "title";
-      const results = filterAndSortCatalog(allItems, deps.q ?? "", filters, sort, deps.lang ?? "ru", displayGenre);
-      const pageSize = 20, pageCount = getCatalogPageCount(results.length, pageSize);
-      const page = Math.min(Math.max(1, deps.page ?? 1), pageCount);
-      const years = allItems.map(a => a.year).filter(y => Number.isFinite(y) && y > 0);
-      return {
-        catalogMode: "paged",
-        anime: paginateCatalog(results, page, pageSize), popular: [],
-        sectionFeeds: { airing: [], newReleases: [], announcements: [] },
-        catalogTotal: results.length, catalogPage: page,
-        catalogFacets: {
-          genres: Array.from(new Set(allItems.flatMap(a => a.genres))).sort((a,b)=>a.localeCompare(b,"ru")),
-          statuses: ["Онгоинг","Анонс","Вышел","Неизвестно"],
-          types: Array.from(new Set(allItems.map(a=>a.kind?.trim() || (a.episodes===1 ? "Фильм" : "TV")))).filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru")),
-          ageRatings: Array.from(new Set(allItems.map(a=>a.ageRating).filter((v):v is string=>Boolean(v)))),
-          yearMin: years.length ? Math.min(...years) : 1900,
-          yearMax: years.length ? Math.max(...years) : new Date().getFullYear(),
-        },
-        apiError: catalog.error, catalogProgress: catalog.progress,
-      };
+      try {
+        const allItems = catalog.items;
+        const filters: CatalogFiltersValue = {
+          ...EMPTY_CATALOG_FILTERS,
+          genres: (deps.genres ?? "").split(",").filter(Boolean).slice(0, 20),
+          status: deps.status ?? EMPTY_CATALOG_FILTERS.status,
+          yearFrom: deps.from === undefined ? "" : String(deps.from),
+          yearTo: deps.to === undefined ? "" : String(deps.to),
+          minRating: deps.rating ?? 0,
+          type: deps.kind ?? EMPTY_CATALOG_FILTERS.type,
+          ageRating: deps.age ?? EMPTY_CATALOG_FILTERS.ageRating,
+        };
+        const sort = (deps.sort ?? "rating") as "rating" | "newest" | "oldest" | "title";
+        const results = filterAndSortCatalog(allItems, deps.q ?? "", filters, sort, deps.lang ?? "ru", displayGenre);
+        const pageSize = 20, pageCount = getCatalogPageCount(results.length, pageSize);
+        const page = Math.min(Math.max(1, deps.page ?? 1), pageCount);
+        const years = allItems.map(a => a.year).filter(y => Number.isFinite(y) && y > 0);
+        return {
+          catalogMode: "paged",
+          anime: paginateCatalog(results, page, pageSize), popular: [],
+          sectionFeeds: { airing: [], newReleases: [], announcements: [] },
+          catalogTotal: results.length, catalogPage: page,
+          catalogFacets: {
+            genres: Array.from(new Set(allItems.flatMap(a => a.genres))).sort((a,b)=>a.localeCompare(b,"ru")),
+            statuses: ["Онгоинг","Анонс","Вышел","Неизвестно"],
+            types: Array.from(new Set(allItems.map(a=>a.kind?.trim() || (a.episodes===1 ? "Фильм" : "TV")))).filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru")),
+            ageRatings: Array.from(new Set(allItems.map(a=>a.ageRating).filter((v):v is string=>Boolean(v)))),
+            yearMin: years.length ? Math.min(...years) : 1900,
+            yearMax: years.length ? Math.max(...years) : new Date().getFullYear(),
+          },
+          apiError: catalog.error, catalogProgress: catalog.progress,
+        };
+      } catch (error) {
+        console.error("[YUBERA] Catalog processing failed:", error);
+        return {
+          catalogMode: "paged",
+          anime: [],
+          popular: [],
+          sectionFeeds: { airing: [], newReleases: [], announcements: [] },
+          catalogTotal: 0,
+          catalogPage: 1,
+          catalogFacets: null,
+          apiError: "Не удалось открыть каталог. Попробуйте обновить страницу.",
+          catalogProgress: { status: "partial" as const, imported: 0, target: null },
+        };
+      }
     }
     const refreshedItems = catalog.items;
     // Keep the catalogue as the single serialized source of truth. Sending
