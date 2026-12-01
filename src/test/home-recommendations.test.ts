@@ -61,6 +61,27 @@ describe("home recommendation policy", () => {
     expect(recommendations.map(item => item.id)).toContain("skipped-to-finale");
   });
 
+  it("counts a watched title's genres once regardless of completed episode count", () => {
+    const catalog = [
+      anime("action-watched", ["Action"], 8.0, 12),
+      anime("romance-watched", ["Romance"], 8.0, 12),
+      anime("action-recommendation", ["Action"], 8.0, 12),
+      anime("romance-recommendation", ["Romance"], 9.0, 12),
+      anime("other-1", ["Other"], 8.0, 12),
+      anime("other-2", ["Other"], 7.0, 12),
+      anime("other-3", ["Other"], 6.0, 12),
+    ];
+    const progress = [
+      completed("action-watched", 1),
+      completed("action-watched", 2),
+      completed("action-watched", 3),
+      completed("romance-watched", 1),
+      completed("romance-watched", 2),
+    ];
+    const recommendations = buildHomeRecommendations(catalog, progress, 0);
+    expect(recommendations[0]?.id).toBe("romance-recommendation");
+  });
+
   it("refreshes only after 24 hours or when watched-episode history changes", () => {
     const catalog = Array.from({ length: 8 }, (_, index) => anime(String(index + 1), ["Genre"], 8.0));
     const now = Date.parse("2026-11-30T12:00:00.000Z");
