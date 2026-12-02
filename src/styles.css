@@ -2123,7 +2123,8 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 .yubera-random-again:disabled { opacity:.65;cursor:wait; }
 .yubera-random-again svg.is-rolling { animation:yubera-dice-roll .65s ease-in-out 1; }
 .yubera-random-empty { display:grid;gap:14px;text-align:center;padding:24px;color:var(--muted-foreground); }
-@keyframes yubera-random-result-in { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }\n@keyframes yubera-dice-roll { 0%{transform:rotate(0) scale(1)} 45%{transform:rotate(180deg) scale(1.12)} 100%{transform:rotate(720deg) scale(1)} }
+@keyframes yubera-random-result-in { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+@keyframes yubera-dice-roll { 0%{transform:rotate(0deg) scale(1)} 45%{transform:rotate(180deg) scale(1.12)} 100%{transform:rotate(360deg) scale(1)} }
 @media (max-width:520px) { .yubera-random-heading { justify-content:flex-start;gap:12px;margin:8px auto 22px; } .yubera-random-heading svg { width:42px;height:42px; } .yubera-random-card { border-radius:24px;padding:12px; } .yubera-random-details { grid-template-columns:minmax(110px,40%) minmax(0,1fr);gap:12px; } .yubera-random-poster { border-radius:16px;max-height:420px; } .yubera-random-meta { gap:6px;margin-top:11px; } .yubera-random-meta span { padding:6px 9px;font-size:11px; } .yubera-random-genres { margin-top:11px;font-size:12px; } .yubera-random-description { margin-top:10px;padding-top:9px;font-size:12px;line-height:1.45;-webkit-line-clamp:5; } .yubera-random-actions { margin-top:18px;gap:10px; } .yubera-random-open,.yubera-random-again { min-height:52px;font-size:16px; } }
 @media (prefers-reduced-motion:reduce) { .yubera-home-random-banner,.yubera-random-card,.yubera-random-again { transition:none; } .yubera-random-again svg.is-rolling { animation:none; } .yubera-random-details { animation:none; } }
 
