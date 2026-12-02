@@ -820,17 +820,19 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       }
       const remoteById = new Map(remote.map((item) => [String(item.id), item]));
       const updates: Anime[] = [];
-      let notFound = 0;
-      let unchanged = 0;
+      const unchangedIds: string[] = [];
+      const notFoundIds: string[] = [];
       for (let index = 0; index < batch.targets.length; index += 1) {
         const target = batch.targets[index]!;
         const old = state.items[batch.indices[index]!]!;
         const fresh = remoteById.get(target.shikimoriId);
         const posterUrl = selectAdminShikimoriPosterUrl(fresh?.poster);
-        if (!posterUrl) { notFound += 1; continue; }
-        if (posterUrl === old.posterUrl) { unchanged += 1; continue; }
+        if (!posterUrl) { notFoundIds.push(target.id); continue; }
+        if (posterUrl === old.posterUrl) { unchangedIds.push(target.id); continue; }
         updates.push({ ...old, posterUrl, bannerUrl: !old.bannerUrl || old.bannerUrl === old.posterUrl ? posterUrl : old.bannerUrl });
       }
+      const notFound = notFoundIds.length;
+      const unchanged = unchangedIds.length;
       const nextStatus = batch.done ? "completed" : "running";
       const values = {
         admin_poster_refresh_cursor: String(batch.nextCursor),
@@ -847,6 +849,23 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       mutations.push({ type: "metadata", values });
       const operationId = ("poster" + job.runId + String(job.cursor).padStart(10, "0")).slice(0, 80);
       await submitCatalogMutation({ type: "batch", mutations }, operationId);
+      try {
+        await audit(db, "catalog.poster.refresh.batch", "success", {
+          runId: job.runId,
+          source: job.source,
+          cursor: job.cursor,
+          nextCursor: batch.nextCursor,
+          updatedIds: updates.map((item) => item.id),
+          unchangedIds,
+          notFoundIds,
+        }, actor);
+      } catch (error) {
+        console.error("[YUME][POSTER_REFRESH] Batch audit write failed.", {
+          runId: job.runId,
+          cursor: job.cursor,
+          error: error instanceof Error ? error.message : "Unknown audit error",
+        });
+      }
       const updatedJob = posterRefreshJobValues({ ...state.metadata, ...values });
       if (nextStatus === "completed") await audit(db, "catalog.poster.refresh", "success", { source: job.source, requested: updatedJob.total, refreshed: updatedJob.refreshed, unchanged: updatedJob.unchanged, notFound: updatedJob.notFound }, actor);
       return json({ isAdmin: true, posterRefreshJob: updatedJob, done: nextStatus === "completed", batch: batch.targets.length });
