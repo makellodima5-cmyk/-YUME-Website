@@ -458,11 +458,33 @@ async function authorize(request: Request, env: Environment): Promise<{ db: D1Da
 function json(payload: unknown, status = 200): Response {
   return Response.json(payload, { status, headers: { "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer" } });
 }
+export function isRetryableShikimoriStatus(status: number): boolean {
+  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+}
+export function shouldRetryAdminCatalogImport(retryable: boolean, consecutiveErrors: number): boolean {
+  return retryable && Number.isSafeInteger(consecutiveErrors) && consecutiveErrors >= 0 && consecutiveErrors < 3;
+}
+export function nextAdminCatalogImportConsecutiveErrors(current: number, succeeded: boolean): number {
+  return succeeded ? 0 : Number.isSafeInteger(current) && current >= 0 ? current + 1 : 1;
+}
 async function fetchGraphQL(query: string): Promise<ShikimoriAnime[]> {
-  const response = await fetch(API_URL, { method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json","User-Agent":"YUME/1.0"}, body:JSON.stringify({query}), signal:AbortSignal.timeout(12000) });
-  if (response.status === 429) {
-    const error = new Error("Shikimori ограничил частоту запросов.") as Error & { retryAfterMs?: number };
-    error.retryAfterMs = retryAfterMilliseconds(response.headers.get("Retry-After")) ?? 60000; throw error;
+  let response: Response;
+  try {
+    response = await fetch(API_URL, { method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json","User-Agent":"YUME/1.0"}, body:JSON.stringify({query}), signal:AbortSignal.timeout(12000) });
+  } catch {
+    const error = new Error("Shikimori временно недоступен: ошибка соединения.") as Error & { retryAfterMs?: number; retryable?: boolean };
+    error.retryAfterMs = 5000;
+    error.retryable = true;
+    throw error;
+  }
+  if (isRetryableShikimoriStatus(response.status)) {
+    const retryableError = response.status === 429
+      ? new Error("Shikimori ограничил частоту запросов.")
+      : new Error("Shikimori временно недоступен (HTTP " + response.status + ").");
+    const error = retryableError as Error & { retryAfterMs?: number; retryable?: boolean };
+    error.retryAfterMs = retryAfterMilliseconds(response.headers.get("Retry-After")) ?? (response.status === 429 ? 60000 : 5000);
+    error.retryable = true;
+    throw error;
   }
   if (!response.ok) throw new Error("Shikimori вернул HTTP " + response.status);
   const payload = await response.json() as Payload;
@@ -632,7 +654,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       const resumeCounters = adminCatalogImportShouldResumeCounters(state.metadata,statusFilter);
       const nextAdded = resumeCounters ? current.added : 0;
       const alreadyComplete = resumeCounters && nextAdded >= target;
-      await saveMetadata({admin_import_run_id:runId,admin_import_started_at:String(Date.now()),admin_import_target:String(target),admin_import_cursor:String(resumeCursor),admin_import_added:String(nextAdded),admin_import_skipped:String(resumeCounters?current.skipped:0),admin_import_incomplete:String(resumeCounters?current.incomplete:0),admin_import_errors:String(resumeCounters?current.errors:0),admin_import_state:alreadyComplete?"completed":"running",admin_import_cache_pending:alreadyComplete?"0":"1",admin_import_status_filter:statusFilter,admin_import_run_block_18_plus:current.bulkImportBlock18Plus?"1":"0",admin_import_resume_at:current.state==="paused"&&state.metadata.admin_import_status_filter===statusFilter?String(Number(state.metadata.admin_import_resume_at??"0")||0):"0"});
+      await saveMetadata({admin_import_run_id:runId,admin_import_started_at:String(Date.now()),admin_import_target:String(target),admin_import_cursor:String(resumeCursor),admin_import_added:String(nextAdded),admin_import_skipped:String(resumeCounters?current.skipped:0),admin_import_incomplete:String(resumeCounters?current.incomplete:0),admin_import_errors:String(resumeCounters?current.errors:0),admin_import_consecutive_errors:"0",admin_import_state:alreadyComplete?"completed":"running",admin_import_cache_pending:alreadyComplete?"0":"1",admin_import_status_filter:statusFilter,admin_import_run_block_18_plus:current.bulkImportBlock18Plus?"1":"0",admin_import_resume_at:current.state==="paused"&&state.metadata.admin_import_status_filter===statusFilter?String(Number(state.metadata.admin_import_resume_at??"0")||0):"0"});
       await audit(db,"catalog.import.start","success",{target,statusFilter},actor);
       return json({isAdmin:true,...metadata(await readAdminCatalogState(true)),message:"Импорт подготовлен."});
     }
@@ -645,14 +667,23 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       const fresh = state; const progress = metadata(fresh);
       if (progress.state !== "running") return json({isAdmin:true,...progress,message:"Нет активного импорта."},409);
       const resumeAt = Number(fresh.metadata.admin_import_resume_at ?? "0");
-      if (resumeAt > Date.now()) return json({isAdmin:true,...progress,retryAfterMs:resumeAt-Date.now()},503);
+      if (resumeAt > Date.now()) return json({isAdmin:true,...progress,retryAfterMs:resumeAt-Date.now()},202);
       let page: ShikimoriAnime[];
       try { page = await fetchPage(progress.cursor,progress.statusFilter); }
       catch (error) {
-        const retryAfterMs = Number((error as {retryAfterMs?:number}).retryAfterMs ?? 5000);
-        await saveMetadata({admin_import_errors:String(progress.errors+1),admin_import_resume_at:String(Date.now()+retryAfterMs),admin_import_state:"paused"});
-        const paused = metadata(await readAdminCatalogState(true));
-        return json({isAdmin:true,...paused,retryAfterMs,error:error instanceof Error?error.message:"Ошибка Shikimori"},503);
+        const retryable = (error as { retryable?: boolean }).retryable === true;
+        const nextErrors = progress.errors + 1;
+        const consecutiveErrors = nextAdminCatalogImportConsecutiveErrors(Number(fresh.metadata.admin_import_consecutive_errors ?? 0), false);
+        const shouldRetry = shouldRetryAdminCatalogImport(retryable, consecutiveErrors);
+        const retryAfterMs = shouldRetry ? Math.max(1500, Number((error as {retryAfterMs?:number}).retryAfterMs ?? 5000)) : 0;
+        await saveMetadata({
+          admin_import_errors:String(nextErrors),
+          admin_import_consecutive_errors:String(consecutiveErrors),
+          admin_import_resume_at:String(retryAfterMs ? Date.now()+retryAfterMs : 0),
+          admin_import_state:shouldRetry ? "running" : "paused",
+        });
+        const updated = metadata(await readAdminCatalogState(true));
+        return json({isAdmin:true,...updated,retryAfterMs,error:error instanceof Error?error.message:"Ошибка Shikimori"},503);
       }
       if (!page.length) {
         await saveMetadata({admin_import_state:"partial",admin_import_cache_pending:"0"});
@@ -679,7 +710,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         const shots=mapAdminCatalogScreenshots(item);
         if(shots.length)mutations.push({type:"screenshots",animeId:String(item.id),items:shots.map((shot,position)=>({originalUrl:shot.original,previewUrl:shot.preview,position}))});
       }
-      mutations.push({type:"metadata",values:{admin_import_cursor:String(progress.cursor+1),admin_import_added:String(nextAdded),admin_import_skipped:String(progress.skipped+skipped),admin_import_incomplete:String(progress.incomplete+incompleteCount),admin_import_resume_at:String(adminCatalogImportNextResumeAt(fresh.metadata.admin_import_started_at,progress.cursor)),admin_import_state:nextState,admin_import_cache_pending:nextState==="completed"?"0":"1"}});
+      mutations.push({type:"metadata",values:{admin_import_cursor:String(progress.cursor+1),admin_import_added:String(nextAdded),admin_import_skipped:String(progress.skipped+skipped),admin_import_incomplete:String(progress.incomplete+incompleteCount),admin_import_consecutive_errors:String(nextAdminCatalogImportConsecutiveErrors(Number(fresh.metadata.admin_import_consecutive_errors ?? 0), true)),admin_import_resume_at:String(adminCatalogImportNextResumeAt(fresh.metadata.admin_import_started_at,progress.cursor)),admin_import_state:nextState,admin_import_cache_pending:nextState==="completed"?"0":"1"}});
       const operationId=adminCatalogImportPageOperationId(progress.runId,progress.cursor);
       await submitCatalogMutation({type:"batch",mutations},operationId);
       await audit(db,"catalog.import.page","success",{page:progress.cursor,added:mapped.length,skipped,state:nextState},actor);

@@ -1,5 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers } from "@/data/admin-catalog-import.server";
+import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus, shouldRetryAdminCatalogImport, nextAdminCatalogImportConsecutiveErrors } from "@/data/admin-catalog-import.server";
+
+describe("Shikimori transient failure handling", () => {
+  it("retries rate limits and temporary upstream/server failures", () => {
+    for (const status of [429, 500, 502, 503, 504]) {
+      expect(isRetryableShikimoriStatus(status)).toBe(true);
+    }
+  });
+
+  it("does not retry permanent client errors", () => {
+    for (const status of [400, 401, 403, 404, 422]) {
+      expect(isRetryableShikimoriStatus(status)).toBe(false);
+    }
+  });
+
+  it("retries at most three consecutive transient failures", () => {
+    expect(shouldRetryAdminCatalogImport(true, 1)).toBe(true);
+    expect(shouldRetryAdminCatalogImport(true, 2)).toBe(true);
+    expect(shouldRetryAdminCatalogImport(true, 3)).toBe(false);
+    expect(shouldRetryAdminCatalogImport(false, 1)).toBe(false);
+  });
+
+  it("resets the retry streak after a successful imported page", () => {
+    let failures = 0;
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, false);
+    expect(shouldRetryAdminCatalogImport(true, failures)).toBe(true);
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, true);
+    expect(failures).toBe(0);
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, false);
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, false);
+    expect(shouldRetryAdminCatalogImport(true, failures)).toBe(true);
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, false);
+    expect(shouldRetryAdminCatalogImport(true, failures)).toBe(false);
+  });
+});
 
 describe("admin catalog import target", () => {
   it("accepts targets above the old 500-title application cap", () => {
