@@ -13,7 +13,7 @@ type PushQueueProducer = {
 };
 type Environment = Record<string, unknown> & {
   YUME_DB?: unknown;
-  YUME_WEB_TASKS?: PushQueueProducer;
+  YUME_ANDROID_PUSH_TASKS?: PushQueueProducer;
   YUME_PUSH_TOKEN_ENCRYPTION_KEY?: string;
   FCM_SERVICE_ACCOUNT_JSON?: string;
 };
@@ -49,8 +49,8 @@ export function isAdminPushNotificationJob(value: unknown): value is AdminPushJo
     typeof value.tokenHash === "string" && /^[a-f0-9]{64}$/.test(value.tokenHash);
 }
 export async function enqueueAdminPushNotification(env: Environment, notificationId: string): Promise<void> {
-  if (!isQueueProducer(env.YUME_WEB_TASKS)) throw new Error("YUME_WEB_TASKS Queue binding is unavailable");
-  await env.YUME_WEB_TASKS.send({ type: "admin_notification_push_fanout", notificationId }, { contentType: "json" });
+  if (!isQueueProducer(env.YUME_ANDROID_PUSH_TASKS)) throw new Error("YUME_ANDROID_PUSH_TASKS Queue binding is unavailable");
+  await env.YUME_ANDROID_PUSH_TASKS.send({ type: "admin_notification_push_fanout", notificationId }, { contentType: "json" });
 }
 
 function toBase64Url(value: string | Uint8Array): string {
@@ -124,9 +124,9 @@ async function fcmAccessToken(env: Environment): Promise<{ token: string; projec
 
 export async function dispatchPendingAdminPushNotifications(input: unknown): Promise<void> {
   const env = isRecord(input) ? input as Environment : {};
-  if (!env.YUME_DB || !isQueueProducer(env.YUME_WEB_TASKS)) return;
+  if (!env.YUME_DB || !isQueueProducer(env.YUME_ANDROID_PUSH_TASKS)) return;
   const db = database(env);
-  const queue = env.YUME_WEB_TASKS;
+  const queue = env.YUME_ANDROID_PUSH_TASKS;
   try {
     const outbox = await db.prepare(
       "SELECT notification_id FROM yume_push_admin_outbox " +
@@ -173,8 +173,8 @@ async function processFanout(db: Database, env: Environment, job: FanoutJob): Pr
       .bind(job.notificationId).run();
     return;
   }
-  const queue = env.YUME_WEB_TASKS;
-  if (!isQueueProducer(queue)) throw new Error("YUME_WEB_TASKS Queue binding is unavailable");
+  const queue = env.YUME_ANDROID_PUSH_TASKS;
+  if (!isQueueProducer(queue)) throw new Error("YUME_ANDROID_PUSH_TASKS Queue binding is unavailable");
   let cursor = "";
   for (;;) {
     const page = await db.prepare(
