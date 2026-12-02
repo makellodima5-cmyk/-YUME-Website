@@ -7,6 +7,7 @@ type PosterJob = {
   status: string; runId: string; source: Source; cursor: number; total: number;
   processed: number; refreshed: number; unchanged: number; notFound: number;
   notRefreshable: number; lastError: string;
+  lastUpdatedTitles: { id: string; title: string }[];
 };
 type Props = { language: Language };
 const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds));
@@ -197,9 +198,25 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
       </div>
       {notRefreshable > 0 && <p className="mt-2 text-xs text-amber-300">{ru ? notRefreshable + " записей не имеют привязки к Shikimori и не могут быть обновлены этим способом. Их постеры останутся без изменений." : notRefreshable + " records have no Shikimori link and cannot be refreshed this way. Their posters will remain unchanged."}</p>}
       {job && job.status !== "idle" && <div className="mt-3 rounded-lg border border-border bg-background/60 p-3 text-xs" role="status">
-        <div className="flex flex-wrap justify-between gap-2"><strong>{ru ? "Массовое обновление" : "Bulk refresh"}</strong><span>{job.status === "running" ? (ru ? "Выполняется" : "Running") : job.status === "paused" ? (ru ? "Приостановлено" : "Paused") : (ru ? "Завершено" : "Completed")}</span></div>
-        <p className="mt-1 text-muted-foreground">{ru ? "Обработано " : "Processed "}{job.processed.toLocaleString()} / {job.total.toLocaleString()} · {ru ? "обновлено " : "updated "}{job.refreshed.toLocaleString()} · {ru ? "без изменений " : "unchanged "}{job.unchanged.toLocaleString()} · {ru ? "не найдено " : "not found "}{job.notFound.toLocaleString()}</p>
-        {job.lastError && <p className="mt-1 text-amber-300">{job.lastError}</p>}
+        <div className="flex flex-wrap justify-between gap-2"><strong>{ru ? "Массовое обновление" : "Bulk refresh"}</strong><span className={job.status === "running" ? "text-emerald-400" : job.status === "paused" ? "text-amber-300" : "text-muted-foreground"}>{job.status === "running" ? (ru ? "Выполняется" : "Running") : job.status === "paused" ? (ru ? "Приостановлено" : "Paused") : (ru ? "Завершено" : "Completed")}</span></div>
+        <div className="mt-2 flex flex-wrap justify-between gap-2 text-muted-foreground">
+          <span>{ru ? "Обработано" : "Processed"}: {job.processed.toLocaleString()} / {job.total.toLocaleString()}</span>
+          <span>{job.total ? Math.min(100, Math.round(job.processed / job.total * 100)) : 0}%</span>
+        </div>
+        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={ru ? "Прогресс обновления постеров" : "Poster refresh progress"} aria-valuemin={0} aria-valuemax={job.total || 1} aria-valuenow={job.processed}>
+          <div className="h-full rounded-full bg-gradient-to-r from-[#A83BFA] to-[#D08AFF] transition-all duration-300" style={{ width: (job.total ? Math.min(100, job.processed / job.total * 100) : 0) + "%" }} />
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <span>{ru ? "Обновлено" : "Updated"}: <strong className="tabular-nums">{job.refreshed.toLocaleString()}</strong></span>
+          <span>{ru ? "Без изменений" : "Unchanged"}: <strong className="tabular-nums">{job.unchanged.toLocaleString()}</strong></span>
+          <span>{ru ? "Не найдено" : "Not found"}: <strong className="tabular-nums">{job.notFound.toLocaleString()}</strong></span>
+          <span>{ru ? "Без связи" : "No Shikimori link"}: <strong className="tabular-nums">{job.notRefreshable.toLocaleString()}</strong></span>
+        </div>
+        {job.lastUpdatedTitles.length > 0 && <div className="mt-2 border-t border-border/70 pt-2">
+          <p className="font-semibold">{ru ? "Обновлены в последнем пакете:" : "Updated in the latest batch:"}</p>
+          <ul className="mt-1 max-h-24 space-y-0.5 overflow-y-auto text-muted-foreground">{job.lastUpdatedTitles.map(item => <li key={item.id} className="truncate">{item.title} <span className="opacity-60">· ID {item.id}</span></li>)}</ul>
+        </div>}
+        {job.lastError && <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-200"><strong>{ru ? "Ошибка:" : "Error:"}</strong> {job.lastError}</p>}
         {job.status === "paused" && <button type="button" disabled={busy} onClick={() => void resumeBulkRefresh()} className="mt-2 rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40">{ru ? "Продолжить с сохранённого места" : "Resume from checkpoint"}</button>}
       </div>}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -225,7 +242,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
           </label>
         ))}
       </div>
-      {message && <p role="status" className="mt-3 rounded-lg border border-border bg-background/60 p-2.5 text-xs">{message}</p>}
+      {message && <p role="status" className={"mt-3 rounded-lg border p-2.5 text-xs " + (job?.status === "paused" || Boolean(job?.lastError) ? "border-amber-500/30 bg-amber-500/10 text-amber-200" : "border-border bg-background/60")}>{message}</p>}
     </section>
   );
 }
