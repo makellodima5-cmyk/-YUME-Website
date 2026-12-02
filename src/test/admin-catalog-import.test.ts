@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, normalizeAdminPosterRefreshIds } from "@/data/admin-catalog-import.server";
+import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds } from "@/data/admin-catalog-import.server";
 
 describe("admin catalog import target", () => {
   it("accepts targets above the old 500-title application cap", () => {
@@ -308,6 +308,18 @@ describe("high-resolution Shikimori poster selection", () => {
     expect(third.targets).toHaveLength(5);
     expect(third.done).toBe(true);
     expect(new Set([...first.targets, ...second.targets, ...third.targets].map(item => item.id)).size).toBe(85);
+  });
+
+  it("counts and pages poster targets without materializing the full candidate list", () => {
+    const items = [
+      { id: "1", title: "One", original: "One", year: 2020, episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "O" },
+      { id: "wa-cinema-10", title: "World Art only", original: "World Art only", year: 2020, episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "W", catalogSource: "kodik" as const, worldArtId: "10", worldArtType: "cinema" as const },
+      { id: "wa-cinema-20", title: "World Art linked", original: "World Art linked", year: 2020, episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "W", catalogSource: "kodik" as const, worldArtId: "20", worldArtType: "cinema" as const, shikimoriId: "200" },
+    ];
+    expect(countAdminPosterRefreshTargets(items, "all")).toEqual({ total: 2, notRefreshable: 1 });
+    const page = getAdminPosterRefreshPage(items, "all", 1, 1);
+    expect(page.targets.map(item => item.id)).toEqual(["wa-cinema-20"]);
+    expect(page).toMatchObject({ total: 2, notRefreshable: 1 });
   });
 
   it("skips World Art-only records that have no Shikimori identity without losing cursor progress", () => {
