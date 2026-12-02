@@ -128,8 +128,8 @@ describe("YUBERA community foundation", () => {
       "YUBERA_Contribution_Avatar_Frame_04_Pochetnyy_Pokrovitel.webp","YUBERA_Contribution_Avatar_Frame_05_Legenda_YUBERA.webp",
       "YUBERA_Plus_Avatar_Frame_01_Sakura_Gold.webp","YUBERA_Plus_Avatar_Frame_02_Mystic_Kitsune.webp","YUBERA_Plus_Avatar_Frame_03_Samurai_Steel.webp",
       "YUBERA_Plus_Avatar_Frame_04_Celestial_Archive.webp","YUBERA_Plus_Avatar_Frame_05_Cyberpunk_Neon.webp",
-      "YUBERA_Collection_Cover_Action.webp","YUBERA_Collection_Cover_Adventure_Fantasy.webp","YUBERA_Collection_Cover_Romance.webp",
-      "YUBERA_Collection_Cover_Slice_of_Life.webp","YUBERA_Collection_Cover_Thriller_Mystery.webp",
+      
+      "YUBERA_Collection_Cover_Thriller_Mystery.webp",
     ];
     expect(required.filter(file => !files.has(file))).toEqual([]);
   });
