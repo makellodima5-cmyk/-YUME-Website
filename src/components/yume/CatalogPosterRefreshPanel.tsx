@@ -25,9 +25,14 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
   const [message, setMessage] = useState("");
   const [job, setJob] = useState<PosterJob | null>(null);
   const resumedOnMount = useRef(false);
+  const bulkRunnerActive = useRef(false);
   const ru = language === "ru";
 
   const runBulkSteps = useCallback(async () => {
+    // The initial status check and the start action can race on first mount.
+    // Only one runner may issue step requests from this component at a time.
+    if (bulkRunnerActive.current) return;
+    bulkRunnerActive.current = true;
     setBusy(true);
     setMessage(ru ? "Массовое обновление выполняется…" : "Bulk refresh is running…");
     try {
@@ -60,6 +65,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : (ru ? "Массовое обновление приостановлено." : "Bulk refresh paused."));
     } finally {
+      bulkRunnerActive.current = false;
       setBusy(false);
       setReloadToken(value => value + 1);
     }
