@@ -92,8 +92,8 @@ describe("catalog URL search validation", () => {
 });
 
 
-describe("server catalog pagination contract", () => {
-  it("returns only the requested 20-item slice and preserves stable page boundaries", () => {
+describe("client catalog pagination", () => {
+  it("paginates the locally filtered catalogue and preserves stable page boundaries", () => {
     const all = Array.from({ length: 63 }, (_, index) => ({ id: index + 1 }));
     expect(paginateCatalog(all, 2, 20).map((item) => item.id)).toEqual(Array.from({ length: 20 }, (_, index) => index + 21));
     expect(getCatalogPageCount(all.length, 20)).toBe(4);
