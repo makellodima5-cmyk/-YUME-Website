@@ -176,7 +176,7 @@ export function YuberaFriendsPanel({ onOpenProfile, onFollowChange }: Props) {
     const busy = busyUserId === person.id;
     return (
       <div key={person.id} className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#1d1e25] p-3 transition-colors hover:border-white/15">
-        <button type="button" onClick={() => onOpenProfile(person.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <button type="button" aria-label={"Открыть профиль " + displayName(person)} onClick={() => onOpenProfile(person.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <PersonAvatar person={person} />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5">
@@ -192,7 +192,7 @@ export function YuberaFriendsPanel({ onOpenProfile, onFollowChange }: Props) {
           type="button"
           disabled={busyUserId !== null}
           onClick={() => void toggleFollow(person)}
-          aria-label={isFollowing ? "Отписаться от " + displayName(person) : "Подписаться на " + displayName(person)}
+          aria-label={isFollowing ? "Отписаться" : "Подписаться"}
           className={isFollowing
             ? "inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-xs font-semibold text-white/75 transition-colors hover:border-[#ff8b6a]/50 hover:text-white disabled:opacity-50"
             : "inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#ff7658]/60 bg-[#ff7658] px-3 text-xs font-semibold text-white shadow-[0_3px_14px_rgba(255,118,88,.18)] transition hover:brightness-110 disabled:opacity-50"}
