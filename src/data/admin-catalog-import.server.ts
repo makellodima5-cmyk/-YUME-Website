@@ -14,7 +14,7 @@ type ShikimoriAnime = {
   episodes?: number | null; episodesAired?: number | null;
   airedOn?: { date?: string | null; year?: number | null } | null;
   releasedOn?: { date?: string | null; year?: number | null } | null;
-  description?: string | null; poster?: { mainUrl?: string | null; previewUrl?: string | null; originalUrl?: string | null } | null;
+  description?: string | null; poster?: { main2xUrl?: string | null; mainAlt2xUrl?: string | null; mainUrl?: string | null; preview2xUrl?: string | null; previewUrl?: string | null; originalUrl?: string | null } | null;
   opengraphImageUrl?: string | null; genres?: { name?: string; russian?: string; kind?: string }[] | null;
   rating?: string | null; studios?: { name?: string }[] | null; nextEpisodeAt?: string | null;
   videos?: { url?: string | null; playerUrl?: string | null; name?: string | null; kind?: string | null }[] | null;
@@ -26,7 +26,7 @@ const SESSION_COOKIE = "__Host-yume-session";
 const PAGE_SIZE = 50;
 const REQUEST_DELAY_MS = 1500;
 const METADATA_LOOKUP_BATCH_SIZE = 40;
-const FIELDS = "id name english russian kind score status episodes episodesAired airedOn { date year } releasedOn { date year } description poster { mainUrl previewUrl originalUrl } opengraphImageUrl genres { id name russian kind } nextEpisodeAt rating studios { name } videos { url playerUrl name kind }";
+const FIELDS = "id name english russian kind score status episodes episodesAired airedOn { date year } releasedOn { date year } description poster { main2xUrl mainAlt2xUrl mainUrl preview2xUrl previewUrl originalUrl } opengraphImageUrl genres { id name russian kind } nextEpisodeAt rating studios { name } videos { url playerUrl name kind }";
 const IMPORT_FIELDS = FIELDS + " screenshots { originalUrl x332Url x166Url }";
 
 type KodikMaterialData = {
@@ -252,6 +252,26 @@ async function fetchKodikByTitle(title: string, worldArtId = "", worldArtLink = 
 export function isValidAdminImportTarget(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 && value <= 100000;
 }
+export type PosterRefreshSource = "all" | "shikimori" | "worldart";
+export type PosterRefreshTarget = { id: string; shikimoriId: string; title: string; year: number; posterUrl: string | null; source: "shikimori" | "worldart" };
+export function getAdminPosterRefreshShikimoriId(item: Anime): string | null {
+  const id = item.catalogSource === "kodik" ? item.shikimoriId : item.id;
+  return typeof id === "string" && /^\d{1,12}$/.test(id) && Number(id) > 0 ? id : null;
+}
+export function selectAdminPosterRefreshTargets(items: Anime[], source: PosterRefreshSource = "all"): { targets: PosterRefreshTarget[]; notRefreshable: number } {
+  const selected = items.filter((item) => source === "all" || (source === "shikimori" ? item.catalogSource !== "kodik" : Boolean(item.worldArtId)));
+  const targets = selected.flatMap((item) => {
+    const shikimoriId = getAdminPosterRefreshShikimoriId(item);
+    if (!shikimoriId) return [];
+    return [{ id: item.id, shikimoriId, title: item.title, year: item.year, posterUrl: item.posterUrl ?? null, source: item.worldArtId ? "worldart" as const : "shikimori" as const }];
+  });
+  return { targets, notRefreshable: selected.length - targets.length };
+}
+export function normalizeAdminPosterRefreshIds(value: unknown, items: Anime[], source: PosterRefreshSource = "all"): PosterRefreshTarget[] {
+  const allowed = new Map(selectAdminPosterRefreshTargets(items, source).targets.map((item) => [item.id, item]));
+  const ids = Array.from(new Set((Array.isArray(value) ? value : []).filter((id): id is string => typeof id === "string" && /^(?:\d{1,20}|wa-cinema-\d{1,12})$/.test(id)))).slice(0, 100);
+  return ids.flatMap((id) => { const target = allowed.get(id); return target ? [target] : []; });
+}
 export function normalizeAdminCatalogIds(value: unknown): string[] {
   return Array.from(new Set((Array.isArray(value) ? value : []).filter((id): id is string => typeof id === "string" && /^\d{1,20}$/.test(id)))).slice(0, 100);
 }
@@ -306,6 +326,10 @@ function trailerId(item: ShikimoriAnime): string | undefined {
   }).filter((value): value is { id: string; trailer: boolean } => Boolean(value));
   return videos.find((value) => value.trailer)?.id ?? videos[0]?.id;
 }
+export function selectAdminShikimoriPosterUrl(poster: ShikimoriAnime["poster"]): string | undefined {
+  return safeImage(poster?.main2xUrl) ?? safeImage(poster?.mainAlt2xUrl) ?? safeImage(poster?.mainUrl) ??
+    safeImage(poster?.originalUrl) ?? safeImage(poster?.preview2xUrl) ?? safeImage(poster?.previewUrl);
+}
 function mapAnime(item: ShikimoriAnime): Anime {
   const original = clean(item.name) || "Без названия";
   const english = Array.isArray(item.english) ? clean(item.english[0]) : clean(item.english);
@@ -324,7 +348,7 @@ function mapAnime(item: ShikimoriAnime): Anime {
     description: (item.description ?? "").replace(/\[(?:character|anime|manga|person)=[^\]]+\]/gi,"").replace(/\[\/(?:character|anime|manga|person)\]/gi,"").replace(/<[^>]*>/g,"").trim(),
     hue: Number.isFinite(idNumber) ? Math.abs(idNumber * 37) % 360 : 280, glyph: Array.from(original)[0] || "Y",
     isNew: status === "Онгоинг", popular: rating !== null && rating >= 8.5,
-    posterUrl: safeImage(item.poster?.mainUrl) ?? safeImage(item.poster?.previewUrl) ?? safeImage(item.poster?.originalUrl),
+    posterUrl: selectAdminShikimoriPosterUrl(item.poster),
     bannerUrl: safeImage(item.opengraphImageUrl) ?? safeImage(item.poster?.originalUrl) ?? safeImage(item.poster?.mainUrl),
     kind, ageRating, nextEpisodeAt: item.nextEpisodeAt ?? undefined,
     episodesAired: Math.max(0, Math.floor(Number(item.episodesAired ?? 0) || 0)),
@@ -482,6 +506,12 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
     const state = await readAdminCatalogState(request.method !== "GET");
     const current = metadata(state);
     if (request.method === "GET") {
+      const posterSourceRaw = query.get("posterSource");
+      const posterSource: PosterRefreshSource = posterSourceRaw === "shikimori" || posterSourceRaw === "worldart" ? posterSourceRaw : "all";
+      const posterOffset = Math.max(0, Math.min(state.items.length, Number(query.get("posterOffset") ?? 0) || 0));
+      const posterSelection = selectAdminPosterRefreshTargets(state.items, posterSource);
+      const posterCandidates = posterSelection.targets.slice(posterOffset, posterOffset + 100);
+      const posterRefresh = { source: posterSource, total: posterSelection.targets.length, notRefreshable: posterSelection.notRefreshable, offset: posterOffset, hasMore: posterOffset + 100 < posterSelection.targets.length };
       const quality = stats(state.items);
       const qualityOffset=Math.max(0,Math.min(state.items.length,Number(query.get("qualityOffset")??0)||0));
       const qualityItems=state.items.map((item)=>({id:item.id,title:item.title,year:item.year,missingYear:!item.year,missingPoster:!item.posterUrl,missingDescription:!item.description})).filter((item)=>item.missingYear||item.missingPoster||item.missingDescription);
@@ -492,7 +522,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       const metadataRefresh={autoEnabled:false,phase:state.metadata.metadata_refresh_state??"metadata",metadataOffset:metadataCursor,screenshotOffset:metadataCursor,total:state.items.length,screenshotFailures,screenshotRetries,done:metadataCursor>=state.items.length,stats:{total:state.items.length,screenshotFailed:screenshotFailures,screenshotRetry:screenshotRetries}};
       let auditLog:Array<{id:number;action:string;status:string;details:Record<string,unknown>;created_at:string}>=[];
       try{const parsed=JSON.parse(state.metadata.admin_audit_log??"[]");if(Array.isArray(parsed))auditLog=parsed;}catch{/* Ignore malformed optional audit projection. */}
-      return json({isAdmin:true,...current,...quality,catalogTotal:state.items.length,catalogWithTrailer:quality.hasTrailer,revision:state.revision,quality:qualityItems.slice(qualityOffset,qualityOffset+50),qualitySummary,qualityOffset,qualityHasMore:qualityOffset+50<qualityItems.length,auditLog,metadataRefresh,maintenance:{ok:true,catalogRecords:state.items.length,checkedAt:new Date().toISOString()}});
+      return json({isAdmin:true,...current,...quality,catalogTotal:state.items.length,catalogWithTrailer:quality.hasTrailer,revision:state.revision,quality:qualityItems.slice(qualityOffset,qualityOffset+50),qualitySummary,qualityOffset,qualityHasMore:qualityOffset+50<qualityItems.length,...(query.has("posterSource") || query.has("posterOffset") ? {posterCandidates,posterRefresh} : {}),auditLog,metadataRefresh,maintenance:{ok:true,catalogRecords:state.items.length,checkedAt:new Date().toISOString()}});
     }
 
     let body: Record<string,unknown>;
@@ -651,6 +681,36 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       if (query.trim().length < 2) return json({error:"query_too_short"},400);
       const results = await fetchByTitle(query);
       return json({isAdmin:true,query,results:results.map((item)=>{const anime=mapAnime(item);return {id:anime.id,title:anime.title,englishTitle:anime.englishTitle,originalTitle:anime.original,year:anime.year,status:anime.status,posterUrl:anime.posterUrl,genres:anime.genres,ageRating:anime.ageRating,alreadyInCatalog:state.items.some((entry)=>entry.id===anime.id)};})});
+    }
+    if (action === "refresh_posters") {
+      const sourceRaw = body.source;
+      const source: PosterRefreshSource = sourceRaw === "shikimori" || sourceRaw === "worldart" ? sourceRaw : "all";
+      const targets = normalizeAdminPosterRefreshIds(body.ids, state.items, source);
+      if (!targets.length) return json({error:"no_refreshable_ids",message:"Выбери тайтлы, для которых доступна связь с Shikimori."},400);
+      const sourceIds = Array.from(new Set(targets.map((target)=>target.shikimoriId)));
+      let fresh: ShikimoriAnime[];
+      try { fresh = await fetchByIds(sourceIds); }
+      catch (error) {
+        const retryAfterMs = Number((error as {retryAfterMs?:number}).retryAfterMs ?? 0);
+        return json({isAdmin:true,error:"shikimori_poster_refresh_failed",message:error instanceof Error?error.message:"Не удалось получить постеры из Shikimori.",retryAfterMs},retryAfterMs?429:503);
+      }
+      const freshById = new Map(fresh.map((item)=>[String(item.id),item]));
+      const currentById = new Map(state.items.map((item)=>[item.id,item]));
+      const updates: Anime[] = [];
+      let notFound = 0;
+      let unchanged = 0;
+      for (const target of targets) {
+        const old = currentById.get(target.id);
+        const remote = freshById.get(target.shikimoriId);
+        if (!old || !remote) { notFound += 1; continue; }
+        const posterUrl = selectAdminShikimoriPosterUrl(remote.poster);
+        if (!posterUrl) { notFound += 1; continue; }
+        if (posterUrl === old.posterUrl) { unchanged += 1; continue; }
+        updates.push({ ...old, posterUrl, bannerUrl: !old.bannerUrl || old.bannerUrl === old.posterUrl ? posterUrl : old.bannerUrl });
+      }
+      for (let offset=0;offset<updates.length;offset+=100) await submitCatalogMutation({type:"upsert",items:updates.slice(offset,offset+100)});
+      await audit(db,"catalog.poster.refresh","success",{source,requested:targets.length,refreshed:updates.length,unchanged,notFound},actor);
+      return json({isAdmin:true,requested:targets.length,refreshed:updates.length,unchanged,notFound,message:"Обновление постеров завершено."});
     }
     if (action === "repair") {
       const ids = normalizeAdminCatalogIds(body.ids);

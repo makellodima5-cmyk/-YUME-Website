@@ -6,6 +6,7 @@ import {
 } from "@/data/shikimori-kv-cache.server";
 import {
   mapAnime,
+  selectShikimoriPosterUrl,
   normalizeShikimoriScreenshots,
   parseShikimoriSectionFeeds,
   parseShikimoriResponse,
@@ -213,5 +214,13 @@ describe("Shikimori anime metadata mapping", () => {
     expect(mapped.genres).toEqual(["Хентай"]);
     expect(mapped.studios).toEqual(["Studio A"]);
     expect(mapped.youtubeTrailerId).toBeUndefined();
+  });
+});
+
+describe("high-resolution Shikimori poster mapping", () => {
+  it("uses the highest available 2x poster URL before standard and preview variants", () => {
+    expect(selectShikimoriPosterUrl({ main2xUrl: "https://cdn.example/main-2x.webp", mainAlt2xUrl: "https://cdn.example/main-alt-2x.webp", mainUrl: "https://cdn.example/main.webp", originalUrl: "https://cdn.example/original.jpg" })).toBe("https://cdn.example/main-2x.webp");
+    expect(selectShikimoriPosterUrl({ main2xUrl: "javascript:alert(1)", mainAlt2xUrl: "https://cdn.example/main-alt-2x.webp", mainUrl: "https://cdn.example/main.webp" })).toBe("https://cdn.example/main-alt-2x.webp");
+    expect(mapAnime({ id: "9", name: "Poster test", poster: { main2xUrl: "https://cdn.example/large.webp", mainUrl: "https://cdn.example/small.webp" } }).posterUrl).toBe("https://cdn.example/large.webp");
   });
 });
