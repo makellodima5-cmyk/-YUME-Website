@@ -33,20 +33,10 @@ export function filterAndSortCatalog(
   const normalizedQuery = normalizeSearchText(query, locale);
   const yearFrom = filters.yearFrom.trim() ? Number(filters.yearFrom) : null;
   const yearTo = filters.yearTo.trim() ? Number(filters.yearTo) : null;
+  const hasQuery = normalizedQuery.length > 0;
   const relevance = new Map<Anime, number>();
 
   return animeItems.filter((anime) => {
-    const matchScore = getSearchMatchScore(normalizedQuery, [
-      { value: anime.title, priority: 0 },
-      { value: anime.englishTitle ?? "", priority: 0 },
-      { value: anime.original, priority: 0 },
-      ...anime.genres.flatMap((genre) => [
-        { value: genre, priority: 100 },
-        { value: translateGenre(genre, language), priority: 100 },
-      ]),
-    ], locale);
-    const matchesQuery = matchScore !== null;
-    if (matchScore !== null) relevance.set(anime, matchScore);
     const matchesGenres = filters.genres.length === 0 || filters.genres.some((genre) => anime.genres.includes(genre));
     const matchesStatus = filters.status === "Любой" || anime.status === filters.status;
     const matchesFrom = yearFrom === null || anime.year >= yearFrom;
@@ -56,10 +46,27 @@ export function filterAndSortCatalog(
     const animeType = anime.kind || (anime.episodes === 1 ? "Фильм" : "TV");
     const matchesType = filters.type === "Любой" || animeType === filters.type;
     const matchesAge = filters.ageRating === "Любой" || anime.ageRating === filters.ageRating;
-    return matchesQuery && matchesGenres && matchesStatus && matchesFrom && matchesTo &&
-      matchesRating && matchesType && matchesAge;
+    if (!matchesGenres || !matchesStatus || !matchesFrom || !matchesTo || !matchesRating || !matchesType || !matchesAge) {
+      return false;
+    }
+
+    // Avoid constructing search fields and transliterating genres for every title
+    // when the user has not entered a search query.
+    if (!hasQuery) return true;
+    const matchScore = getSearchMatchScore(normalizedQuery, [
+      { value: anime.title, priority: 0 },
+      { value: anime.englishTitle ?? "", priority: 0 },
+      { value: anime.original, priority: 0 },
+      ...anime.genres.flatMap((genre) => [
+        { value: genre, priority: 100 },
+        { value: translateGenre(genre, language), priority: 100 },
+      ]),
+    ], locale);
+    if (matchScore === null) return false;
+    relevance.set(anime, matchScore);
+    return true;
   }).sort((a, b) => {
-    if (normalizedQuery) {
+    if (hasQuery) {
       const relevanceDifference = (relevance.get(a) ?? Number.MAX_SAFE_INTEGER) -
         (relevance.get(b) ?? Number.MAX_SAFE_INTEGER);
       if (relevanceDifference !== 0) return relevanceDifference;
