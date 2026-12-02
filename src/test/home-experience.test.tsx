@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HomeExperience } from "@/components/yume/HomeExperience";
+import { buildHomeCollectionCards, HomeExperience } from "@/components/yume/HomeExperience";
 import type { Anime } from "@/data/anime";
 import { HOME_RECOMMENDATIONS_STORAGE_KEY } from "@/data/home-recommendations";
 
@@ -69,6 +69,20 @@ afterEach(() => {
 });
 
 describe("YUBERA home recommendations", () => {
+  it("keeps collection counts and deterministic top posters without sorting every match", () => {
+    const anime = Array.from({ length: 120 }, (_, index) => ({
+      ...makeAnime(String(index + 1), "Anime " + (index + 1)),
+      genres: ["Фэнтези", index % 2 === 0 ? "Экшен" : "Драма"],
+    }));
+    const forward = buildHomeCollectionCards(anime);
+    const reversed = buildHomeCollectionCards([...anime].reverse());
+
+    expect(forward.map(card => ({ id: card.collection.id, count: card.count, posters: card.posters.map(item => item.id) })))
+      .toEqual(reversed.map(card => ({ id: card.collection.id, count: card.count, posters: card.posters.map(item => item.id) })));
+    expect(forward.every(card => card.posters.length <= 3 && card.count >= card.posters.length)).toBe(true);
+    expect(forward.some(card => card.count > 3)).toBe(true);
+  });
+
   it("renders recommendation badges without a section heading and adds the random anime banner", () => {
     renderHome([makeAnime("1", "Первое аниме"), makeAnime("2", "Второе аниме")]);
     expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();
