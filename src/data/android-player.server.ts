@@ -123,9 +123,68 @@ window.addEventListener("message", (event) => {
 </html>`;
 }
 
+export function renderAndroidYoutubeDocument(videoId: string, origin: string): string {
+  const src = "https://www.youtube-nocookie.com/embed/" + videoId +
+    "?playsinline=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(origin);
+  const safeSrc = escapeHtmlAttribute(src);
+  return `<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="referrer" content="origin">
+<title>Yubera trailer</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+iframe{display:block;width:100%;height:100%;border:0}
+#fallback{display:none;position:absolute;inset:0;box-sizing:border-box;padding:24px;background:#000;color:#fff;font:16px sans-serif;text-align:center;align-content:center}
+</style>
+</head>
+<body>
+<iframe id="youtube" src="${safeSrc}" title="YouTube trailer"
+ allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+ allowfullscreen referrerpolicy="origin"></iframe>
+<div id="fallback">Не удалось загрузить трейлер. Проверьте соединение и попробуйте позже.</div>
+<script>
+window.__yuberaYoutubeFrameStatus = "loading";
+const frame = document.getElementById("youtube");
+const fallback = document.getElementById("fallback");
+frame.addEventListener("load", () => {
+  window.__yuberaYoutubeFrameStatus = "loaded";
+  fallback.style.display = "none";
+});
+frame.addEventListener("error", () => {
+  window.__yuberaYoutubeFrameStatus = "error";
+  fallback.style.display = "block";
+});
+setTimeout(() => {
+  if (window.__yuberaYoutubeFrameStatus === "loading") {
+    window.__yuberaYoutubeFrameStatus = "timeout";
+    fallback.style.display = "block";
+  }
+}, 25000);
+</script>
+</body>
+</html>`;
+}
+
 export function handleAndroidPlayerRequest(request: Request): Response {
   if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
   const url = new URL(request.url);
+  const youtubeId = url.searchParams.get("youtubeId");
+  if (youtubeId !== null) {
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(youtubeId)) return new Response("Invalid YouTube video ID", { status: 400 });
+    return new Response(renderAndroidYoutubeDocument(youtubeId, url.origin), {
+      status: 200,
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": "default-src 'none'; frame-src https:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; media-src https: blob:; connect-src https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "Referrer-Policy": "origin",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
   const playerUrl = normalizeAndroidPlayerUrl(url.searchParams.get("url"));
   if (!playerUrl) return new Response("Invalid player URL", { status: 400 });
   return new Response(renderAndroidPlayerDocument(playerUrl), {
