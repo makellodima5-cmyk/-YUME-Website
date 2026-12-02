@@ -1566,6 +1566,26 @@ function Index() {
     } });
   };
   useEffect(() => {
+    if (view !== "catalog" || catalogPage <= totalCatalogPages) return;
+    const page = totalCatalogPages;
+    setCatalogPage(page);
+    void navigate({ to: "/", replace: true, search: {
+      section: "catalog",
+      q: urlQuery,
+      page,
+      sort: urlSort,
+      genres: urlGenres,
+      status: urlStatus,
+      from: urlFrom,
+      to: urlTo,
+      rating: urlRating,
+      kind: urlKind,
+      age: urlAge,
+      lang: language,
+    } });
+  }, [view, catalogPage, totalCatalogPages, navigate, urlQuery, urlSort, urlGenres, urlStatus, urlFrom, urlTo, urlRating, urlKind, urlAge, language]);
+
+  useEffect(() => {
     if (view !== "catalog" || (urlLang ?? "ru") === language) return;
     void navigate({ to: "/", replace: true, search: {
       section: "catalog", q: urlQuery, page: urlPage, sort: urlSort,
