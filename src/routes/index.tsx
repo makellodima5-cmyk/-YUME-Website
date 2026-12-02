@@ -1043,7 +1043,7 @@ remove phantom auto state  const [adminImportTarget, setAdminImportTarget] = use
   );
   const trailerQueueTotal = (adminStats?.checked ?? 0) + (adminStats?.pending ?? 0);
   const trailerQueueProgress = trailerQueueTotal > 0 ? Math.min(100, (adminStats?.checked ?? 0) / trailerQueueTotal * 100) : 0;
-  const adminOperationRunning = adminRunning || adminImportRunning || metadataRefreshRunning || metadataAutoBusy || posterRefreshJobStatus === "running";
+  const adminOperationRunning = adminRunning || adminImportRunning || adminImport.state === "running" || metadataRefreshRunning || metadataAutoBusy || maintenanceBusy || sectionMetadataBusy || catalogQualityBusy || notificationPublishBusy || notificationSearchBusy || adminTitleSearchBusy || Boolean(adminTitleImportBusy) || adminDeleteSearchBusy || Boolean(adminDeleteBusy) || posterRefreshJobStatus === "running";
   const adminOperationPaused = posterRefreshJobStatus === "paused" || adminImport.state === "paused" || adminImport.state === "partial";
   const adminOperationMessage = adminMessage || adminImportMessage || metadataRefreshMessage || (posterRefreshJobStatus === "paused" ? (language === "ru" ? "Обновление постеров приостановлено. Открой раздел качества каталога, чтобы продолжить." : "Poster refresh is paused. Open Catalog quality to resume.") : "");
 
