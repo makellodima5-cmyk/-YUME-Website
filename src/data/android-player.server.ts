@@ -59,7 +59,7 @@ iframe{display:block;width:100%;height:100%;border:0}
 <div id="fallback">Не удалось загрузить видеоплеер. Проверьте соединение и попробуйте перезагрузить.</div>
 <script>
 window.__yuberaKodikFrameStatus = "loading";
-window.__yuberaKodikPlayback = {time:0,duration:0,ended:false,forceSave:false};
+window.__yuberaKodikPlayback = {time:0,duration:0,ended:false,forceSave:false,started:false};
 const frame = document.getElementById("kodik");
 const fallback = document.getElementById("fallback");
 const trustedHosts = ${trustedHostsJson};
@@ -108,10 +108,12 @@ window.addEventListener("message", (event) => {
       break;
     case "kodik_player_pause": window.__yuberaKodikPlayback.forceSave = true; break;
     case "kodik_player_video_started":
+      window.__yuberaKodikPlayback.started = true;
       window.__yuberaKodikPlayback.ended = false;
       window.__yuberaKodikPlayback.forceSave = false;
       break;
     case "kodik_player_video_ended":
+      window.__yuberaKodikPlayback.started = true;
       window.__yuberaKodikPlayback.ended = true;
       window.__yuberaKodikPlayback.forceSave = true;
       if (window.__yuberaKodikPlayback.duration > 0) window.__yuberaKodikPlayback.time = window.__yuberaKodikPlayback.duration;
