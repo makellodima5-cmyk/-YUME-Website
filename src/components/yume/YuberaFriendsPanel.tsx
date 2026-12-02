@@ -270,4 +270,4 @@ export function YuberaFriendsPanel({ onOpenProfile, onFollowChange }: Props) {
       {actionError && <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-200">{actionError}</p>}
     </div>
   );
-}}
+}
