@@ -179,7 +179,7 @@ export function handleAndroidPlayerRequest(request: Request): Response {
       headers: {
         "Cache-Control": "no-store",
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": "default-src 'none'; frame-src https:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; media-src https: blob:; connect-src https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "Content-Security-Policy": "default-src 'none'; frame-src https:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; media-src https: blob:; connect-src https: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
         "Referrer-Policy": "origin",
         "X-Content-Type-Options": "nosniff",
       },
@@ -192,7 +192,7 @@ export function handleAndroidPlayerRequest(request: Request): Response {
     headers: {
       "Cache-Control": "no-store",
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'none'; frame-src https:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; media-src https: blob:; connect-src https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Security-Policy": "default-src 'none'; frame-src https:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; media-src https: blob:; connect-src https: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
       "Referrer-Policy": "origin",
       "X-Content-Type-Options": "nosniff",
     },
