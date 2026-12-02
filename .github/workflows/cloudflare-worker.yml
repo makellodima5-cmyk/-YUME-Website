@@ -149,12 +149,28 @@ jobs:
           if (!queueProducer) {
             throw new Error("Site Worker config is missing the YUME_WEB_TASKS Queue producer.");
           }
+          const androidPushQueueProducer = (rootConfig.queues?.producers ?? []).find(
+            (item) => item.binding === "YUME_ANDROID_PUSH_TASKS" && item.queue === "yume-android-push-tasks",
+          );
+          const queuePushProducer = (queueConfig.queues?.producers ?? []).find(
+            (item) => item.binding === "YUME_ANDROID_PUSH_TASKS" && item.queue === "yume-android-push-tasks",
+          );
+          if (!androidPushQueueProducer || !queuePushProducer) {
+            throw new Error("Site and Queue Worker configs must both expose the dedicated YUME_ANDROID_PUSH_TASKS producer.");
+          }
           const queueConsumer = (queueConfig.queues?.consumers ?? []).find(
             (item) => item.queue === "yume-web-tasks"
               && item.max_batch_size === 2
               && item.max_concurrency === 1
               && item.max_retries === 5
               && item.dead_letter_queue === "yume-web-tasks-dlq",
+          );
+          const androidPushQueueConsumer = (queueConfig.queues?.consumers ?? []).find(
+            (item) => item.queue === "yume-android-push-tasks"
+              && item.max_batch_size === 2
+              && item.max_concurrency === 1
+              && item.max_retries === 5
+              && item.dead_letter_queue === "yume-android-push-tasks-dlq",
           );
           const cleanupCron = queueConfig.triggers?.crons ?? [];
           if (cleanupCron.length !== 2 || !cleanupCron.includes("0 * * * *") || !cleanupCron.includes("0 */3 * * *")) {
@@ -168,8 +184,8 @@ jobs:
           if (!queueReaderService) {
             throw new Error("Queue consumer Worker is missing the private YUME_CATALOG_READER Service Binding.");
           }
-          if (!queueConsumer || !queueDatabase || queueConfig.main !== "src/queue-worker.ts") {
-            throw new Error("Queue consumer Worker config is missing its bounded consumer, DLQ, D1 binding or entrypoint.");
+          if (!queueConsumer || !androidPushQueueConsumer || !queueDatabase || queueConfig.main !== "src/queue-worker.ts") {
+            throw new Error("Queue consumer Worker config is missing its bounded consumers, DLQs, D1 binding or entrypoint.");
           }
           const queueEntry = fs.readFileSync(queueConfig.main, "utf8");
           if (!queueEntry.includes("handleEpisodeNotificationQueue")) {
@@ -177,6 +193,9 @@ jobs:
           }
           if (!queueEntry.includes("handleAdminNotificationQueue") || !queueEntry.includes("dispatchPendingAdminNotifications")) {
             throw new Error("Queue consumer Worker entry does not invoke admin Telegram notification delivery and recovery.");
+          }
+          if (!queueEntry.includes("handleAdminPushNotificationQueue") || !queueEntry.includes("dispatchPendingAdminPushNotifications")) {
+            throw new Error("Queue consumer Worker entry does not invoke the isolated Android push delivery and recovery.");
           }
           if (!queueEntry.includes("runScheduledNotificationCleanup")) {
             throw new Error("Dedicated Queue Worker entry does not invoke scheduled notification cleanup.");

@@ -1,4 +1,5 @@
 import { handleEpisodeNotificationQueue } from "./data/episode-notification-queue.server";
+import { dispatchPendingAdminPushNotifications, handleAdminPushNotificationQueue, isAdminPushNotificationJob } from "./data/admin-push-notification-queue.server";
 import { dispatchPendingAdminNotifications, handleAdminNotificationQueue, isAdminNotificationJob } from "./data/admin-notification-queue.server";
 import { runScheduledNotificationCleanup } from "./data/notification-cleanup.server";
 import { runScheduledEpisodeNotifications } from "./data/episode-notifications-cron.server";
@@ -41,9 +42,11 @@ function createScheduledJobs(
   jobs.push(
     {
       name: "admin notification dispatch",
-      run: () => overrides.adminNotifications
-        ? overrides.adminNotifications(env)
-        : dispatchPendingAdminNotifications(env),
+      run: async () => {
+        if (overrides.adminNotifications) await overrides.adminNotifications(env);
+        else await dispatchPendingAdminNotifications(env);
+        await dispatchPendingAdminPushNotifications(env);
+      },
     },
     {
       name: "anime comment cleanup",
@@ -89,10 +92,14 @@ export async function runScheduledNonEpisodeMaintenance(
 // Dedicated Worker consumer keeps Queue delivery separate from the Nitro HTTP Worker.
 export default {
   async queue(batch: QueueBatch, env: unknown): Promise<void> {
+    const pushMessages = batch.messages.filter((message) => isAdminPushNotificationJob(message.body));
     const adminMessages = batch.messages.filter((message) => isAdminNotificationJob(message.body));
-    const episodeMessages = batch.messages.filter((message) => !isAdminNotificationJob(message.body));
+    const episodeMessages = batch.messages.filter((message) =>
+      !isAdminNotificationJob(message.body) && !isAdminPushNotificationJob(message.body)
+    );
     if (episodeMessages.length) await handleEpisodeNotificationQueue({ messages: episodeMessages }, env);
     if (adminMessages.length) await handleAdminNotificationQueue({ messages: adminMessages }, env);
+    if (pushMessages.length) await handleAdminPushNotificationQueue({ messages: pushMessages }, env);
   },
 
   async scheduled(controller: unknown, env: unknown): Promise<void> {
