@@ -5,7 +5,7 @@ import { normalizeNotificationTarget } from "@/lib/request-security";
 
 type Env = Record<string, unknown> & {
   YUME_DB?: unknown;
-  YUME_WEB_TASKS?: { send(message: { type: "admin_notification_fanout"; notificationId: string }, options?: { contentType?: "json" }): Promise<void> };
+  YUME_WEB_TASKS?: { send(message: { type: "admin_notification_fanout" | "admin_notification_push_fanout"; notificationId: string }, options?: { contentType?: "json" }): Promise<void> };
   YUME_AUTH_SESSION_SECRET?: string;
   TELEGRAM_ADMIN_ID?: string;
   YUME_ADMIN_PASSWORD?: string;
@@ -150,6 +150,24 @@ export async function handleAdminNotifications(request: Request) {
     } catch (queueError) {
       console.error("[YUME][ADMIN_NOTIFICATIONS] Telegram enqueue deferred to scheduled retry.", queueError);
     }
+
+    // Android push is an additional delivery channel. Keep the existing in-app
+    // and Telegram publication successful if migration 0016 has not yet been applied.
+    try {
+      await db.prepare(
+        "INSERT INTO yume_push_admin_outbox(notification_id,status) VALUES(?,'pending')",
+      ).bind(id).run();
+      const queue = env.YUME_WEB_TASKS;
+      if (queue && typeof queue.send === "function") {
+        await queue.send({ type: "admin_notification_push_fanout", notificationId: id }, { contentType: "json" });
+        await db.prepare(
+          "UPDATE yume_push_admin_outbox SET status='queued',updated_at=CURRENT_TIMESTAMP,last_error=NULL WHERE notification_id=? AND status<>'done'",
+        ).bind(id).run();
+      }
+    } catch (pushQueueError) {
+      console.error("[YUME][ADMIN_NOTIFICATIONS] Android push enqueue deferred; existing channels remain active.", pushQueueError);
+    }
+
     return json({
       ok: true,
       telegramQueued,
