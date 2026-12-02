@@ -14,7 +14,7 @@ type PushQueueProducer = {
 type Environment = Record<string, unknown> & {
   YUME_DB?: unknown;
   YUME_WEB_TASKS?: PushQueueProducer;
-  YUME_AUTH_SESSION_SECRET?: string;
+  YUME_PUSH_TOKEN_ENCRYPTION_KEY?: string;
   FCM_SERVICE_ACCOUNT_JSON?: string;
 };
 type QueueMessage = { body: unknown; ack(): void; retry(options?: { delaySeconds?: number }): void };
@@ -228,8 +228,8 @@ async function processDelivery(db: Database, env: Environment, job: DeliveryJob)
   if (Number(lease.meta?.changes ?? 0) !== 1) return;
 
   try {
-    const secret = typeof env.YUME_AUTH_SESSION_SECRET === "string" ? env.YUME_AUTH_SESSION_SECRET : "";
-    if (secret.length < 32) throw new Error("YUME_AUTH_SESSION_SECRET is unavailable for token decryption");
+    const secret = typeof env.YUME_PUSH_TOKEN_ENCRYPTION_KEY === "string" ? env.YUME_PUSH_TOKEN_ENCRYPTION_KEY : "";
+    if (secret.length < 32) throw new Error("YUME_PUSH_TOKEN_ENCRYPTION_KEY is unavailable for token decryption");
     const token = await decryptPushToken(row.token_ciphertext, secret);
     const auth = await fcmAccessToken(env);
     const targetUrl = normalizeNotificationTarget(row.target_url) ?? "";
