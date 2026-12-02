@@ -506,12 +506,15 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
     const state = await readAdminCatalogState(request.method !== "GET");
     const current = metadata(state);
     if (request.method === "GET") {
-      const posterSourceRaw = query.get("posterSource");
-      const posterSource: PosterRefreshSource = posterSourceRaw === "shikimori" || posterSourceRaw === "worldart" ? posterSourceRaw : "all";
-      const posterOffset = Math.max(0, Math.min(state.items.length, Number(query.get("posterOffset") ?? 0) || 0));
-      const posterSelection = selectAdminPosterRefreshTargets(state.items, posterSource);
-      const posterCandidates = posterSelection.targets.slice(posterOffset, posterOffset + 100);
-      const posterRefresh = { source: posterSource, total: posterSelection.targets.length, notRefreshable: posterSelection.notRefreshable, offset: posterOffset, hasMore: posterOffset + 100 < posterSelection.targets.length };
+      const posterRefreshData = query.has("posterSource") || query.has("posterOffset") ? (() => {
+        const posterSourceRaw = query.get("posterSource");
+        const posterSource: PosterRefreshSource = posterSourceRaw === "shikimori" || posterSourceRaw === "worldart" ? posterSourceRaw : "all";
+        const posterOffset = Math.max(0, Number(query.get("posterOffset") ?? 0) || 0);
+        const posterSelection = selectAdminPosterRefreshTargets(state.items, posterSource);
+        const posterCandidates = posterSelection.targets.slice(posterOffset, posterOffset + 100);
+        const posterRefresh = { source: posterSource, total: posterSelection.targets.length, notRefreshable: posterSelection.notRefreshable, offset: posterOffset, hasMore: posterOffset + 100 < posterSelection.targets.length };
+        return { posterCandidates, posterRefresh };
+      })() : {};
       const quality = stats(state.items);
       const qualityOffset=Math.max(0,Math.min(state.items.length,Number(query.get("qualityOffset")??0)||0));
       const qualityItems=state.items.map((item)=>({id:item.id,title:item.title,year:item.year,missingYear:!item.year,missingPoster:!item.posterUrl,missingDescription:!item.description})).filter((item)=>item.missingYear||item.missingPoster||item.missingDescription);
@@ -522,7 +525,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       const metadataRefresh={autoEnabled:false,phase:state.metadata.metadata_refresh_state??"metadata",metadataOffset:metadataCursor,screenshotOffset:metadataCursor,total:state.items.length,screenshotFailures,screenshotRetries,done:metadataCursor>=state.items.length,stats:{total:state.items.length,screenshotFailed:screenshotFailures,screenshotRetry:screenshotRetries}};
       let auditLog:Array<{id:number;action:string;status:string;details:Record<string,unknown>;created_at:string}>=[];
       try{const parsed=JSON.parse(state.metadata.admin_audit_log??"[]");if(Array.isArray(parsed))auditLog=parsed;}catch{/* Ignore malformed optional audit projection. */}
-      return json({isAdmin:true,...current,...quality,catalogTotal:state.items.length,catalogWithTrailer:quality.hasTrailer,revision:state.revision,quality:qualityItems.slice(qualityOffset,qualityOffset+50),qualitySummary,qualityOffset,qualityHasMore:qualityOffset+50<qualityItems.length,...(query.has("posterSource") || query.has("posterOffset") ? {posterCandidates,posterRefresh} : {}),auditLog,metadataRefresh,maintenance:{ok:true,catalogRecords:state.items.length,checkedAt:new Date().toISOString()}});
+      return json({isAdmin:true,...current,...quality,catalogTotal:state.items.length,catalogWithTrailer:quality.hasTrailer,revision:state.revision,quality:qualityItems.slice(qualityOffset,qualityOffset+50),qualitySummary,qualityOffset,qualityHasMore:qualityOffset+50<qualityItems.length,...posterRefreshData,auditLog,metadataRefresh,maintenance:{ok:true,catalogRecords:state.items.length,checkedAt:new Date().toISOString()}});
     }
 
     let body: Record<string,unknown>;
