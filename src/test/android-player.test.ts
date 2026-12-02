@@ -21,6 +21,8 @@ describe("Android Kodik player wrapper", () => {
     expect(html).toContain('referrerpolicy="origin"');
     expect(html).toContain("window.__yuberaKodikPlayback");
     expect(html).toContain("kodik_player_video_ended");
+    expect(html).toContain("started:false");
+    expect(html).toContain("window.__yuberaKodikPlayback.started = true");
     expect(html).toContain("window.__yuberaKodikFrameStatus");
   });
 
