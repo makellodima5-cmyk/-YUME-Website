@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Language = "ru" | "en";
 type Source = "all" | "shikimori" | "worldart";
@@ -27,7 +27,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
   const resumedOnMount = useRef(false);
   const ru = language === "ru";
 
-  const runBulkSteps = async () => {
+  const runBulkSteps = useCallback(async () => {
     setBusy(true);
     setMessage(ru ? "Массовое обновление выполняется…" : "Bulk refresh is running…");
     try {
@@ -63,7 +63,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
       setBusy(false);
       setReloadToken(value => value + 1);
     }
-  };
+  }, [ru]);
 
   const startBulkRefresh = async () => {
     if (busy) return;
@@ -142,7 +142,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
         if (payload.posterRefreshJob.status === "running") void runBulkSteps();
       }).catch(() => undefined);
     return () => { cancelled = true; };
-  }, []);
+  }, [runBulkSteps]);
 
   const changeSource = (next: Source) => {
     setSource(next);
