@@ -265,8 +265,8 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
             FROM yume_users u JOIN yume_profiles p ON p.user_id = u.id
             WHERE p.visibility = 'public' AND u.id <> ?
             AND (lower(u.telegram_first_name || ' ' || COALESCE(u.telegram_last_name,'')) LIKE lower(?) OR lower(COALESCE(u.telegram_username,'')) LIKE lower(?))
-            ORDER BY u.telegram_first_name,u.id LIMIT 30 OFFSET ?`)
-            .bind(Date.now(), userId, userId, `%${query}%`, `%${query.replace(/^@/, "")}%`, offset).all<UserRow>(),
+            ORDER BY CASE WHEN lower(COALESCE(u.telegram_username,'')) = lower(?) THEN 0 WHEN lower(COALESCE(u.telegram_username,'')) LIKE lower(?) THEN 1 WHEN lower(u.telegram_first_name || ' ' || COALESCE(u.telegram_last_name,'')) LIKE lower(?) THEN 2 ELSE 3 END, u.telegram_first_name,u.id LIMIT 30 OFFSET ?`)
+            .bind(Date.now(), userId, userId, `%${query}%`, `%${query.replace(/^@/, "")}%`, query.replace(/^@/, ""), `${query.replace(/^@/, "")}%`, `%${query}%`, offset).all<UserRow>(),
           database.prepare(`SELECT COUNT(*) AS count FROM yume_users u JOIN yume_profiles p ON p.user_id=u.id
             WHERE p.visibility='public' AND u.id<>?
             AND (lower(u.telegram_first_name || ' ' || COALESCE(u.telegram_last_name,'')) LIKE lower(?) OR lower(COALESCE(u.telegram_username,'')) LIKE lower(?))`)
