@@ -97,6 +97,10 @@
       {
         "binding": "YUME_WEB_TASKS",
         "queue": "yume-web-tasks"
+      },
+      {
+        "binding": "YUME_ANDROID_PUSH_TASKS",
+        "queue": "yume-android-push-tasks"
       }
     ]
   },
