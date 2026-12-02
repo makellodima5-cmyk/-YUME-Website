@@ -5,6 +5,7 @@ import { encryptPushToken, hashPushToken } from "@/data/push-token-crypto.server
 type Environment = Record<string, unknown> & {
   YUME_DB?: unknown;
   YUME_AUTH_SESSION_SECRET?: string;
+  YUME_PUSH_TOKEN_ENCRYPTION_KEY?: string;
 };
 type Statement = {
   bind(...values: unknown[]): Statement;
@@ -81,11 +82,14 @@ export async function handlePushDevice(request: Request): Promise<Response> {
 
   const env = environment();
   const db = env.YUME_DB as Database | undefined;
-  const secret = typeof env.YUME_AUTH_SESSION_SECRET === "string" ? env.YUME_AUTH_SESSION_SECRET : "";
-  if (!db || typeof db.prepare !== "function" || secret.length < 32) return json({ error: "push_registration_unavailable" }, 503);
+  const sessionSecret = typeof env.YUME_AUTH_SESSION_SECRET === "string" ? env.YUME_AUTH_SESSION_SECRET : "";
+  const encryptionSecret = typeof env.YUME_PUSH_TOKEN_ENCRYPTION_KEY === "string" ? env.YUME_PUSH_TOKEN_ENCRYPTION_KEY : "";
+  if (!db || typeof db.prepare !== "function" || sessionSecret.length < 32 || encryptionSecret.length < 32) {
+    return json({ error: "push_registration_unavailable" }, 503);
+  }
 
   try {
-    const userId = await authenticatedUserId(request, db, secret);
+    const userId = await authenticatedUserId(request, db, sessionSecret);
     if (!userId) return json({ error: "unauthorized" }, 401);
 
     const raw = await request.text();
@@ -106,7 +110,7 @@ export async function handlePushDevice(request: Request): Promise<Response> {
 
     const platform = (payload as { platform?: unknown }).platform;
     if (platform !== undefined && platform !== "android") return json({ error: "unsupported_platform" }, 400);
-    const encryptedToken = await encryptPushToken(token, secret);
+    const encryptedToken = await encryptPushToken(token, encryptionSecret);
     await db.prepare(
       "INSERT INTO yume_push_devices(token_hash,user_id,token_ciphertext,platform,created_at,updated_at,last_seen_at,revoked_at) " +
       "VALUES(?,?,?,'android',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,NULL) " +
