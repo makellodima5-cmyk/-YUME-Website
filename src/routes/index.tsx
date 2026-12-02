@@ -113,11 +113,29 @@ export const Route = createFileRoute("/")({
     };
   },
   validateSearch: validateSupportSearch,
-  loaderDeps: ({ search }) => ({
-    section: search.section, collection: search.collection, q: search.q, page: search.page, sort: search.sort,
-    genres: search.genres, status: search.status, from: search.from, to: search.to,
-    rating: search.rating, kind: search.kind, age: search.age, lang: search.lang, targetLevel: search.targetLevel, targetStars: search.targetStars,
-  }),
+  loaderDeps: ({ search }) => {
+    // Catalog search, filters, sorting and pagination are handled in the browser.
+    // Keep those URL changes out of loader dependencies so they do not re-read R2
+    // or re-run the full-catalog server pipeline on every interaction.
+    const isCatalog = search.section === "catalog";
+    return {
+      section: search.section,
+      collection: isCatalog ? undefined : search.collection,
+      q: isCatalog ? undefined : search.q,
+      page: isCatalog ? undefined : search.page,
+      sort: isCatalog ? undefined : search.sort,
+      genres: isCatalog ? undefined : search.genres,
+      status: isCatalog ? undefined : search.status,
+      from: isCatalog ? undefined : search.from,
+      to: isCatalog ? undefined : search.to,
+      rating: isCatalog ? undefined : search.rating,
+      kind: isCatalog ? undefined : search.kind,
+      age: isCatalog ? undefined : search.age,
+      lang: isCatalog ? undefined : search.lang,
+      targetLevel: search.targetLevel,
+      targetStars: search.targetStars,
+    };
+  },
   loader: async ({ deps }) => {
     if (deps.section === "history") {
       throw redirect({ to: "/history" });
@@ -171,56 +189,23 @@ export const Route = createFileRoute("/")({
     }
 
     if (deps.section === "catalog") {
-      try {
-        const allItems = catalog.items;
-        const filters: CatalogFiltersValue = {
-          ...EMPTY_CATALOG_FILTERS,
-          genres: (deps.genres ?? "").split(",").filter(Boolean).slice(0, 20),
-          status: deps.status ?? EMPTY_CATALOG_FILTERS.status,
-          yearFrom: deps.from === undefined ? "" : String(deps.from),
-          yearTo: deps.to === undefined ? "" : String(deps.to),
-          minRating: deps.rating ?? 0,
-          type: deps.kind ?? EMPTY_CATALOG_FILTERS.type,
-          ageRating: deps.age ?? EMPTY_CATALOG_FILTERS.ageRating,
-        };
-        const sort = (deps.sort ?? "rating") as "rating" | "newest" | "oldest" | "title";
-        const results = filterAndSortCatalog(allItems, deps.q ?? "", filters, sort, deps.lang ?? "ru", displayGenre);
-        const pageSize = 20, pageCount = getCatalogPageCount(results.length, pageSize);
-        const page = Math.min(Math.max(1, deps.page ?? 1), pageCount);
-        const yearRange = allItems.reduce((range, anime) => {
-          if (!Number.isFinite(anime.year) || anime.year <= 0) return range;
-          return { min: Math.min(range.min, anime.year), max: Math.max(range.max, anime.year) };
-        }, { min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY });
-        return {
-          catalogMode: "paged",
-          anime: paginateCatalog(results, page, pageSize), popular: [],
-          sectionFeeds: { airing: [], newReleases: [], announcements: [] },
-          catalogTotal: results.length, catalogPage: page,
-          catalogFacets: {
-            genres: Array.from(new Set(allItems.flatMap(a => a.genres))).sort((a,b)=>a.localeCompare(b,"ru")),
-            statuses: ["Онгоинг","Анонс","Вышел","Неизвестно"],
-            types: Array.from(new Set(allItems.map(a=>a.kind?.trim() || (a.episodes===1 ? "Фильм" : "TV")))).filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru")),
-            ageRatings: Array.from(new Set(allItems.map(a=>a.ageRating).filter((v):v is string=>Boolean(v)))),
-            yearMin: Number.isFinite(yearRange.min) ? yearRange.min : 1900,
-            yearMax: Number.isFinite(yearRange.max) ? yearRange.max : new Date().getFullYear(),
-          },
-          apiError: catalog.error, catalogProgress: catalog.progress,
-        };
-      } catch (error) {
-        console.error("[YUBERA] Catalog processing failed:", error);
-        return {
-          catalogMode: "paged",
-          anime: [],
-          popular: [],
-          sectionFeeds: { airing: [], newReleases: [], announcements: [] },
-          catalogTotal: 0,
-          catalogPage: 1,
-          catalogFacets: null,
-          apiError: "Не удалось открыть каталог. Попробуйте обновить страницу.",
-          catalogProgress: { status: "partial" as const, imported: 0, target: null },
-        };
-      }
+      // Send the catalogue once when entering this section. All subsequent
+      // search/filter/sort/page interactions use the client-side dataset.
+      // This avoids repeating R2 reads, rating overlays and server filtering.
+      const allItems = catalog.items;
+      return {
+        catalogMode: "paged",
+        anime: allItems,
+        popular: [],
+        sectionFeeds: { airing: [], newReleases: [], announcements: [] },
+        catalogTotal: allItems.length,
+        catalogPage: 1,
+        catalogFacets: null,
+        apiError: catalog.error,
+        catalogProgress: catalog.progress,
+      };
     }
+
     const refreshedItems = catalog.items;
     // Keep the catalogue as the single serialized source of truth. Sending
     // several overlapping, fully-sorted copies of the same catalogue through
@@ -362,7 +347,6 @@ function Index() {
 
   const [catalogLoadState, setCatalogLoadState] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const [catalogLoadError, setCatalogLoadError] = useState<string | null>(null);
-  const catalogLoadStarted = useRef(false);
 
   const [isTelegramMiniApp, setIsTelegramMiniApp] = useState(false);
   const [telegramDetectionComplete, setTelegramDetectionComplete] = useState(false);
@@ -1496,10 +1480,13 @@ function Index() {
   const availableAgeRatings = useMemo(() => { if (catalogFacets) return catalogFacets.ageRatings; const order=["Без ограничений","12+","16+","18+"]; return Array.from(new Set(ANIME.map(a=>a.ageRating).filter((v):v is string=>Boolean(v)))).sort((a,b)=>order.indexOf(a)-order.indexOf(b)); }, [ANIME,catalogFacets]);
   const catalogYearRange = useMemo(() => { if (catalogFacets) return {min:catalogFacets.yearMin,max:catalogFacets.yearMax}; const years=ANIME.map(a=>a.year).filter(y=>Number.isFinite(y)&&y>0); return {min:years.length?Math.min(...years):1900,max:years.length?Math.max(...years):new Date().getFullYear()}; }, [ANIME,catalogFacets]);
   const searchText = view === "catalog" ? catalogQuery.trim() : view === "home" ? submittedQuery.trim() : "";
-  const catalogResults = useMemo(() => view === "catalog" ? ANIME : filterAndSortCatalog(ANIME, searchText, activeFilters, sortBy, language, displayGenre), [ANIME,searchText,activeFilters,sortBy,language,view]);
+  const catalogResults = useMemo(
+    () => filterAndSortCatalog(ANIME, searchText, activeFilters, sortBy, language, displayGenre),
+    [ANIME, searchText, activeFilters, sortBy, language],
+  );
   const catalogPageSize = 20;
-  const totalCatalogPages = getCatalogPageCount(view === "catalog" ? initialCatalogTotal : catalogResults.length, catalogPageSize);
-  const visibleCatalogResults = view === "catalog" ? ANIME : paginateCatalog(catalogResults, catalogPage, catalogPageSize);
+  const totalCatalogPages = getCatalogPageCount(catalogResults.length, catalogPageSize);
+  const visibleCatalogResults = paginateCatalog(catalogResults, catalogPage, catalogPageSize);
   useEffect(() => {
     if (view !== "catalog") return;
     setCatalogPage(loadedCatalogPage);
@@ -1952,7 +1939,7 @@ function Index() {
           {catalogLoadState === "error" && (
             <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
               <span>{t("catalog.loadError")}</span>
-              <button type="button" onClick={() => { catalogLoadStarted.current = false; setCatalogLoadState("idle"); setCatalogLoadAttempt((value) => value + 1); }} className="rounded-lg border border-amber-100/20 px-3 py-1.5 font-semibold hover:bg-amber-100/10">{t("home.retry")}</button>
+              <button type="button" onClick={() => { void router.invalidate(); }} className="rounded-lg border border-amber-100/20 px-3 py-1.5 font-semibold hover:bg-amber-100/10">{t("home.retry")}</button>
             </div>
           )}
           <div data-filter-anchor className="relative z-30 mt-5 max-w-xl">
@@ -1969,8 +1956,8 @@ function Index() {
               {catalogMode !== "paged" || (needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error")
                 ? (language === "ru" ? "Загружаем каталог…" : "Loading catalogue…")
                 : language === "ru"
-                  ? <>Найдено тайтлов: <span className="font-semibold tabular-nums text-foreground">{initialCatalogTotal.toLocaleString("ru-RU")}</span></>
-                  : <>Titles found: <span className="font-semibold tabular-nums text-foreground">{initialCatalogTotal.toLocaleString("en-US")}</span></>}
+                  ? <>Найдено тайтлов: <span className="font-semibold tabular-nums text-foreground">{catalogResults.length.toLocaleString("ru-RU")}</span></>
+                  : <>Titles found: <span className="font-semibold tabular-nums text-foreground">{catalogResults.length.toLocaleString("en-US")}</span></>}
             </p>
             <CatalogFilters open={filtersOpen && (!needsFullCatalog || catalogLoadState === "loaded" || catalogLoadState === "error")} draft={draftFilters} setDraft={setDraftFilters} onApply={applyCatalogFilters} onReset={resetCatalogFilters} onClose={() => setFiltersOpen(false)} genres={availableGenres} statuses={availableStatuses} types={availableTypes} ageRatings={availableAgeRatings} yearMin={catalogYearRange.min} yearMax={catalogYearRange.max} />
           </div>
@@ -1991,7 +1978,7 @@ function Index() {
               {catalogLoadState === "error" && (
                 <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
                   <span>{t("catalog.loadError")}</span>
-                  <button type="button" onClick={() => { catalogLoadStarted.current = false; setCatalogLoadState("idle"); setCatalogLoadAttempt((value) => value + 1); }} className="rounded-lg border border-amber-100/20 px-3 py-1.5 font-semibold hover:bg-amber-100/10">{t("home.retry")}</button>
+                  <button type="button" onClick={() => { void router.invalidate(); }} className="rounded-lg border border-amber-100/20 px-3 py-1.5 font-semibold hover:bg-amber-100/10">{t("home.retry")}</button>
                 </div>
               )}
               <Grid items={visibleCatalogResults} onSelect={select} empty={ANIME.length === 0 && (apiError || catalogLoadError) ? t("source.catalogUnavailable") : t("catalog.noResults")} />
