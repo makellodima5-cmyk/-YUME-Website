@@ -71,7 +71,7 @@ export function applyCatalogMutation(state: CatalogState, mutation: CatalogMutat
       updatedIds.add(item.id);
       return replacement;
     });
-    for (const item of mutation.items) {
+    for (const item of updatesById.values()) {
       delete next.exclusions[item.id];
       if (!updatedIds.has(item.id)) next.items.push(item);
     }
