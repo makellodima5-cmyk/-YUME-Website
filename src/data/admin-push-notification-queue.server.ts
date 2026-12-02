@@ -57,7 +57,7 @@ function toBase64Url(value: string | Uint8Array): string {
   const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 function fromBase64(value: string): Uint8Array {
   const binary = atob(value);
@@ -94,7 +94,7 @@ async function fcmAccessToken(env: Environment): Promise<{ token: string; projec
     exp: now + 3600,
   }));
   const unsigned = header + "." + claims;
-  const pem = account.privateKey.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, "");
+  const pem = account.privateKey.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   const key = await crypto.subtle.importKey(
     "pkcs8",
     fromBase64(pem),
