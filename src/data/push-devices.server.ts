@@ -68,10 +68,12 @@ async function authenticatedUserId(request: Request, db: Database, secret: strin
 }
 
 function validToken(value: unknown): value is string {
-  return typeof value === "string" &&
-    value.length >= 32 &&
-    value.length <= 4096 &&
-    !/[\u0000-\u0020\u007f]/.test(value);
+  if (typeof value !== "string" || value.length < 32 || value.length > 4096) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x20 || code === 0x7f) return false;
+  }
+  return true;
 }
 
 export async function handlePushDevice(request: Request): Promise<Response> {
