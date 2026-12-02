@@ -400,7 +400,7 @@ function Index() {
   const [notificationRemoteAccount, setNotificationRemoteAccount] = useState(false);
   const [notificationActionBusy, setNotificationActionBusy] = useState(false);
   const [notificationActionMessage, setNotificationActionMessage] = useState("");
-remove phantom auto state  const [adminImportTarget, setAdminImportTarget] = useState("50");
+  const [adminImportTarget, setAdminImportTarget] = useState("50");
   const [adminImportStatusFilter, setAdminImportStatusFilter] = useState("");
   const [adminBulkBlock18Plus, setAdminBulkBlock18Plus] = useState(true);
   const [adminBulkFilterBusy, setAdminBulkFilterBusy] = useState(false);
@@ -2140,7 +2140,7 @@ remove phantom auto state  const [adminImportTarget, setAdminImportTarget] = use
                   </div>
                   <span className={`yume-admin-status ${adminOperationRunning ? "is-running" : adminOperationPaused || adminOperationMessage ? "is-attention" : "is-idle"}`}>
                     <span className="yume-admin-status-dot" />
-                    {adminOperationRunning ? (language === "ru" ? "Выполняется" : "Running") : adminOperationPaused ? (language === "ru" ? "Приостановлено" : "Paused") : adminOperationMessage ? (language === "ru" ? "Требует внимания" : "Needs attention") : (language === "ru" ? "Ожидание" : "Idle")}
+                    {adminOperationRunning ? (language === "ru" ? "Выполняется" : "Running") : adminOperationPaused ? (language === "ru" ? "Приостановлено" : "Paused") : adminOperationMessage ? (language === "ru" ? "Есть сообщение" : "Has message") : (language === "ru" ? "Ожидание" : "Idle")}
                   </span>
                 </div>
                 {adminOperationMessage && <p className="yume-admin-operation-message" role="status">{adminOperationMessage}</p>}
