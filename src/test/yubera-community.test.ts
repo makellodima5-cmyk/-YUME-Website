@@ -187,7 +187,7 @@ describe("YUBERA community foundation", () => {
     expect(panel).toContain("direction=followers");
     expect(panel).toContain("UserRound");
     expect(panel).toContain("followingTotal");
-    expect(panel).toContain("Найти пользователя по нику или @username");
+    expect(panel).toContain("placeholder=\"Найти пользователя\"");
     expect(panel).toContain("Загрузить ещё");
     expect(panel).toContain("Загрузить ещё");
     expect(panel).toContain("Подписаны");
@@ -326,7 +326,7 @@ describe("YUBERA community foundation", () => {
     expect(server).toContain('url.searchParams.get("q")');
     expect(panel).not.toContain("recommendation");
     expect(panel).not.toContain("Найти друзей");
-    expect(panel).toContain("Найти пользователя по нику или @username");
+    expect(panel).toContain("placeholder=\"Найти пользователя\"");
     expect(panel).toContain("Мои подписки");
     expect(panel).toContain("Мои подписчики");
   });
