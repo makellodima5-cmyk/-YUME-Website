@@ -1,4 +1,5 @@
 import { normalizeNotificationTarget } from "@/lib/request-security";
+import { decryptPushToken } from "@/data/push-token-crypto.server";
 
 type Statement = {
   bind(...values: unknown[]): Statement;
@@ -229,7 +230,6 @@ async function processDelivery(db: Database, env: Environment, job: DeliveryJob)
   try {
     const secret = typeof env.YUME_AUTH_SESSION_SECRET === "string" ? env.YUME_AUTH_SESSION_SECRET : "";
     if (secret.length < 32) throw new Error("YUME_AUTH_SESSION_SECRET is unavailable for token decryption");
-    const { decryptPushToken } = await import("@/data/push-token-crypto.server");
     const token = await decryptPushToken(row.token_ciphertext, secret);
     const auth = await fcmAccessToken(env);
     const targetUrl = normalizeNotificationTarget(row.target_url) ?? "";
