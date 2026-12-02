@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const styles = readFileSync("src/styles.css", "utf8");
 
 describe("floating bottom navigation", () => {
   const navigationStyles = styles.slice(styles.lastIndexOf("/* Floating glass bottom navigation"));
