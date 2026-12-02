@@ -667,7 +667,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
         <button type="button" disabled={busy} onClick={cancelCollectionForm} className="min-h-12 w-full rounded-xl border border-white/15 bg-white/[0.02] py-3 font-semibold text-white/80 disabled:opacity-50">Отменить</button>
       </div>
     </>}
-    {screen === "friends" && <><Header title="Друзья" subtitle="Подписки и поиск пользователей YUBERA"/><YuberaFriendsPanel onOpenProfile={(id) => void viewPublicProfile(id)} onFollowChange={load}/></>}
+    {screen === "friends" && <><div className="mb-4 flex items-center gap-3"><button type="button" onClick={goBack} className="grid h-10 w-8 shrink-0 place-items-center text-white transition hover:text-[#ff8a3d]" aria-label="Назад"><ArrowLeft className="h-6 w-6" /></button><h2 className="text-2xl font-bold text-white">Друзья</h2></div><YuberaFriendsPanel onOpenProfile={(id) => void viewPublicProfile(id)} onFollowChange={load}/></>}
     {screen === "level" && <>
       {!getTelegramWebApp()?.initData && <button type="button" onClick={goBack} className="mb-3 inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-sm text-white" aria-label="Назад"><ArrowLeft className="h-4 w-4"/>Назад</button>}
       <div className="relative mb-3 flex min-h-[112px] items-center overflow-hidden rounded-[20px] border border-white/10 bg-[#17181e] px-4 py-4 sm:min-h-[132px] sm:px-6">

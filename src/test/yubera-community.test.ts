@@ -43,12 +43,12 @@ describe("YUBERA community foundation", () => {
     expect(component).toContain("mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#FF704F]");
     expect(component).toContain("h-9 w-9 sm:h-11 sm:w-11");
     expect(friendsPanel).toContain("Загрузить ещё");
-    expect(friendsPanel).toContain("Найти пользователя по нику или @username");
+    expect(friendsPanel).toContain("placeholder=\"Найти пользователя\"");
     expect(friendsPanel).not.toContain("Найти друзей");
     expect(friendsPanel).not.toContain("recommendation");
-    expect(friendsPanel).toContain("min-w-0 truncate text-sm font-semibold text-white");
+    expect(friendsPanel).toContain("text-base font-bold leading-tight text-white");
     expect(friendsPanel).not.toContain("По дате подписки");
-    expect(friendsPanel).toContain("bg-[#ff7658] text-white");
+    expect(friendsPanel).toContain("bg-gradient-to-r from-[#ff7b24] to-[#f45d24]");
     expect(component).not.toContain("text-black");
     const styles = await readFile(resolve(process.cwd(), "src/styles.css"), "utf8");
     const brandTokens = styles.slice(styles.lastIndexOf("/* One saturated YUBERA orange"));
@@ -187,7 +187,7 @@ describe("YUBERA community foundation", () => {
     expect(panel).toContain("direction=followers");
     expect(panel).toContain("UserRound");
     expect(panel).toContain("followingTotal");
-    expect(panel).toContain("Найти пользователя по нику или @username");
+    expect(panel).toContain("placeholder=\"Найти пользователя\"");
     expect(panel).toContain("Загрузить ещё");
     expect(panel).toContain("Загрузить ещё");
     expect(panel).toContain("Подписаны");
@@ -326,9 +326,22 @@ describe("YUBERA community foundation", () => {
     expect(server).toContain('url.searchParams.get("q")');
     expect(panel).not.toContain("recommendation");
     expect(panel).not.toContain("Найти друзей");
-    expect(panel).toContain("Найти пользователя по нику или @username");
+    expect(panel).toContain("placeholder=\"Найти пользователя\"");
     expect(panel).toContain("Мои подписки");
     expect(panel).toContain("Мои подписчики");
+  });
+
+
+  it("matches the YUBERA Friends reference layout with status, level and framed avatars", async () => {
+    const panel = await readFile(resolve(process.cwd(), "src/components/yume/YuberaFriendsPanel.tsx"), "utf8");
+    expect(panel).toContain("Мои подписки");
+    expect(panel).toContain("Мои подписчики");
+    expect(panel).toContain("UsersRound");
+    expect(panel).toContain("border-[#ff762f]");
+    expect(panel).toContain("PLUS</span>");
+    expect(panel).toContain("Уровень {level}");
+    expect(panel).toContain("Подписаны");
+    expect(panel).toContain("avatar_frame");
   });
 
   it("verifies admin identity using the existing Telegram session and configured Telegram ID", async () => {
