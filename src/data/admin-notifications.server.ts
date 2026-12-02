@@ -5,7 +5,8 @@ import { normalizeNotificationTarget } from "@/lib/request-security";
 
 type Env = Record<string, unknown> & {
   YUME_DB?: unknown;
-  YUME_WEB_TASKS?: { send(message: { type: "admin_notification_fanout" | "admin_notification_push_fanout"; notificationId: string }, options?: { contentType?: "json" }): Promise<void> };
+  YUME_WEB_TASKS?: { send(message: { type: "admin_notification_fanout"; notificationId: string }, options?: { contentType?: "json" }): Promise<void> };
+  YUME_ANDROID_PUSH_TASKS?: { send(message: { type: "admin_notification_push_fanout"; notificationId: string }, options?: { contentType?: "json" }): Promise<void> };
   YUME_AUTH_SESSION_SECRET?: string;
   TELEGRAM_ADMIN_ID?: string;
   YUME_ADMIN_PASSWORD?: string;
@@ -157,7 +158,7 @@ export async function handleAdminNotifications(request: Request) {
       await db.prepare(
         "INSERT INTO yume_push_admin_outbox(notification_id,status) VALUES(?,'pending')",
       ).bind(id).run();
-      const queue = env.YUME_WEB_TASKS;
+      const queue = env.YUME_ANDROID_PUSH_TASKS;
       if (queue && typeof queue.send === "function") {
         await queue.send({ type: "admin_notification_push_fanout", notificationId: id }, { contentType: "json" });
         await db.prepare(
