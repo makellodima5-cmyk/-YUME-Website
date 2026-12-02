@@ -461,6 +461,9 @@ function json(payload: unknown, status = 200): Response {
 export function isRetryableShikimoriStatus(status: number): boolean {
   return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
 }
+export function shouldRetryAdminCatalogImport(retryable: boolean, consecutiveErrors: number): boolean {
+  return retryable && Number.isSafeInteger(consecutiveErrors) && consecutiveErrors >= 0 && consecutiveErrors < 3;
+}
 async function fetchGraphQL(query: string): Promise<ShikimoriAnime[]> {
   let response: Response;
   try {
@@ -648,7 +651,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       const resumeCounters = adminCatalogImportShouldResumeCounters(state.metadata,statusFilter);
       const nextAdded = resumeCounters ? current.added : 0;
       const alreadyComplete = resumeCounters && nextAdded >= target;
-      await saveMetadata({admin_import_run_id:runId,admin_import_started_at:String(Date.now()),admin_import_target:String(target),admin_import_cursor:String(resumeCursor),admin_import_added:String(nextAdded),admin_import_skipped:String(resumeCounters?current.skipped:0),admin_import_incomplete:String(resumeCounters?current.incomplete:0),admin_import_errors:String(resumeCounters?current.errors:0),admin_import_state:alreadyComplete?"completed":"running",admin_import_cache_pending:alreadyComplete?"0":"1",admin_import_status_filter:statusFilter,admin_import_run_block_18_plus:current.bulkImportBlock18Plus?"1":"0",admin_import_resume_at:current.state==="paused"&&state.metadata.admin_import_status_filter===statusFilter?String(Number(state.metadata.admin_import_resume_at??"0")||0):"0"});
+      await saveMetadata({admin_import_run_id:runId,admin_import_started_at:String(Date.now()),admin_import_target:String(target),admin_import_cursor:String(resumeCursor),admin_import_added:String(nextAdded),admin_import_skipped:String(resumeCounters?current.skipped:0),admin_import_incomplete:String(resumeCounters?current.incomplete:0),admin_import_errors:String(resumeCounters?current.errors:0),admin_import_consecutive_errors:"0",admin_import_state:alreadyComplete?"completed":"running",admin_import_cache_pending:alreadyComplete?"0":"1",admin_import_status_filter:statusFilter,admin_import_run_block_18_plus:current.bulkImportBlock18Plus?"1":"0",admin_import_resume_at:current.state==="paused"&&state.metadata.admin_import_status_filter===statusFilter?String(Number(state.metadata.admin_import_resume_at??"0")||0):"0"});
       await audit(db,"catalog.import.start","success",{target,statusFilter},actor);
       return json({isAdmin:true,...metadata(await readAdminCatalogState(true)),message:"Импорт подготовлен."});
     }
@@ -667,10 +670,12 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       catch (error) {
         const retryable = (error as { retryable?: boolean }).retryable === true;
         const nextErrors = progress.errors + 1;
-        const shouldRetry = retryable && nextErrors < 3;
+        const consecutiveErrors = Number(fresh.metadata.admin_import_consecutive_errors ?? 0) + 1;
+        const shouldRetry = shouldRetryAdminCatalogImport(retryable, consecutiveErrors);
         const retryAfterMs = shouldRetry ? Math.max(1500, Number((error as {retryAfterMs?:number}).retryAfterMs ?? 5000)) : 0;
         await saveMetadata({
           admin_import_errors:String(nextErrors),
+          admin_import_consecutive_errors:String(consecutiveErrors),
           admin_import_resume_at:String(retryAfterMs ? Date.now()+retryAfterMs : 0),
           admin_import_state:shouldRetry ? "running" : "paused",
         });
@@ -702,7 +707,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         const shots=mapAdminCatalogScreenshots(item);
         if(shots.length)mutations.push({type:"screenshots",animeId:String(item.id),items:shots.map((shot,position)=>({originalUrl:shot.original,previewUrl:shot.preview,position}))});
       }
-      mutations.push({type:"metadata",values:{admin_import_cursor:String(progress.cursor+1),admin_import_added:String(nextAdded),admin_import_skipped:String(progress.skipped+skipped),admin_import_incomplete:String(progress.incomplete+incompleteCount),admin_import_resume_at:String(adminCatalogImportNextResumeAt(fresh.metadata.admin_import_started_at,progress.cursor)),admin_import_state:nextState,admin_import_cache_pending:nextState==="completed"?"0":"1"}});
+      mutations.push({type:"metadata",values:{admin_import_cursor:String(progress.cursor+1),admin_import_added:String(nextAdded),admin_import_skipped:String(progress.skipped+skipped),admin_import_incomplete:String(progress.incomplete+incompleteCount),admin_import_consecutive_errors:"0",admin_import_resume_at:String(adminCatalogImportNextResumeAt(fresh.metadata.admin_import_started_at,progress.cursor)),admin_import_state:nextState,admin_import_cache_pending:nextState==="completed"?"0":"1"}});
       const operationId=adminCatalogImportPageOperationId(progress.runId,progress.cursor);
       await submitCatalogMutation({type:"batch",mutations},operationId);
       await audit(db,"catalog.import.page","success",{page:progress.cursor,added:mapped.length,skipped,state:nextState},actor);
