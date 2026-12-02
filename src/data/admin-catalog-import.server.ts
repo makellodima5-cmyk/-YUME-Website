@@ -858,7 +858,13 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         await submitCatalogMutation({ type: "batch", mutations }, operationId);
         // Throttle metadata is a separate uniquely identified write so its timestamp
         // cannot turn a duplicate batch into an operation-ID collision.
-        await saveMetadata({ admin_poster_refresh_next_at: nextStatus === "running" ? String(Date.now() + REQUEST_DELAY_MS) : "0" });
+        try {
+          await saveMetadata({ admin_poster_refresh_next_at: nextStatus === "running" ? String(Date.now() + REQUEST_DELAY_MS) : "0" });
+        } catch (throttleError) {
+          // The browser also spaces requests; a failed throttle checkpoint must not
+          // turn an already committed catalogue batch into a reported failure.
+          console.warn("[YUME][POSTER_REFRESH] Could not persist the next-step throttle.", throttleError);
+        }
       } catch (error) {
         // A concurrent runner or a retry after a lost response may have committed
         // this exact cursor already. Treat that case as success only when R2 confirms

@@ -437,7 +437,7 @@ remove phantom auto state  const [adminImportTarget, setAdminImportTarget] = use
   const [posterRefreshJobStatus, setPosterRefreshJobStatus] = useState("idle");
   const [maintenanceBusy, setMaintenanceBusy] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
-  const [expandedAdminSections, setExpandedAdminSections] = useState({import:false,deletion:false,metadata:false,quality:false,maintenance:false,audit:false,trailers:false,notifications:false});
+  const [expandedAdminSections, setExpandedAdminSections] = useState({import:false,deletion:false,metadata:false,quality:false,maintenance:false,audit:false,trailers:false,notifications:false,sectionRefresh:false});
   useEffect(() => {
     const detectTelegramMiniApp = () => {
       setIsTelegramMiniApp(Boolean(getTelegramWebApp()?.initData));
@@ -450,7 +450,7 @@ remove phantom auto state  const [adminImportTarget, setAdminImportTarget] = use
 
   useEffect(() => {
     if (view !== "admin") return;
-    setExpandedAdminSections({import:false,deletion:false,metadata:false,quality:false,maintenance:false,audit:false,trailers:false,notifications:false});
+    setExpandedAdminSections({import:false,deletion:false,metadata:false,quality:false,maintenance:false,audit:false,trailers:false,notifications:false,sectionRefresh:false});
   }, [view]);
 
   useEffect(() => {
@@ -2150,7 +2150,7 @@ remove phantom auto state  const [adminImportTarget, setAdminImportTarget] = use
                 <a href="#admin-notifications" onClick={() => setExpandedAdminSections(current => ({...current,notifications:true}))}>{language === "ru" ? "Уведомления" : "Notifications"}</a>
                 <a href="#admin-import" onClick={() => setExpandedAdminSections(current => ({...current,import:true}))}>{language === "ru" ? "Импорт" : "Import"}</a>
                 <a href="#admin-deletion" onClick={() => setExpandedAdminSections(current => ({...current,deletion:true}))}>{language === "ru" ? "Удаление" : "Deletion"}</a>
-                <a href="#admin-section-refresh">{language === "ru" ? "Разделы главной" : "Home sections"}</a>
+                <a href="#admin-section-refresh" onClick={() => setExpandedAdminSections(current => ({...current,sectionRefresh:true}))}>{language === "ru" ? "Разделы главной" : "Home sections"}</a>
                 <a href="#admin-metadata" onClick={() => setExpandedAdminSections(current => ({...current,metadata:true}))}>{language === "ru" ? "Метаданные" : "Metadata"}</a>
                 <a href="#admin-quality" onClick={() => setExpandedAdminSections(current => ({...current,quality:true}))}>{language === "ru" ? "Качество" : "Quality"}</a>
                 <a href="#admin-maintenance" onClick={() => setExpandedAdminSections(current => ({...current,maintenance:true}))}>{language === "ru" ? "Обслуживание" : "Maintenance"}</a>
@@ -2397,7 +2397,7 @@ remove phantom auto state  const [adminImportTarget, setAdminImportTarget] = use
                   )}</div>}
                 </div>
               </details>
-              <details open={false} className="group mb-3 overflow-hidden rounded-2xl border border-[#6C3E91] bg-[#101116]" aria-label={language === "ru" ? "Ручное обновление разделов" : "Manual section refresh"} id="admin-section-refresh">
+              <details open={expandedAdminSections.sectionRefresh} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.sectionRefresh === isOpen ? current : {...current, sectionRefresh:isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#6C3E91] bg-[#101116]" aria-label={language === "ru" ? "Ручное обновление разделов" : "Manual section refresh"} id="admin-section-refresh">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-2.5"><Database className="h-5 w-5 shrink-0 text-[#FF764F]" /><span><span className="block font-semibold text-[#F6F4F5]">{language === "ru" ? "Обновление разделов главной" : "Home section metadata refresh"}</span><span className="mt-1 block text-xs text-muted-foreground">{language === "ru" ? "Только выбранный раздел и три поля метаданных" : "Only the selected section and three metadata fields"}</span></span></span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"/>
                 </summary>
