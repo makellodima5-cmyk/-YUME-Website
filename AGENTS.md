@@ -30,5 +30,10 @@
 - Never deploy production or alter live Cloudflare resources unless the owner explicitly requests it.
 - Keep secrets, tokens, account IDs and personal data out of source, logs and documentation.
 
+
+- Implement only the functionality explicitly requested by the project owner. Do not make adjacent, cleanup, refactoring, styling, or unrelated behavior changes unless they are necessary for the requested fix and are explained in the PR.
+- Keep every change narrowly scoped to the requested feature. Do not modify other site functionality or any Android application/repository unless the owner explicitly asks.
+- After implementation, run the full required CI checks and wait until they succeed. Review the final PR diff for scope and correctness, then merge to `main`. Do not report completion to the owner until CI has passed and the PR has been merged. If CI cannot be made successful, do not merge; report the blocker instead.
+
 ## Historical documentation
 Documents with dated audit baselines describe only the repository/production snapshot named in that document. Treat their findings as historical until revalidated against current `main`.
