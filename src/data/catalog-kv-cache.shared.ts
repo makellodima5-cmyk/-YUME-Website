@@ -102,6 +102,7 @@ const ADMIN_STATUS_METADATA_KEYS = [
   "admin_poster_refresh_not_refreshable",
   "admin_poster_refresh_state",
   "admin_poster_refresh_last_error",
+  "admin_poster_refresh_last_updated_titles",
 ] as const;
 
 export type CatalogAdminStatus = {
