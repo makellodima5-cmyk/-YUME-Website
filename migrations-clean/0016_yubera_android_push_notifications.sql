@@ -26,7 +26,7 @@ CREATE INDEX idx_yume_push_admin_outbox_recovery
 CREATE TABLE yume_push_notification_deliveries (
   notification_id TEXT NOT NULL REFERENCES yume_notifications(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pending', 'sending', 'sent', 'invalid', 'blocked')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sending', 'sent', 'invalid', 'blocked')),
   attempts INTEGER NOT NULL DEFAULT 0,
   lease_expires_at INTEGER,
   last_error TEXT,
