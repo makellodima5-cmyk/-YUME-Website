@@ -2,6 +2,17 @@
 
 Android admin notifications are an additional delivery channel. The existing admin form, in-app notification records, and Telegram delivery flow remain unchanged.
 
+## Cloudflare Queue
+
+Create the dedicated push queue and its dead-letter queue once:
+
+```sh
+wrangler queues create yume-android-push-tasks
+wrangler queues create yume-android-push-tasks-dlq
+```
+
+The push queue is separate from `yume-web-tasks`, so Android fanout cannot fill the queue used by the existing Telegram and episode-notification deliveries.
+
 ## Cloudflare secrets
 
 Create one random encryption secret of at least 32 characters and set the exact same value on both Workers:
