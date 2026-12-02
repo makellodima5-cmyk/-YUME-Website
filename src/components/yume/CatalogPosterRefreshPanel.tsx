@@ -47,11 +47,14 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
           jobPaused?: boolean; done?: boolean; posterRefreshJob?: PosterJob;
         };
         if (payload.posterRefreshJob) setJob(payload.posterRefreshJob);
-        if (!response.ok) {
-          if (payload.retryAfterMs && !payload.jobPaused) {
-            await wait(Math.min(payload.retryAfterMs, 60000));
-            continue;
-          }
+        if (payload.retryAfterMs && !payload.jobPaused) {
+          const seconds = Math.ceil(payload.retryAfterMs / 1000);
+          setMessage((payload.message ?? (ru ? "Shikimori временно ограничил запросы." : "Shikimori temporarily limited requests.")) +
+            (ru ? " Повтор через " + seconds + " с." : " Retrying in " + seconds + "s."));
+          await wait(Math.min(Math.max(payload.retryAfterMs, 1500), 120000));
+          continue;
+        }
+        if (!response.ok || payload.jobPaused) {
           throw new Error(payload.message ?? payload.error ?? (ru ? "Массовое обновление приостановлено." : "Bulk refresh paused."));
         }
         if (payload.done || payload.posterRefreshJob?.status === "completed") {
@@ -187,7 +190,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
         <div className="min-w-0">
           <h3 className="font-semibold">{ru ? "Обновление постеров каталога" : "Catalogue poster refresh"}</h3>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            {ru ? "Можно обновить выбранные тайтлы или весь источник. Массовое обновление идёт пакетами до 40 ID с паузой 1,5 секунды; прогресс сохраняется в каталоге и продолжается после перезагрузки или сбоя." : "Refresh selected titles or the entire source. Bulk refresh uses batches of up to 40 IDs with a 1.5-second pause; progress is saved with the catalogue and resumes after reload or failure."}
+            {ru ? "Можно обновить выбранные тайтлы или весь источник. Массовое обновление идёт пакетами до 50 ID с паузой 1,5 секунды; временные ограничения Shikimori обрабатываются автоматическими повторами, а прогресс сохраняется." : "Refresh selected titles or the entire source. Bulk refresh uses batches of up to 50 IDs with a 1.5-second pause; temporary Shikimori limits are retried automatically and progress is saved."}
           </p>
         </div>
         <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">{total.toLocaleString()} {ru ? "доступно" : "available"}</span>
