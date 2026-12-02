@@ -63,12 +63,18 @@ export function applyCatalogMutation(state: CatalogState, mutation: CatalogMutat
   if (mutation.type === "replace") {
     next.items = mutation.items;
   } else if (mutation.type === "upsert") {
-    const byId = new Map(next.items.map((item) => [item.id, item]));
-    for (const item of mutation.items) {
-      byId.set(item.id, item);
+    const updatesById = new Map(mutation.items.map((item) => [item.id, item]));
+    const updatedIds = new Set<string>();
+    next.items = next.items.map((item) => {
+      const replacement = updatesById.get(item.id);
+      if (!replacement) return item;
+      updatedIds.add(item.id);
+      return replacement;
+    });
+    for (const item of updatesById.values()) {
       delete next.exclusions[item.id];
+      if (!updatedIds.has(item.id)) next.items.push(item);
     }
-    next.items = [...byId.values()];
   } else if (mutation.type === "delete") {
     const removed = new Set(mutation.animeIds);
     for (const id of removed) {

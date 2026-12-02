@@ -28,6 +28,7 @@ const REQUEST_DELAY_MS = 1500;
 const METADATA_LOOKUP_BATCH_SIZE = 40;
 const FIELDS = "id name english russian kind score status episodes episodesAired airedOn { date year } releasedOn { date year } description poster { main2xUrl mainAlt2xUrl mainUrl preview2xUrl previewUrl originalUrl } opengraphImageUrl genres { id name russian kind } nextEpisodeAt rating studios { name } videos { url playerUrl name kind }";
 const IMPORT_FIELDS = FIELDS + " screenshots { originalUrl x332Url x166Url }";
+const POSTER_FIELDS = "id poster { main2xUrl mainAlt2xUrl mainUrl preview2xUrl previewUrl originalUrl }";
 
 type KodikMaterialData = {
   year?: number | string | null;
@@ -267,9 +268,62 @@ export function selectAdminPosterRefreshTargets(items: Anime[], source: PosterRe
   });
   return { targets, notRefreshable: selected.length - targets.length };
 }
+function matchesAdminPosterRefreshSource(item: Anime, source: PosterRefreshSource): boolean {
+  return source === "all" || (source === "shikimori" ? item.catalogSource !== "kodik" : Boolean(item.worldArtId));
+}
+export function countAdminPosterRefreshTargets(items: Anime[], source: PosterRefreshSource): { total: number; notRefreshable: number } {
+  let total = 0;
+  let notRefreshable = 0;
+  for (const item of items) {
+    if (!matchesAdminPosterRefreshSource(item, source)) continue;
+    if (getAdminPosterRefreshShikimoriId(item)) total += 1;
+    else notRefreshable += 1;
+  }
+  return { total, notRefreshable };
+}
+export function getAdminPosterRefreshPage(items: Anime[], source: PosterRefreshSource, offset: number, limit = 100): { targets: PosterRefreshTarget[]; total: number; notRefreshable: number } {
+  const start = Number.isSafeInteger(offset) ? Math.max(0, offset) : 0;
+  const safeLimit = Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, 100) : 100;
+  const targets: PosterRefreshTarget[] = [];
+  let total = 0;
+  let notRefreshable = 0;
+  for (const item of items) {
+    if (!matchesAdminPosterRefreshSource(item, source)) continue;
+    const shikimoriId = getAdminPosterRefreshShikimoriId(item);
+    if (!shikimoriId) { notRefreshable += 1; continue; }
+    if (total >= start && targets.length < safeLimit) {
+      targets.push({ id: item.id, shikimoriId, title: item.title, year: item.year, posterUrl: item.posterUrl ?? null, source: item.worldArtId ? "worldart" : "shikimori" });
+    }
+    total += 1;
+  }
+  return { targets, total, notRefreshable };
+}
+export function getAdminPosterRefreshBatch(items: Anime[], source: PosterRefreshSource, cursor: number, limit = METADATA_LOOKUP_BATCH_SIZE): { targets: PosterRefreshTarget[]; indices: number[]; nextCursor: number; done: boolean } {
+  const start = Number.isSafeInteger(cursor) ? Math.max(0, Math.min(items.length, cursor)) : 0;
+  const safeLimit = Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, METADATA_LOOKUP_BATCH_SIZE) : METADATA_LOOKUP_BATCH_SIZE;
+  const targets: PosterRefreshTarget[] = [];
+  const indices: number[] = [];
+  let nextCursor = start;
+  while (nextCursor < items.length && targets.length < safeLimit) {
+    const index = nextCursor++;
+    const item = items[index]!;
+    if (!matchesAdminPosterRefreshSource(item, source)) continue;
+    const shikimoriId = getAdminPosterRefreshShikimoriId(item);
+    if (!shikimoriId) continue;
+    targets.push({ id: item.id, shikimoriId, title: item.title, year: item.year, posterUrl: item.posterUrl ?? null, source: item.worldArtId ? "worldart" : "shikimori" });
+    indices.push(index);
+  }
+  return { targets, indices, nextCursor, done: nextCursor >= items.length };
+}
 export function normalizeAdminPosterRefreshIds(value: unknown, items: Anime[], source: PosterRefreshSource = "all"): PosterRefreshTarget[] {
-  const allowed = new Map(selectAdminPosterRefreshTargets(items, source).targets.map((item) => [item.id, item]));
   const ids = Array.from(new Set((Array.isArray(value) ? value : []).filter((id): id is string => typeof id === "string" && /^(?:\d{1,20}|wa-cinema-\d{1,12})$/.test(id)))).slice(0, 100);
+  const wanted = new Set(ids);
+  const allowed = new Map<string, PosterRefreshTarget>();
+  for (const item of items) {
+    if (!wanted.has(item.id) || !matchesAdminPosterRefreshSource(item, source)) continue;
+    const shikimoriId = getAdminPosterRefreshShikimoriId(item);
+    if (shikimoriId) allowed.set(item.id, { id: item.id, shikimoriId, title: item.title, year: item.year, posterUrl: item.posterUrl ?? null, source: item.worldArtId ? "worldart" : "shikimori" });
+  }
   return ids.flatMap((id) => { const target = allowed.get(id); return target ? [target] : []; });
 }
 export function normalizeAdminCatalogIds(value: unknown): string[] {
@@ -428,6 +482,16 @@ async function fetchByIds(ids: string[], screenshots = false): Promise<Shikimori
   }
   return result;
 }
+async function fetchPosterByIds(ids: string[]): Promise<ShikimoriAnime[]> {
+  const uniqueIds = Array.from(new Set(ids.filter((id) => /^\d{1,12}$/.test(id))));
+  const result: ShikimoriAnime[] = [];
+  for (let offset = 0; offset < uniqueIds.length; offset += METADATA_LOOKUP_BATCH_SIZE) {
+    if (offset) await new Promise((resolve) => setTimeout(resolve, REQUEST_DELAY_MS));
+    const chunk = uniqueIds.slice(offset, offset + METADATA_LOOKUP_BATCH_SIZE);
+    result.push(...await fetchGraphQL("query { animes(ids: " + JSON.stringify(chunk.join(",")) + ", limit: 50) { " + POSTER_FIELDS + " } }"));
+  }
+  return result;
+}
 async function fetchByTitle(title: string): Promise<ShikimoriAnime[]> {
   const normalized = clean(title).slice(0,120);
   if (normalized.length < 2) return [];
@@ -453,6 +517,22 @@ function metadataValues(values: Record<string,string>) {
     incomplete:Number(values.admin_import_incomplete ?? 0), errors:Number(values.admin_import_errors ?? 0),
     state:values.admin_import_state ?? "idle", runId:values.admin_import_run_id ?? "", bulkImportBlock18Plus:values.admin_import_block_18_plus !== "0",
     statusFilter:values.admin_import_status_filter ?? "", delayMs:REQUEST_DELAY_MS,
+  };
+}
+function posterRefreshJobValues(values: Record<string, string>) {
+  const status = values.admin_poster_refresh_state ?? "idle";
+  return {
+    status,
+    runId: values.admin_poster_refresh_run_id ?? "",
+    source: (["all", "shikimori", "worldart"].includes(values.admin_poster_refresh_source ?? "") ? values.admin_poster_refresh_source : "all") as PosterRefreshSource,
+    cursor: Math.max(0, Number(values.admin_poster_refresh_cursor ?? 0) || 0),
+    total: Math.max(0, Number(values.admin_poster_refresh_total ?? 0) || 0),
+    processed: Math.max(0, Number(values.admin_poster_refresh_processed ?? 0) || 0),
+    refreshed: Math.max(0, Number(values.admin_poster_refresh_refreshed ?? 0) || 0),
+    unchanged: Math.max(0, Number(values.admin_poster_refresh_unchanged ?? 0) || 0),
+    notFound: Math.max(0, Number(values.admin_poster_refresh_not_found ?? 0) || 0),
+    notRefreshable: Math.max(0, Number(values.admin_poster_refresh_not_refreshable ?? 0) || 0),
+    lastError: values.admin_poster_refresh_last_error ?? "",
   };
 }
 function metadata(state: Awaited<ReturnType<typeof readAdminCatalogState>>) {
@@ -499,7 +579,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         screenshotRetries:status.screenshotRetries,
         done:metadataCursor >= status.itemCount,
       };
-      return json({isAdmin:true,...current,metadataRefresh});
+      return json({isAdmin:true,...current,metadataRefresh,posterRefreshJob:posterRefreshJobValues(status.metadata)});
     }
     // Quality GETs and mutations still need the full snapshot. Mutating requests
     // force a fresh checkpoint before applying changes.
@@ -510,9 +590,9 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         const posterSourceRaw = query.get("posterSource");
         const posterSource: PosterRefreshSource = posterSourceRaw === "shikimori" || posterSourceRaw === "worldart" ? posterSourceRaw : "all";
         const posterOffset = Math.max(0, Number(query.get("posterOffset") ?? 0) || 0);
-        const posterSelection = selectAdminPosterRefreshTargets(state.items, posterSource);
-        const posterCandidates = posterSelection.targets.slice(posterOffset, posterOffset + 100);
-        const posterRefresh = { source: posterSource, total: posterSelection.targets.length, notRefreshable: posterSelection.notRefreshable, offset: posterOffset, hasMore: posterOffset + 100 < posterSelection.targets.length };
+        const posterPage = getAdminPosterRefreshPage(state.items, posterSource, posterOffset);
+        const posterCandidates = posterPage.targets;
+        const posterRefresh = { source: posterSource, total: posterPage.total, notRefreshable: posterPage.notRefreshable, offset: posterOffset, hasMore: posterOffset + posterCandidates.length < posterPage.total };
         return { posterCandidates, posterRefresh };
       })() : {};
       const quality = stats(state.items);
@@ -685,6 +765,111 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       const results = await fetchByTitle(query);
       return json({isAdmin:true,query,results:results.map((item)=>{const anime=mapAnime(item);return {id:anime.id,title:anime.title,englishTitle:anime.englishTitle,originalTitle:anime.original,year:anime.year,status:anime.status,posterUrl:anime.posterUrl,genres:anime.genres,ageRating:anime.ageRating,alreadyInCatalog:state.items.some((entry)=>entry.id===anime.id)};})});
     }
+    if (action === "poster_refresh_start") {
+      const activeJob = posterRefreshJobValues(state.metadata);
+      if (activeJob.status === "running") return json({ isAdmin: true, posterRefreshJob: activeJob, message: "Массовое обновление уже выполняется." }, 409);
+      const sourceRaw = body.source;
+      const source: PosterRefreshSource = sourceRaw === "shikimori" || sourceRaw === "worldart" ? sourceRaw : "all";
+      const selection = countAdminPosterRefreshTargets(state.items, source);
+      const runId = crypto.randomUUID().replace(/-/g, "");
+      await saveMetadata({
+        admin_poster_refresh_run_id: runId,
+        admin_poster_refresh_source: source,
+        admin_poster_refresh_cursor: "0",
+        admin_poster_refresh_total: String(selection.total),
+        admin_poster_refresh_processed: "0",
+        admin_poster_refresh_refreshed: "0",
+        admin_poster_refresh_unchanged: "0",
+        admin_poster_refresh_not_found: "0",
+        admin_poster_refresh_not_refreshable: String(selection.notRefreshable),
+        admin_poster_refresh_state: selection.total ? "running" : "completed",
+        admin_poster_refresh_last_error: "",
+        admin_poster_refresh_next_at: "0",
+      });
+      const job = posterRefreshJobValues((await readAdminCatalogState(true)).metadata);
+      await audit(db, "catalog.poster.refresh.start", "success", { source, total: selection.total, notRefreshable: selection.notRefreshable }, actor);
+      return json({ isAdmin: true, posterRefreshJob: job, message: selection.total ? "Массовое обновление запущено." : "Нет тайтлов, доступных для обновления." });
+    }
+    if (action === "poster_refresh_resume") {
+      const job = posterRefreshJobValues(state.metadata);
+      if (job.status !== "paused") return json({ isAdmin: true, posterRefreshJob: job, message: "Нет приостановленного обновления." }, 409);
+      await saveMetadata({ admin_poster_refresh_state: "running", admin_poster_refresh_last_error: "" });
+      return json({ isAdmin: true, posterRefreshJob: posterRefreshJobValues((await readAdminCatalogState(true)).metadata) });
+    }
+    if (action === "poster_refresh_step") {
+      const job = posterRefreshJobValues(state.metadata);
+      if (job.status !== "running") return json({ isAdmin: true, posterRefreshJob: job, message: "Нет активного массового обновления." }, 409);
+      const nextAt = Number(state.metadata.admin_poster_refresh_next_at ?? "0") || 0;
+      if (nextAt > Date.now()) return json({ isAdmin: true, posterRefreshJob: job, retryAfterMs: nextAt - Date.now() }, 429);
+      const batch = getAdminPosterRefreshBatch(state.items, job.source, job.cursor);
+      if (!batch.targets.length) {
+        await saveMetadata({ admin_poster_refresh_cursor: String(batch.nextCursor), admin_poster_refresh_state: "completed", admin_poster_refresh_next_at: "0" });
+        return json({ isAdmin: true, posterRefreshJob: posterRefreshJobValues((await readAdminCatalogState(true)).metadata), done: true });
+      }
+      let remote: ShikimoriAnime[];
+      try {
+        remote = await fetchPosterByIds(batch.targets.map((target) => target.shikimoriId));
+      } catch (error) {
+        const retryAfterMs = Math.max(REQUEST_DELAY_MS, Number((error as { retryAfterMs?: number }).retryAfterMs ?? 5000));
+        await saveMetadata({
+          admin_poster_refresh_state: "paused",
+          admin_poster_refresh_last_error: error instanceof Error ? error.message.slice(0, 300) : "Ошибка Shikimori",
+          admin_poster_refresh_next_at: String(Date.now() + retryAfterMs),
+        });
+        return json({ isAdmin: true, posterRefreshJob: posterRefreshJobValues((await readAdminCatalogState(true)).metadata), jobPaused: true, retryAfterMs, message: error instanceof Error ? error.message : "Ошибка Shikimori" }, 503);
+      }
+      const remoteById = new Map(remote.map((item) => [String(item.id), item]));
+      const updates: Anime[] = [];
+      const unchangedIds: string[] = [];
+      const notFoundIds: string[] = [];
+      for (let index = 0; index < batch.targets.length; index += 1) {
+        const target = batch.targets[index]!;
+        const old = state.items[batch.indices[index]!]!;
+        const fresh = remoteById.get(target.shikimoriId);
+        const posterUrl = selectAdminShikimoriPosterUrl(fresh?.poster);
+        if (!posterUrl) { notFoundIds.push(target.id); continue; }
+        if (posterUrl === old.posterUrl) { unchangedIds.push(target.id); continue; }
+        updates.push({ ...old, posterUrl, bannerUrl: !old.bannerUrl || old.bannerUrl === old.posterUrl ? posterUrl : old.bannerUrl });
+      }
+      const notFound = notFoundIds.length;
+      const unchanged = unchangedIds.length;
+      const nextStatus = batch.done ? "completed" : "running";
+      const values = {
+        admin_poster_refresh_cursor: String(batch.nextCursor),
+        admin_poster_refresh_processed: String(job.processed + batch.targets.length),
+        admin_poster_refresh_refreshed: String(job.refreshed + updates.length),
+        admin_poster_refresh_unchanged: String(job.unchanged + unchanged),
+        admin_poster_refresh_not_found: String(job.notFound + notFound),
+        admin_poster_refresh_state: nextStatus,
+        admin_poster_refresh_last_error: "",
+        admin_poster_refresh_next_at: nextStatus === "running" ? String(Date.now() + REQUEST_DELAY_MS) : "0",
+      };
+      const mutations: import("@/data/catalog-r2.shared").CatalogMutation[] = [];
+      if (updates.length) mutations.push({ type: "upsert", items: updates });
+      mutations.push({ type: "metadata", values });
+      const operationId = ("poster" + job.runId + String(job.cursor).padStart(10, "0")).slice(0, 80);
+      await submitCatalogMutation({ type: "batch", mutations }, operationId);
+      try {
+        await audit(db, "catalog.poster.refresh.batch", "success", {
+          runId: job.runId,
+          source: job.source,
+          cursor: job.cursor,
+          nextCursor: batch.nextCursor,
+          updatedTitles: updates.map((item) => ({ id: item.id, title: item.title.slice(0, 32) })),
+          unchanged: unchangedIds.length,
+          notFound: notFoundIds.length,
+        }, actor);
+      } catch (error) {
+        console.error("[YUME][POSTER_REFRESH] Batch audit write failed.", {
+          runId: job.runId,
+          cursor: job.cursor,
+          error: error instanceof Error ? error.message : "Unknown audit error",
+        });
+      }
+      const updatedJob = posterRefreshJobValues({ ...state.metadata, ...values });
+      if (nextStatus === "completed") await audit(db, "catalog.poster.refresh", "success", { source: job.source, requested: updatedJob.total, refreshed: updatedJob.refreshed, unchanged: updatedJob.unchanged, notFound: updatedJob.notFound }, actor);
+      return json({ isAdmin: true, posterRefreshJob: updatedJob, done: nextStatus === "completed", batch: batch.targets.length });
+    }
     if (action === "refresh_posters") {
       const sourceRaw = body.source;
       const source: PosterRefreshSource = sourceRaw === "shikimori" || sourceRaw === "worldart" ? sourceRaw : "all";
@@ -692,7 +877,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       if (!targets.length) return json({error:"no_refreshable_ids",message:"Выбери тайтлы, для которых доступна связь с Shikimori."},400);
       const sourceIds = Array.from(new Set(targets.map((target)=>target.shikimoriId)));
       let fresh: ShikimoriAnime[];
-      try { fresh = await fetchByIds(sourceIds); }
+      try { fresh = await fetchPosterByIds(sourceIds); }
       catch (error) {
         const retryAfterMs = Number((error as {retryAfterMs?:number}).retryAfterMs ?? 0);
         return json({isAdmin:true,error:"shikimori_poster_refresh_failed",message:error instanceof Error?error.message:"Не удалось получить постеры из Shikimori.",retryAfterMs},retryAfterMs?429:503);
