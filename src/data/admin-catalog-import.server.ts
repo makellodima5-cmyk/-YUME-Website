@@ -26,6 +26,7 @@ const SESSION_COOKIE = "__Host-yume-session";
 const PAGE_SIZE = 50;
 const REQUEST_DELAY_MS = 1500;
 const METADATA_LOOKUP_BATCH_SIZE = 40;
+const POSTER_REFRESH_BATCH_SIZE = 50;
 const FIELDS = "id name english russian kind score status episodes episodesAired airedOn { date year } releasedOn { date year } description poster { main2xUrl mainAlt2xUrl mainUrl preview2xUrl previewUrl originalUrl } opengraphImageUrl genres { id name russian kind } nextEpisodeAt rating studios { name } videos { url playerUrl name kind }";
 const IMPORT_FIELDS = FIELDS + " screenshots { originalUrl x332Url x166Url }";
 const POSTER_FIELDS = "id poster { main2xUrl mainAlt2xUrl mainUrl preview2xUrl previewUrl originalUrl }";
@@ -298,9 +299,9 @@ export function getAdminPosterRefreshPage(items: Anime[], source: PosterRefreshS
   }
   return { targets, total, notRefreshable };
 }
-export function getAdminPosterRefreshBatch(items: Anime[], source: PosterRefreshSource, cursor: number, limit = METADATA_LOOKUP_BATCH_SIZE): { targets: PosterRefreshTarget[]; indices: number[]; nextCursor: number; done: boolean } {
+export function getAdminPosterRefreshBatch(items: Anime[], source: PosterRefreshSource, cursor: number, limit = POSTER_REFRESH_BATCH_SIZE): { targets: PosterRefreshTarget[]; indices: number[]; nextCursor: number; done: boolean } {
   const start = Number.isSafeInteger(cursor) ? Math.max(0, Math.min(items.length, cursor)) : 0;
-  const safeLimit = Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, METADATA_LOOKUP_BATCH_SIZE) : METADATA_LOOKUP_BATCH_SIZE;
+  const safeLimit = Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, POSTER_REFRESH_BATCH_SIZE) : POSTER_REFRESH_BATCH_SIZE;
   const targets: PosterRefreshTarget[] = [];
   const indices: number[] = [];
   let nextCursor = start;
@@ -488,7 +489,16 @@ async function fetchGraphQL(query: string): Promise<ShikimoriAnime[]> {
   }
   if (!response.ok) throw new Error("Shikimori вернул HTTP " + response.status);
   const payload = await response.json() as Payload;
-  if (payload.errors?.length) throw new Error(payload.errors.map((item) => item.message).filter(Boolean).join("; ") || "GraphQL error");
+  if (payload.errors?.length) {
+    const message = payload.errors.map((item) => item.message).filter(Boolean).join("; ") || "GraphQL error";
+    if (/\b429\b|rate.?limit|too many requests|throttl|slow down/i.test(message)) {
+      const error = new Error(message) as Error & { retryAfterMs?: number; retryable?: boolean };
+      error.retryAfterMs = 60000;
+      error.retryable = true;
+      throw error;
+    }
+    throw new Error(message);
+  }
   return payload.data?.animes ?? [];
 }
 async function fetchPage(page: number, statusFilter = ""): Promise<ShikimoriAnime[]> {
@@ -507,9 +517,9 @@ async function fetchByIds(ids: string[], screenshots = false): Promise<Shikimori
 async function fetchPosterByIds(ids: string[]): Promise<ShikimoriAnime[]> {
   const uniqueIds = Array.from(new Set(ids.filter((id) => /^\d{1,12}$/.test(id))));
   const result: ShikimoriAnime[] = [];
-  for (let offset = 0; offset < uniqueIds.length; offset += METADATA_LOOKUP_BATCH_SIZE) {
+  for (let offset = 0; offset < uniqueIds.length; offset += POSTER_REFRESH_BATCH_SIZE) {
     if (offset) await new Promise((resolve) => setTimeout(resolve, REQUEST_DELAY_MS));
-    const chunk = uniqueIds.slice(offset, offset + METADATA_LOOKUP_BATCH_SIZE);
+    const chunk = uniqueIds.slice(offset, offset + POSTER_REFRESH_BATCH_SIZE);
     result.push(...await fetchGraphQL("query { animes(ids: " + JSON.stringify(chunk.join(",")) + ", limit: 50) { " + POSTER_FIELDS + " } }"));
   }
   return result;
@@ -820,6 +830,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         admin_poster_refresh_not_refreshable: String(selection.notRefreshable),
         admin_poster_refresh_state: selection.total ? "running" : "completed",
         admin_poster_refresh_last_error: "",
+        admin_poster_refresh_consecutive_errors: "0",
         admin_poster_refresh_next_at: "0",
       });
       const job = posterRefreshJobValues((await readAdminCatalogState(true)).metadata);
@@ -829,7 +840,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
     if (action === "poster_refresh_resume") {
       const job = posterRefreshJobValues(state.metadata);
       if (job.status !== "paused") return json({ isAdmin: true, posterRefreshJob: job, message: "Нет приостановленного обновления." }, 409);
-      await saveMetadata({ admin_poster_refresh_state: "running", admin_poster_refresh_last_error: "" });
+      await saveMetadata({ admin_poster_refresh_state: "running", admin_poster_refresh_last_error: "", admin_poster_refresh_consecutive_errors: "0" });
       return json({ isAdmin: true, posterRefreshJob: posterRefreshJobValues((await readAdminCatalogState(true)).metadata) });
     }
     if (action === "poster_refresh_step") {
@@ -846,13 +857,28 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       try {
         remote = await fetchPosterByIds(batch.targets.map((target) => target.shikimoriId));
       } catch (error) {
-        const retryAfterMs = Math.max(REQUEST_DELAY_MS, Number((error as { retryAfterMs?: number }).retryAfterMs ?? 5000));
+        const retryable = (error as { retryable?: boolean }).retryable === true;
+        const consecutiveErrors = nextAdminCatalogImportConsecutiveErrors(
+          Number(state.metadata.admin_poster_refresh_consecutive_errors ?? "0") || 0,
+          false,
+        );
+        const shouldRetry = shouldRetryAdminCatalogImport(retryable, consecutiveErrors);
+        const retryAfterMs = shouldRetry
+          ? Math.max(REQUEST_DELAY_MS, Number((error as { retryAfterMs?: number }).retryAfterMs ?? 5000))
+          : 0;
         await saveMetadata({
-          admin_poster_refresh_state: "paused",
+          admin_poster_refresh_state: shouldRetry ? "running" : "paused",
+          admin_poster_refresh_consecutive_errors: String(consecutiveErrors),
           admin_poster_refresh_last_error: error instanceof Error ? error.message.slice(0, 300) : "Ошибка Shikimori",
-          admin_poster_refresh_next_at: String(Date.now() + retryAfterMs),
+          admin_poster_refresh_next_at: String(retryAfterMs ? Date.now() + retryAfterMs : 0),
         });
-        return json({ isAdmin: true, posterRefreshJob: posterRefreshJobValues((await readAdminCatalogState(true)).metadata), jobPaused: true, retryAfterMs, message: error instanceof Error ? error.message : "Ошибка Shikimori" }, 503);
+        return json({
+          isAdmin: true,
+          posterRefreshJob: posterRefreshJobValues((await readAdminCatalogState(true)).metadata),
+          jobPaused: !shouldRetry,
+          retryAfterMs,
+          message: error instanceof Error ? error.message : "Ошибка Shikimori",
+        }, shouldRetry ? 202 : 503);
       }
       const remoteById = new Map(remote.map((item) => [String(item.id), item]));
       const updates: Anime[] = [];
@@ -878,6 +904,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         admin_poster_refresh_not_found: String(job.notFound + notFound),
         admin_poster_refresh_state: nextStatus,
         admin_poster_refresh_last_error: "",
+        admin_poster_refresh_consecutive_errors: "0",
       };
       const mutations: import("@/data/catalog-r2.shared").CatalogMutation[] = [];
       if (updates.length) mutations.push({ type: "upsert", items: updates });
