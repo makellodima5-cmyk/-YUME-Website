@@ -148,7 +148,7 @@ export function YuberaFriendsPanel({ onOpenProfile, onFollowChange }: Props) {
 
   const toggleFollow = async (person: CommunityPerson) => {
     if (busyUserId) return;
-    const nextFollowing = !Boolean(person.is_following);
+    const nextFollowing = !person.is_following;
     if (!nextFollowing && !window.confirm("Отписаться от пользователя " + displayName(person) + "?")) return;
     setBusyUserId(person.id);
     setActionError("");
