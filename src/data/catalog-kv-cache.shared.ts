@@ -91,6 +91,17 @@ const ADMIN_STATUS_METADATA_KEYS = [
   "admin_import_status_filter",
   "metadata_refresh_cursor",
   "metadata_refresh_state",
+  "admin_poster_refresh_run_id",
+  "admin_poster_refresh_source",
+  "admin_poster_refresh_cursor",
+  "admin_poster_refresh_total",
+  "admin_poster_refresh_processed",
+  "admin_poster_refresh_refreshed",
+  "admin_poster_refresh_unchanged",
+  "admin_poster_refresh_not_found",
+  "admin_poster_refresh_not_refreshable",
+  "admin_poster_refresh_state",
+  "admin_poster_refresh_last_error",
 ] as const;
 
 export type CatalogAdminStatus = {
