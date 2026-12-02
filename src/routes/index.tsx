@@ -1489,14 +1489,13 @@ function Index() {
   const visibleCatalogResults = paginateCatalog(catalogResults, catalogPage, catalogPageSize);
   useEffect(() => {
     if (view !== "catalog") return;
-    setCatalogPage(loadedCatalogPage);
     const routeQuery = urlQuery ?? "";
     const routeSort = urlSort ?? "rating";
     if (sortBy !== routeSort) setSortBy(routeSort);
     const routeFilters = filtersFromUrl;
     setActiveFilters(current => JSON.stringify(current) === JSON.stringify(routeFilters) ? current : routeFilters);
     setDraftFilters(current => JSON.stringify(current) === JSON.stringify(routeFilters) ? current : routeFilters);
-  }, [view, loadedCatalogPage, urlQuery, urlSort, urlGenres, urlStatus, urlFrom, urlTo, urlRating, urlKind, urlAge]);
+  }, [view, urlQuery, urlSort, urlGenres, urlStatus, urlFrom, urlTo, urlRating, urlKind, urlAge]);
   useEffect(() => {
     if (view !== "catalog") return;
     let scrollY = 0;
