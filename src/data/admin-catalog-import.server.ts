@@ -533,6 +533,16 @@ function posterRefreshJobValues(values: Record<string, string>) {
     notFound: Math.max(0, Number(values.admin_poster_refresh_not_found ?? 0) || 0),
     notRefreshable: Math.max(0, Number(values.admin_poster_refresh_not_refreshable ?? 0) || 0),
     lastError: values.admin_poster_refresh_last_error ?? "",
+    lastUpdatedTitles: (() => {
+      try {
+        const parsed: unknown = JSON.parse(values.admin_poster_refresh_last_updated_titles ?? "[]");
+        return Array.isArray(parsed) ? parsed.filter((item): item is { id: string; title: string } =>
+          Boolean(item) && typeof item === "object" && typeof (item as { id?: unknown }).id === "string" && typeof (item as { title?: unknown }).title === "string",
+        ).slice(0, 40) : [];
+      } catch {
+        return [];
+      }
+    })(),
   };
 }
 function metadata(state: Awaited<ReturnType<typeof readAdminCatalogState>>) {
@@ -784,6 +794,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         admin_poster_refresh_not_refreshable: String(selection.notRefreshable),
         admin_poster_refresh_state: selection.total ? "running" : "completed",
         admin_poster_refresh_last_error: "",
+        admin_poster_refresh_last_updated_titles: "[]",
         admin_poster_refresh_next_at: "0",
       });
       const job = posterRefreshJobValues((await readAdminCatalogState(true)).metadata);
@@ -813,7 +824,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         const retryAfterMs = Math.max(REQUEST_DELAY_MS, Number((error as { retryAfterMs?: number }).retryAfterMs ?? 5000));
         await saveMetadata({
           admin_poster_refresh_state: "paused",
-          admin_poster_refresh_last_error: error instanceof Error ? error.message.slice(0, 300) : "Ошибка Shikimori",
+          admin_poster_refresh_last_error: error instanceof Error ? (error.name + ": " + error.message).slice(0, 300) : "UnknownError: Ошибка Shikimori",
           admin_poster_refresh_next_at: String(Date.now() + retryAfterMs),
         });
         return json({ isAdmin: true, posterRefreshJob: posterRefreshJobValues((await readAdminCatalogState(true)).metadata), jobPaused: true, retryAfterMs, message: error instanceof Error ? error.message : "Ошибка Shikimori" }, 503);
@@ -842,6 +853,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         admin_poster_refresh_not_found: String(job.notFound + notFound),
         admin_poster_refresh_state: nextStatus,
         admin_poster_refresh_last_error: "",
+        admin_poster_refresh_last_updated_titles: JSON.stringify(updates.slice(0, 40).map((item) => ({ id: item.id, title: item.title.slice(0, 80) }))),
         admin_poster_refresh_next_at: nextStatus === "running" ? String(Date.now() + REQUEST_DELAY_MS) : "0",
       };
       const mutations: import("@/data/catalog-r2.shared").CatalogMutation[] = [];
