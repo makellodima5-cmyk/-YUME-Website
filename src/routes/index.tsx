@@ -9,6 +9,7 @@ import { HomeExperience } from "@/components/yume/HomeExperience";
 import { RandomAnimeScreen } from "@/components/yume/RandomAnimeScreen";
 import { SupportPage } from "@/components/yume/SupportPage";
 import { YuberaPlusAdminPanel } from "@/components/yume/YuberaPlusAdminPanel";
+import { CatalogPosterRefreshPanel } from "@/components/yume/CatalogPosterRefreshPanel";
 import { AuthPage } from "@/components/yume/AuthPage";
 import { CollectionsGrid, Grid, SectionBanner } from "@/components/yume/Sections";
 import { CatalogFilters, EMPTY_CATALOG_FILTERS, type CatalogFiltersValue } from "@/components/yume/CatalogFilters";
@@ -2462,6 +2463,7 @@ function Index() {
                       </label>
                     ))}
                   </div>
+                  <CatalogPosterRefreshPanel language={language} />
                 </div>
               </details>
               <details open={expandedAdminSections.maintenance} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.maintenance === isOpen ? current : {...current, maintenance: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#22232B] bg-[#101116]" aria-label={language === "ru" ? "Обслуживание" : "Maintenance"}>

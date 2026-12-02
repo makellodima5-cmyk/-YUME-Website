@@ -55,7 +55,10 @@ type ShikimoriGraphQLAnime = {
   description?: string | null;
   poster?: {
     originalUrl?: string | null;
+    main2xUrl?: string | null;
+    mainAlt2xUrl?: string | null;
     mainUrl?: string | null;
+    preview2xUrl?: string | null;
     previewUrl?: string | null;
   } | null;
   opengraphImageUrl?: string | null;
@@ -125,7 +128,7 @@ const ANIME_FIELDS = [
   "airedOn { date year }",
   "releasedOn { date year }",
   "description",
-  "poster { originalUrl mainUrl previewUrl }",
+  "poster { originalUrl main2xUrl mainAlt2xUrl mainUrl preview2xUrl previewUrl }",
   "opengraphImageUrl",
   "genres { id name russian kind }",
   "nextEpisodeAt",
@@ -145,7 +148,7 @@ const SECTION_ANIME_FIELDS = [
   "episodesAired",
   "airedOn { date year }",
   "releasedOn { date year }",
-  "poster { originalUrl mainUrl previewUrl }",
+  "poster { originalUrl main2xUrl mainAlt2xUrl mainUrl preview2xUrl previewUrl }",
   "opengraphImageUrl",
   "genres { id name russian kind }",
   "nextEpisodeAt",
@@ -290,6 +293,11 @@ function findYouTubeTrailerId(videos: ShikimoriGraphQLVideo[] | null | undefined
   return candidates[0]?.id;
 }
 
+export function selectShikimoriPosterUrl(poster: ShikimoriGraphQLAnime["poster"]): string | undefined {
+  return safeImageUrl(poster?.main2xUrl) ?? safeImageUrl(poster?.mainAlt2xUrl) ?? safeImageUrl(poster?.mainUrl) ??
+    safeImageUrl(poster?.originalUrl) ?? safeImageUrl(poster?.preview2xUrl) ?? safeImageUrl(poster?.previewUrl);
+}
+
 export function mapAnime(item: ShikimoriGraphQLAnime): Anime {
   const rawYear = Number(item.airedOn?.year ?? item.releasedOn?.year ?? 0);
   const year = Number.isInteger(rawYear) && rawYear > 0 ? rawYear : 0;
@@ -306,10 +314,7 @@ export function mapAnime(item: ShikimoriGraphQLAnime): Anime {
       .map((genre) => cleanName(genre.russian) || cleanName(genre.name))
       .filter(Boolean),
   ));
-  const posterUrl =
-    safeImageUrl(item.poster?.mainUrl) ||
-    safeImageUrl(item.poster?.previewUrl) ||
-    safeImageUrl(item.poster?.originalUrl);
+  const posterUrl = selectShikimoriPosterUrl(item.poster);
   const bannerUrl =
     safeImageUrl(item.opengraphImageUrl) ||
     safeImageUrl(item.poster?.originalUrl) ||

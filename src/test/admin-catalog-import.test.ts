@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference } from "@/data/admin-catalog-import.server";
+import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds } from "@/data/admin-catalog-import.server";
 
 describe("admin catalog import target", () => {
   it("accepts targets above the old 500-title application cap", () => {
@@ -271,5 +271,30 @@ describe("Kodik World Art catalogue import", () => {
       material_data: { anime_title: "Наруто" },
     }], ["20"], ["animation:262"]);
     expect(item?.alreadyInCatalog).toBe(true);
+  });
+});
+
+describe("high-resolution Shikimori poster selection", () => {
+  it("prefers 2x main variants and falls back safely to standard images", () => {
+    expect(selectAdminShikimoriPosterUrl({ main2xUrl: "https://cdn.example/main-2x.webp", mainAlt2xUrl: "https://cdn.example/main-alt-2x.webp", mainUrl: "https://cdn.example/main.webp", originalUrl: "https://cdn.example/original.jpg" })).toBe("https://cdn.example/main-2x.webp");
+    expect(selectAdminShikimoriPosterUrl({ main2xUrl: "javascript:alert(1)", mainAlt2xUrl: "https://cdn.example/main-alt-2x.webp", mainUrl: "https://cdn.example/main.webp" })).toBe("https://cdn.example/main-alt-2x.webp");
+    expect(selectAdminShikimoriPosterUrl({ mainUrl: "https://cdn.example/main.webp" })).toBe("https://cdn.example/main.webp");
+  });
+
+  it("separates Shikimori and World Art imports and excludes World Art-only records without a Shikimori link", () => {
+    const items = [
+      { id: "10", title: "Shiki", original: "Shiki", year: 2020, episodes: 12, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "S" },
+      { id: "wa-cinema-20", title: "World Art linked", original: "World Art linked", year: 2020, episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "W", catalogSource: "kodik" as const, worldArtId: "20", worldArtType: "cinema" as const, shikimoriId: "200" },
+      { id: "30", title: "World Art only", original: "World Art only", year: 2020, episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "O", catalogSource: "kodik" as const, worldArtId: "30", worldArtType: "animation" as const },
+    ];
+    expect(selectAdminPosterRefreshTargets(items, "shikimori").targets.map(item => item.id)).toEqual(["10"]);
+    expect(selectAdminPosterRefreshTargets(items, "worldart").targets.map(item => item.id)).toEqual(["wa-cinema-20"]);
+    expect(selectAdminPosterRefreshTargets(items, "worldart").notRefreshable).toBe(1);
+    expect(normalizeAdminPosterRefreshIds(["10", "wa-cinema-20", "30", "999"], items, "worldart").map(item => item.id)).toEqual(["wa-cinema-20"]);
+  });
+
+  it("limits poster refresh selections to 100 unique catalogue records", () => {
+    const items = Array.from({ length: 110 }, (_, index) => ({ id: String(index + 1), title: "Title", original: "Title", year: 2020, episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "T" }));
+    expect(normalizeAdminPosterRefreshIds(items.map(item => item.id), items)).toHaveLength(100);
   });
 });
