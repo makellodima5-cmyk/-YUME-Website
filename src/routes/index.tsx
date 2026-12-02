@@ -35,6 +35,7 @@ import { USER_NOTIFICATIONS } from "@/data/notifications.shared";
 import { runAdminTrailerUpdate, type AdminTrailerStats } from "@/data/admin-trailer-update";
 import { hasAdminSession } from "@/lib/admin-access";
 import { normalizeNotificationTarget } from "@/lib/request-security";
+import "@/admin-panel.css";
 
 const NOTIFICATION_STORAGE_KEY = "yume-user-notifications-read-v1";
 const NOTIFICATION_DISMISSED_STORAGE_KEY = "yume-user-notifications-dismissed-v1";
@@ -399,9 +400,7 @@ function Index() {
   const [notificationRemoteAccount, setNotificationRemoteAccount] = useState(false);
   const [notificationActionBusy, setNotificationActionBusy] = useState(false);
   const [notificationActionMessage, setNotificationActionMessage] = useState("");
-  const [trailerAuto, setTrailerAuto] = useState<{enabled:boolean;running:boolean;nextRunAt:number|null;lastRunAt:number|null;retryAt:number|null;lastError:string}>({enabled:false,running:false,nextRunAt:null,lastRunAt:null,retryAt:null,lastError:""});
-  const [trailerAutoBusy, setTrailerAutoBusy] = useState(false);
-  const [adminImportTarget, setAdminImportTarget] = useState("50");
+remove phantom auto state  const [adminImportTarget, setAdminImportTarget] = useState("50");
   const [adminImportStatusFilter, setAdminImportStatusFilter] = useState("");
   const [adminBulkBlock18Plus, setAdminBulkBlock18Plus] = useState(true);
   const [adminBulkFilterBusy, setAdminBulkFilterBusy] = useState(false);
@@ -435,6 +434,7 @@ function Index() {
   const [catalogSelected, setCatalogSelected] = useState<string[]>([]);
   const [catalogQualityBusy, setCatalogQualityBusy] = useState(false);
   const [adminAuditLog, setAdminAuditLog] = useState<{id:number;action:string;status:string;details:Record<string,unknown>;created_at:string}[]>([]);
+  const [posterRefreshJobStatus, setPosterRefreshJobStatus] = useState("idle");
   const [maintenanceBusy, setMaintenanceBusy] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
   const [expandedAdminSections, setExpandedAdminSections] = useState({import:false,deletion:false,metadata:false,quality:false,maintenance:false,audit:false,trailers:false,notifications:false});
@@ -643,29 +643,6 @@ function Index() {
     setView("register");
   };
 
-  const toggleTrailerAuto = async () => {
-    if (!isAdmin || trailerAutoBusy) return;
-    setTrailerAutoBusy(true);
-    try {
-      const response = await fetch("/api/admin/trailers", {
-        method: "POST", credentials: "same-origin", cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: trailerAuto.enabled ? "auto-disable" : "auto-enable" }),
-      });
-      const payload = await response.json().catch(() => ({})) as {isAdmin?:boolean;auto?:{enabled?:boolean;running?:boolean;nextRunAt?:number|null;lastRunAt?:number|null;retryAt?:number|null;lastError?:string};error?:string};
-      if (!response.ok || payload.isAdmin !== true || !payload.auto) {
-        setAdminMessage(language === "ru" ? "Не удалось изменить режим автообновления." : "Could not change automatic update mode.");
-        return;
-      }
-      setTrailerAuto({enabled:payload.auto.enabled===true,running:payload.auto.running===true,nextRunAt:payload.auto.nextRunAt ?? null,lastRunAt:payload.auto.lastRunAt ?? null,retryAt:payload.auto.retryAt ?? null,lastError:payload.auto.lastError ?? ""});
-      setAdminMessage(payload.auto.enabled
-        ? (language === "ru" ? "Автообновление включено. Первый запуск начнётся в ближайшую минуту." : "Automatic updates enabled. The first run will start within a minute.")
-        : (language === "ru" ? "Автообновление выключено." : "Automatic updates disabled."));
-    } catch {
-      setAdminMessage(language === "ru" ? "Не удалось связаться с сервером." : "Could not reach the server.");
-    } finally { setTrailerAutoBusy(false); }
-  };
-
   const dismissNotification = async (notificationId: string) => {
     if (notificationActionBusy || notificationDismissedIds.includes(notificationId)) return;
     const next = [...notificationDismissedIds, notificationId];
@@ -851,7 +828,7 @@ function Index() {
     if (!isAdmin || !adminPasswordConfirmed) return;
     let cancelled = false;
     fetch("/api/admin/catalog-import", { credentials: "same-origin", cache: "no-store" })
-      .then(async response => ({ response, payload: await response.json().catch(() => ({})) as {isAdmin?:boolean;target?:number;cursor?:number;added?:number;skipped?:number;incomplete?:number;errors?:number;state?:string;delayMs?:number;statusFilter?:string;bulkImportBlock18Plus?:boolean;quality?:typeof catalogQuality;qualitySummary?:typeof catalogQualitySummary;qualityOffset?:number;qualityHasMore?:boolean;auditLog?:typeof adminAuditLog} }))
+      .then(async response => ({ response, payload: await response.json().catch(() => ({})) as {isAdmin?:boolean;target?:number;cursor?:number;added?:number;skipped?:number;incomplete?:number;errors?:number;state?:string;delayMs?:number;statusFilter?:string;bulkImportBlock18Plus?:boolean;quality?:typeof catalogQuality;qualitySummary?:typeof catalogQualitySummary;qualityOffset?:number;qualityHasMore?:boolean;auditLog?:typeof adminAuditLog;posterRefreshJob?:{status?:string}} }))
       .then(({response,payload}) => {
         if (cancelled || !response.ok || payload.isAdmin !== true) return;
         setAdminImport({target:payload.target ?? 0,cursor:payload.cursor ?? 1,added:payload.added ?? 0,skipped:payload.skipped ?? 0,incomplete:payload.incomplete ?? 0,errors:payload.errors ?? 0,state:payload.state ?? "idle",delayMs:payload.delayMs,statusFilter:payload.statusFilter ?? ""});
@@ -862,6 +839,7 @@ function Index() {
         setCatalogQualityOffset(payload.qualityOffset ?? 0);
         setCatalogQualityHasMore(payload.qualityHasMore ?? false);
         setAdminAuditLog(payload.auditLog ?? []);
+        setPosterRefreshJobStatus(payload.posterRefreshJob?.status ?? "idle");
       }).catch(() => {});
     return () => { cancelled = true; };
   }, [isAdmin, adminPasswordConfirmed]);
@@ -882,10 +860,12 @@ function Index() {
           isAdmin?: boolean; target?:number; cursor?:number; added?:number; skipped?:number; incomplete?:number; errors?:number; state?:string; delayMs?:number; bulkImportBlock18Plus?:boolean;
           qualitySummary?:typeof catalogQualitySummary; quality?:typeof catalogQuality; qualityOffset?:number; qualityHasMore?:boolean;
           metadataRefresh?: { autoEnabled?: boolean; phase?: string; metadataOffset?: number; screenshotOffset?: number; total?: number; screenshotFailures?: number; screenshotRetries?: number; done?: boolean; stats?: MetadataCatalogStats; bannersFoundTotal?: number; bannersMatchedTotal?: number; bannersSavedTotal?: number; bannersAddedTotal?: number; bannerErrorsTotal?: number; bannersStored?: number };
+          posterRefreshJob?: { status?: string };
         };
         if (cancelled) return;
         if (!response.ok || payload.isAdmin !== true || !payload.metadataRefresh) throw new Error("Admin status unavailable");
         const status = payload.metadataRefresh;
+        if (payload.posterRefreshJob?.status) setPosterRefreshJobStatus(payload.posterRefreshJob.status);
         if (status.stats) setMetadataCatalogStats(status.stats);
         if (payload.qualitySummary) setCatalogQualitySummary(payload.qualitySummary);
         if (payload.quality) {
@@ -1061,6 +1041,11 @@ function Index() {
     catalogFilter === "poster" ? item.missingPoster :
     catalogFilter === "description" ? item.missingDescription : true
   );
+  const trailerQueueTotal = (adminStats?.checked ?? 0) + (adminStats?.pending ?? 0);
+  const trailerQueueProgress = trailerQueueTotal > 0 ? Math.min(100, (adminStats?.checked ?? 0) / trailerQueueTotal * 100) : 0;
+  const adminOperationRunning = adminRunning || adminImportRunning || metadataRefreshRunning || metadataAutoBusy || posterRefreshJobStatus === "running";
+  const adminOperationPaused = posterRefreshJobStatus === "paused" || adminImport.state === "paused" || adminImport.state === "partial";
+  const adminOperationMessage = adminMessage || adminImportMessage || metadataRefreshMessage || (posterRefreshJobStatus === "paused" ? (language === "ru" ? "Обновление постеров приостановлено. Открой раздел качества каталога, чтобы продолжить." : "Poster refresh is paused. Open Catalog quality to resume.") : "");
 
   const runCatalogImport = async () => {
     if (!isAdmin || adminImportRunning || metadataRefreshRunning) return;
@@ -2073,7 +2058,7 @@ function Index() {
         <Profile key="rights" initialPanel="rights" animeList={ANIME} onSelect={select} onCatalog={() => setView("catalog")} />
       ) : view === "admin" ? (
         <main id="main-content" className="yubera-with-bottom-nav mx-auto min-h-[70vh] w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
-          <div className="mx-auto max-w-[1600px]">
+          <div className="yume-admin mx-auto max-w-[1600px]">
             <SectionBanner title={language === "ru" ? "Панель администратора" : "Admin panel"} subtitle={language === "ru" ? "Управление функциями и обслуживанием YUBERA" : "Manage YUBERA features and maintenance"} />
             
             {!telegramDetectionComplete || (isTelegramMiniApp && !telegramAuthReady && !telegramAuthError) || (telegramAuthReady && !telegramConsentRequired && !telegramConsentPending && !adminCheckComplete) ? (
@@ -2147,15 +2132,54 @@ function Index() {
                   <span className="mt-1 block text-xl font-bold tabular-nums text-[#36EBA6]">{adminStats ? adminStats.found.toLocaleString(language==="ru"?"ru-RU":"en-US") : "—"}</span>
                 </div>
               </section>
-              <section className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/50 px-3 py-2.5" aria-label={language === "ru" ? "Состояние операций" : "Operations status"}>
-                <span className="text-sm font-medium">{language === "ru" ? "Состояние операций" : "Operations status"}</span>
-                <span className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium ${(adminRunning || adminImportRunning || metadataRefreshRunning) ? "border-primary/40 bg-primary/10 text-primary" : (adminMessage || adminImportMessage || metadataRefreshMessage) ? "border-amber-500/40 bg-amber-500/10 text-amber-600" : "border-border bg-background/60 text-muted-foreground"}`}>
-                  <span className={`h-1.5 w-1.5 rounded-full ${(adminRunning || adminImportRunning || metadataRefreshRunning) ? "animate-pulse bg-primary" : (adminMessage || adminImportMessage || metadataRefreshMessage) ? "bg-amber-500" : "bg-muted-foreground/60"}`} />
-                  {(adminRunning || adminImportRunning || metadataRefreshRunning) ? (language === "ru" ? "Выполняется" : "Running") : (adminMessage || adminImportMessage || metadataRefreshMessage) ? (language === "ru" ? "Есть сообщение" : "Has message") : (language === "ru" ? "Ожидание запуска" : "Idle")}
-                </span>
-                {(adminMessage || adminImportMessage || metadataRefreshMessage) && <p className="w-full border-t border-border/70 pt-2 text-xs text-muted-foreground" role="status">{adminMessage || adminImportMessage || metadataRefreshMessage}</p>}
+              <section className="yume-admin-operations mb-4" aria-label={language === "ru" ? "Состояние операций" : "Operations status"} aria-live="polite">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="block text-sm font-semibold">{language === "ru" ? "Состояние операций" : "Operations status"}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">{adminOperationRunning ? (language === "ru" ? "Выполняется фоновая или ручная задача" : "A background or manual task is running") : adminOperationPaused ? (language === "ru" ? "Есть задача, ожидающая продолжения" : "A task is waiting to resume") : (language === "ru" ? "Активных операций нет" : "No active operations")}</span>
+                  </div>
+                  <span className={`yume-admin-status ${adminOperationRunning ? "is-running" : adminOperationPaused || adminOperationMessage ? "is-attention" : "is-idle"}`}>
+                    <span className="yume-admin-status-dot" />
+                    {adminOperationRunning ? (language === "ru" ? "Выполняется" : "Running") : adminOperationPaused ? (language === "ru" ? "Приостановлено" : "Paused") : adminOperationMessage ? (language === "ru" ? "Требует внимания" : "Needs attention") : (language === "ru" ? "Ожидание" : "Idle")}
+                  </span>
+                </div>
+                {adminOperationMessage && <p className="yume-admin-operation-message" role="status">{adminOperationMessage}</p>}
               </section>
-              <details open={expandedAdminSections.notifications} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.notifications === isOpen ? current : {...current, notifications: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#22232B] bg-[#101116]" aria-label={language === "ru" ? "Уведомления пользователям" : "User notifications"}>
+              <nav className="yume-admin-nav mb-4" aria-label={language === "ru" ? "Разделы панели" : "Admin sections"}>
+                <a href="#admin-trailers">{language === "ru" ? "Трейлеры" : "Trailers"}</a>
+                <a href="#admin-notifications" onClick={() => setExpandedAdminSections(current => ({...current,notifications:true}))}>{language === "ru" ? "Уведомления" : "Notifications"}</a>
+                <a href="#admin-import" onClick={() => setExpandedAdminSections(current => ({...current,import:true}))}>{language === "ru" ? "Импорт" : "Import"}</a>
+                <a href="#admin-deletion" onClick={() => setExpandedAdminSections(current => ({...current,deletion:true}))}>{language === "ru" ? "Удаление" : "Deletion"}</a>
+                <a href="#admin-section-refresh">{language === "ru" ? "Разделы главной" : "Home sections"}</a>
+                <a href="#admin-metadata" onClick={() => setExpandedAdminSections(current => ({...current,metadata:true}))}>{language === "ru" ? "Метаданные" : "Metadata"}</a>
+                <a href="#admin-quality" onClick={() => setExpandedAdminSections(current => ({...current,quality:true}))}>{language === "ru" ? "Качество" : "Quality"}</a>
+                <a href="#admin-maintenance" onClick={() => setExpandedAdminSections(current => ({...current,maintenance:true}))}>{language === "ru" ? "Обслуживание" : "Maintenance"}</a>
+                <a href="#admin-audit" onClick={() => setExpandedAdminSections(current => ({...current,audit:true}))}>{language === "ru" ? "Журнал" : "Audit log"}</a>
+                <a href="#admin-plus">{language === "ru" ? "YUBERA Plus" : "YUBERA Plus"}</a>
+              </nav>
+              <section id="admin-trailers" className="yume-admin-trailers mb-4" aria-label={language === "ru" ? "Обновление трейлеров" : "Trailer refresh"}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold">{language === "ru" ? "Трейлеры каталога" : "Catalogue trailers"}</h2>
+                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">{language === "ru" ? "Проверяет записи без трейлера через Shikimori и сохраняет найденные YouTube-трейлеры. Каталог и остальные метаданные не перезаписываются." : "Checks titles without trailers through Shikimori and saves found YouTube trailers. Other catalogue metadata is preserved."}</p>
+                  </div>
+                  <button type="button" onClick={() => void runTrailerUpdate()} disabled={adminRunning || !adminStats || adminStats.missing === 0} className="yume-admin-primary-button">
+                    {adminRunning ? (language === "ru" ? "Проверяем…" : "Checking…") : (language === "ru" ? "Найти недостающие трейлеры" : "Find missing trailers")}
+                  </button>
+                </div>
+                <div className="yume-admin-trailer-metrics mt-4">
+                  <div><span>{language === "ru" ? "Всего в каталоге" : "Catalogue total"}</span><strong>{adminStats?.total.toLocaleString(language === "ru" ? "ru-RU" : "en-US") ?? "—"}</strong></div>
+                  <div><span>{language === "ru" ? "Проверено в очереди" : "Checked in queue"}</span><strong>{adminStats?.checked.toLocaleString(language === "ru" ? "ru-RU" : "en-US") ?? "—"}</strong></div>
+                  <div><span>{language === "ru" ? "Осталось проверить" : "Remaining to check"}</span><strong>{adminStats?.pending.toLocaleString(language === "ru" ? "ru-RU" : "en-US") ?? "—"}</strong></div>
+                  <div><span>{language === "ru" ? "Без трейлера" : "Missing trailer"}</span><strong>{adminStats?.missing.toLocaleString(language === "ru" ? "ru-RU" : "en-US") ?? "—"}</strong></div>
+                </div>
+                {adminRunning && trailerQueueTotal > 0 && <div className="mt-4">
+                  <div className="mb-1 flex justify-between gap-3 text-xs text-muted-foreground"><span>{language === "ru" ? "Обработка очереди" : "Queue progress"}</span><span>{adminStats?.checked ?? 0} / {trailerQueueTotal}</span></div>
+                  <div className="yume-admin-progress" role="progressbar" aria-valuemin={0} aria-valuemax={trailerQueueTotal} aria-valuenow={adminStats?.checked ?? 0}><span style={{width: trailerQueueProgress + "%"}} /></div>
+                </div>}
+                {adminMessage && <p className="yume-admin-operation-message" role="status">{adminMessage}</p>}
+              </section>
+              <details open={expandedAdminSections.notifications} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.notifications === isOpen ? current : {...current, notifications: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#22232B] bg-[#101116]" aria-label={language === "ru" ? "Уведомления пользователям" : "User notifications"} id="admin-notifications">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex items-center gap-3"><Bell className="h-5 w-5 text-[#FF764F]"/><span><span className="block font-semibold">{language === "ru" ? "Уведомления пользователям" : "Notify users"}</span><span className="mt-1 block text-xs text-muted-foreground">{language === "ru" ? "Общая или персональная рассылка" : "Broadcast or individual notification"}</span></span></span><ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180"/>
                 </summary>
@@ -2246,7 +2270,7 @@ function Index() {
                   </button>
                 </form>
               </details>
-              <details open={expandedAdminSections.import} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.import === isOpen ? current : {...current, import: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#FF5A3D] bg-[#101116] shadow-[0_0_18px_rgba(157,64,245,0.10)]" aria-label={language === "ru" ? "Пополнение каталога" : "Catalog import"}>
+              <details open={expandedAdminSections.import} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.import === isOpen ? current : {...current, import: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#FF5A3D] bg-[#101116] shadow-[0_0_18px_rgba(157,64,245,0.10)]" aria-label={language === "ru" ? "Пополнение каталога" : "Catalog import"} id="admin-import">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-2.5"><Download className="h-5 w-5 shrink-0 text-[#FF764F]" /><span className="min-w-0"><span className="block font-semibold text-[#F6F4F5]">{language === "ru" ? "Пополнение каталога из Shikimori и Kodik" : "Import catalogue from Shikimori and Kodik"}</span><span className="mt-0.5 block text-xs text-muted-foreground">{language === "ru" ? "Добавлено " : "Added "}{adminImport.added} / {adminImport.target} · {language === "ru" ? "страница " : "page "}{adminImport.cursor}</span></span></span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -2347,12 +2371,12 @@ function Index() {
                     <div className="rounded-lg border border-[#493A27] bg-[#101116] p-2.5"><span className="block text-xs text-[#A89CB8]">{language === "ru" ? "Неполные записи" : "Incomplete records"}</span><strong className="tabular-nums text-[#FFAA43]">{adminImport.incomplete}</strong></div>
                     <div className="rounded-lg border border-[#492638] bg-[#101116] p-2.5"><span className="block text-xs text-[#A89CB8]">{language === "ru" ? "Ошибки источника" : "Source errors"}</span><strong className="tabular-nums text-[#FF4A68]">{adminImport.errors}</strong></div>
                   </div>
-                  {adminImportRunning && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={adminImport.target || 1} aria-valuenow={adminImport.added}><div className="h-full rounded-full bg-gradient-to-r from-[#A83BFA] to-[#D08AFF] transition-all" style={{width:`${adminImport.target ? Math.min(100,adminImport.added/adminImport.target*100) : 0}%`}} /></div>}
+                  {(adminImportRunning || adminImport.state === "running") && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={adminImport.target || 1} aria-valuenow={adminImport.added}><div className="h-full rounded-full bg-gradient-to-r from-[#A83BFA] to-[#D08AFF] transition-all" style={{width:`${adminImport.target ? Math.min(100,adminImport.added/adminImport.target*100) : 0}%`}} /></div>}
                   <p className="mt-2 text-xs text-muted-foreground">{language === "ru" ? `Состояние: ${adminImport.state}. Страница Shikimori: ${adminImport.cursor}.` : `Status: ${adminImport.state}. Shikimori page: ${adminImport.cursor}.`}</p>
                   {adminImportMessage && <p className="mt-2 rounded-lg border border-border bg-background/60 p-2.5 text-xs" role="status">{adminImportMessage}</p>}
                 </div>
               </details>
-              <details open={expandedAdminSections.deletion} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.deletion === isOpen ? current : {...current, deletion: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#713342] bg-[#10090D]" aria-label={language==="ru" ? "Удаление тайтла из каталога" : "Delete title from catalog"}>
+              <details open={expandedAdminSections.deletion} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.deletion === isOpen ? current : {...current, deletion: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#713342] bg-[#10090D]" aria-label={language==="ru" ? "Удаление тайтла из каталога" : "Delete title from catalog"} id="admin-deletion">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-2.5"><Database className="h-5 w-5 shrink-0 text-[#FF758B]" /><span className="min-w-0"><span className="block font-semibold text-[#FFF2F4]">{language==="ru" ? "Удаление тайтла из каталога" : "Delete a title from the catalog"}</span><span className="mt-0.5 block text-xs text-muted-foreground">{language==="ru" ? "Найди запись по названию и удали её вместе со скриншотами" : "Find a catalog entry by title and remove it with its screenshots"}</span></span></span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -2373,7 +2397,7 @@ function Index() {
                   )}</div>}
                 </div>
               </details>
-              <details open={false} className="group mb-3 overflow-hidden rounded-2xl border border-[#6C3E91] bg-[#101116]" aria-label={language === "ru" ? "Ручное обновление разделов" : "Manual section refresh"}>
+              <details open={false} className="group mb-3 overflow-hidden rounded-2xl border border-[#6C3E91] bg-[#101116]" aria-label={language === "ru" ? "Ручное обновление разделов" : "Manual section refresh"} id="admin-section-refresh">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-2.5"><Database className="h-5 w-5 shrink-0 text-[#FF764F]" /><span><span className="block font-semibold text-[#F6F4F5]">{language === "ru" ? "Обновление разделов главной" : "Home section metadata refresh"}</span><span className="mt-1 block text-xs text-muted-foreground">{language === "ru" ? "Только выбранный раздел и три поля метаданных" : "Only the selected section and three metadata fields"}</span></span></span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"/>
                 </summary>
@@ -2383,7 +2407,7 @@ function Index() {
                   <button type="button" disabled={sectionMetadataBusy || metadataRefreshRunning || adminImportRunning} onClick={async()=>{if(!isAdmin||sectionMetadataBusy)return;setSectionMetadataBusy(true);setAdminMessage("");try{const response=await fetch("/api/admin/catalog-import",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"refresh_section_metadata",statusFilter:sectionMetadataTarget})});const payload=await response.json().catch(()=>({})) as {isAdmin?:boolean;error?:string;message?:string;total?:number;updated?:number};if(!response.ok||payload.isAdmin!==true)throw new Error(payload.message||payload.error||(language==="ru"?"Не удалось обновить раздел.":"Could not refresh section."));setAdminMessage(language==="ru"?(payload.total===0?"В выбранном разделе нет тайтлов.":`Готово: проверено ${payload.total}, обновлено ${payload.updated??0}.`):`Done: checked ${payload.total??0}, updated ${payload.updated??0}.`);}catch(error){setAdminMessage(error instanceof Error?error.message:(language==="ru"?"Ошибка обновления раздела.":"Section refresh failed."));}finally{setSectionMetadataBusy(false);}}} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{sectionMetadataBusy?(language==="ru"?"Обновляем…":"Refreshing…"):(language==="ru"?"Обновить выбранный раздел":"Refresh selected section")}</button>
                 </div>
               </details>
-              <details open={expandedAdminSections.metadata} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.metadata === isOpen ? current : {...current, metadata: isOpen}); }} style={{display:"none"}} className="group mb-3 overflow-hidden rounded-2xl border border-[#6C3E91] bg-[#101116]" aria-label={language === "ru" ? "Обновление метаданных каталога" : "Refresh catalogue metadata"}>
+              <details open={expandedAdminSections.metadata} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.metadata === isOpen ? current : {...current, metadata: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#6C3E91] bg-[#101116]" aria-label={language === "ru" ? "Обновление метаданных каталога" : "Refresh catalogue metadata"} id="admin-metadata">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-2.5"><Database className="h-5 w-5 shrink-0 text-[#FF764F]" /><span className="min-w-0"><span className="block font-semibold text-[#F6F4F5]">{language === "ru" ? "Обновление метаданных каталога" : "Refresh catalogue metadata"}</span><span className="mt-0.5 block text-xs text-muted-foreground">{language === "ru" ? "Прогресс сохраняется; можно сбросить и начать проверку заново" : "Progress is saved; reset it to start a fresh scan"}</span></span></span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -2427,7 +2451,7 @@ function Index() {
                   )}
                 </div>
               </details>
-              <details open={expandedAdminSections.quality} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.quality === isOpen ? current : {...current, quality: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#22232B] bg-[#101116]" aria-label={language === "ru" ? "Качество каталога" : "Catalog quality"}>
+              <details open={expandedAdminSections.quality} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.quality === isOpen ? current : {...current, quality: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#22232B] bg-[#101116]" aria-label={language === "ru" ? "Качество каталога" : "Catalog quality"} id="admin-quality">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-3"><Database className="h-6 w-6 shrink-0 text-[#FF764F]"/><span className="min-w-0"><span className="block font-semibold text-[#F6F4F5]">{language === "ru" ? "Качество каталога" : "Catalog quality"}</span><span className="mt-0.5 block text-xs text-[#A89CB8]">{language === "ru" ? "Неполных записей: " : "Incomplete records: "}{catalogQualitySummary.incomplete}</span></span></span><span className="rounded-full bg-[#1D1729] px-3 py-1 text-xs text-[#DCC8F8]">{language === "ru" ? "Всего: " : "Total: "}{catalogQualitySummary.total}</span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -2466,7 +2490,7 @@ function Index() {
                   <CatalogPosterRefreshPanel language={language} />
                 </div>
               </details>
-              <details open={expandedAdminSections.maintenance} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.maintenance === isOpen ? current : {...current, maintenance: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#22232B] bg-[#101116]" aria-label={language === "ru" ? "Обслуживание" : "Maintenance"}>
+              <details open={expandedAdminSections.maintenance} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.maintenance === isOpen ? current : {...current, maintenance: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#22232B] bg-[#101116]" aria-label={language === "ru" ? "Обслуживание" : "Maintenance"} id="admin-maintenance">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-3"><Settings className="h-6 w-6 shrink-0 text-[#FF764F]"/><span><span className="block font-semibold text-[#F6F4F5]">{language==="ru"?"Обслуживание":"Maintenance"}</span><span className="mt-0.5 block text-xs text-[#A89CB8]">{language==="ru"?"Проверка подключения к D1":"D1 connectivity check"}</span></span></span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -2477,7 +2501,7 @@ function Index() {
                   {maintenanceMessage && <p role="status" className="mt-3 rounded-lg bg-background/60 p-3 text-xs">{maintenanceMessage}</p>}
                 </div>
               </details>
-              <details open={expandedAdminSections.audit} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.audit === isOpen ? current : {...current, audit: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#22232B] bg-[#101116]" aria-label={language==="ru"?"История административных операций":"Admin operation history"}>
+              <details open={expandedAdminSections.audit} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.audit === isOpen ? current : {...current, audit: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#22232B] bg-[#101116]" aria-label={language==="ru"?"История административных операций":"Admin operation history"} id="admin-audit">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-3"><History className="h-6 w-6 shrink-0 text-[#FF764F]"/><span><span className="block font-semibold text-[#F6F4F5]">{language==="ru"?"История операций":"Operation history"}</span><span className="mt-0.5 block text-xs text-[#A89CB8]">{language==="ru"?"Последние 30 событий":"Latest 30 events"}</span></span></span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -2487,7 +2511,7 @@ function Index() {
                 </div>
               </details>
 
-              <YuberaPlusAdminPanel language={language} onOpenUser={userId=>setView("profile",userId)} />
+              <div id="admin-plus"><YuberaPlusAdminPanel language={language} onOpenUser={userId=>setView("profile",userId)} /></div>
 
               </>
             ) : (

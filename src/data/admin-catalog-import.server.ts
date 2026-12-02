@@ -847,29 +847,38 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         admin_poster_refresh_not_found: String(job.notFound + notFound),
         admin_poster_refresh_state: nextStatus,
         admin_poster_refresh_last_error: "",
-        admin_poster_refresh_next_at: nextStatus === "running" ? String(Date.now() + REQUEST_DELAY_MS) : "0",
       };
       const mutations: import("@/data/catalog-r2.shared").CatalogMutation[] = [];
       if (updates.length) mutations.push({ type: "upsert", items: updates });
       mutations.push({ type: "metadata", values });
       const operationId = ("poster" + job.runId + String(job.cursor).padStart(10, "0")).slice(0, 80);
       try {
+        // Keep the operation payload deterministic. A concurrent retry for the same
+        // run/cursor must submit equivalent mutation data to the coordinator.
         await submitCatalogMutation({ type: "batch", mutations }, operationId);
+        // Throttle metadata is a separate uniquely identified write so its timestamp
+        // cannot turn a duplicate batch into an operation-ID collision.
+        await saveMetadata({ admin_poster_refresh_next_at: nextStatus === "running" ? String(Date.now() + REQUEST_DELAY_MS) : "0" });
       } catch (error) {
         // A concurrent runner or a retry after a lost response may have committed
         // this exact cursor already. Treat that case as success only when R2 confirms
         // that the same run has advanced past this batch.
         if (error instanceof Error && error.message === "operation_id_reused") {
-          const latestState = await readAdminCatalogState(true);
-          if (adminPosterRefreshCheckpointCovers(latestState.metadata, job.runId, batch.nextCursor)) {
-            const latestJob = posterRefreshJobValues(latestState.metadata);
-            return json({
-              isAdmin: true,
-              posterRefreshJob: latestJob,
-              done: latestJob.status === "completed",
-              batch: batch.targets.length,
-              alreadyCommitted: true,
-            });
+          // A concurrent request can still be committing the identical batch.
+          // Wait briefly for its persisted checkpoint before reporting a failure.
+          for (let attempt = 0; attempt < 5; attempt += 1) {
+            const latestState = await readAdminCatalogState(true);
+            if (adminPosterRefreshCheckpointCovers(latestState.metadata, job.runId, batch.nextCursor)) {
+              const latestJob = posterRefreshJobValues(latestState.metadata);
+              return json({
+                isAdmin: true,
+                posterRefreshJob: latestJob,
+                done: latestJob.status === "completed",
+                batch: batch.targets.length,
+                alreadyCommitted: true,
+              });
+            }
+            if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 200));
           }
         }
         throw error;
