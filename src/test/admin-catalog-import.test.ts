@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds } from "@/data/admin-catalog-import.server";
+import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, normalizeAdminPosterRefreshIds } from "@/data/admin-catalog-import.server";
 
 describe("admin catalog import target", () => {
   it("accepts targets above the old 500-title application cap", () => {
@@ -291,6 +291,34 @@ describe("high-resolution Shikimori poster selection", () => {
     expect(selectAdminPosterRefreshTargets(items, "worldart").targets.map(item => item.id)).toEqual(["wa-cinema-20"]);
     expect(selectAdminPosterRefreshTargets(items, "worldart").notRefreshable).toBe(1);
     expect(normalizeAdminPosterRefreshIds(["10", "wa-cinema-20", "30", "999"], items, "worldart").map(item => item.id)).toEqual(["wa-cinema-20"]);
+  });
+
+  it("walks the catalogue in resumable batches of at most 40 eligible records", () => {
+    const items = Array.from({ length: 85 }, (_, index) => ({
+      id: String(index + 1), title: "Title " + index, original: "Title " + index, year: 2020,
+      episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "T",
+    }));
+    const first = getAdminPosterRefreshBatch(items, "all", 0);
+    const second = getAdminPosterRefreshBatch(items, "all", first.nextCursor);
+    const third = getAdminPosterRefreshBatch(items, "all", second.nextCursor);
+    expect(first.targets).toHaveLength(40);
+    expect(first.nextCursor).toBe(40);
+    expect(second.targets).toHaveLength(40);
+    expect(second.nextCursor).toBe(80);
+    expect(third.targets).toHaveLength(5);
+    expect(third.done).toBe(true);
+    expect(new Set([...first.targets, ...second.targets, ...third.targets].map(item => item.id)).size).toBe(85);
+  });
+
+  it("skips World Art-only records that have no Shikimori identity without losing cursor progress", () => {
+    const items = [
+      { id: "wa-cinema-10", title: "World Art only", original: "World Art only", year: 2020, episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "W", catalogSource: "kodik" as const, worldArtId: "10", worldArtType: "cinema" as const },
+      { id: "wa-cinema-20", title: "World Art linked", original: "World Art linked", year: 2020, episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "W", catalogSource: "kodik" as const, worldArtId: "20", worldArtType: "cinema" as const, shikimoriId: "200" },
+    ];
+    const batch = getAdminPosterRefreshBatch(items, "worldart", 0);
+    expect(batch.targets.map(item => item.id)).toEqual(["wa-cinema-20"]);
+    expect(batch.nextCursor).toBe(2);
+    expect(batch.done).toBe(true);
   });
 
   it("limits poster refresh selections to 100 unique catalogue records", () => {
