@@ -458,11 +458,27 @@ async function authorize(request: Request, env: Environment): Promise<{ db: D1Da
 function json(payload: unknown, status = 200): Response {
   return Response.json(payload, { status, headers: { "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer" } });
 }
+export function isRetryableShikimoriStatus(status: number): boolean {
+  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+}
 async function fetchGraphQL(query: string): Promise<ShikimoriAnime[]> {
-  const response = await fetch(API_URL, { method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json","User-Agent":"YUME/1.0"}, body:JSON.stringify({query}), signal:AbortSignal.timeout(12000) });
-  if (response.status === 429) {
-    const error = new Error("Shikimori ограничил частоту запросов.") as Error & { retryAfterMs?: number };
-    error.retryAfterMs = retryAfterMilliseconds(response.headers.get("Retry-After")) ?? 60000; throw error;
+  let response: Response;
+  try {
+    response = await fetch(API_URL, { method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json","User-Agent":"YUME/1.0"}, body:JSON.stringify({query}), signal:AbortSignal.timeout(12000) });
+  } catch {
+    const error = new Error("Shikimori временно недоступен: ошибка соединения.") as Error & { retryAfterMs?: number; retryable?: boolean };
+    error.retryAfterMs = 5000;
+    error.retryable = true;
+    throw error;
+  }
+  if (isRetryableShikimoriStatus(response.status)) {
+    const retryableError = response.status === 429
+      ? new Error("Shikimori ограничил частоту запросов.")
+      : new Error("Shikimori временно недоступен (HTTP " + response.status + ").");
+    const error = retryableError as Error & { retryAfterMs?: number; retryable?: boolean };
+    error.retryAfterMs = retryAfterMilliseconds(response.headers.get("Retry-After")) ?? (response.status === 429 ? 60000 : 5000);
+    error.retryable = true;
+    throw error;
   }
   if (!response.ok) throw new Error("Shikimori вернул HTTP " + response.status);
   const payload = await response.json() as Payload;
@@ -649,10 +665,17 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       let page: ShikimoriAnime[];
       try { page = await fetchPage(progress.cursor,progress.statusFilter); }
       catch (error) {
-        const retryAfterMs = Number((error as {retryAfterMs?:number}).retryAfterMs ?? 5000);
-        await saveMetadata({admin_import_errors:String(progress.errors+1),admin_import_resume_at:String(Date.now()+retryAfterMs),admin_import_state:"paused"});
-        const paused = metadata(await readAdminCatalogState(true));
-        return json({isAdmin:true,...paused,retryAfterMs,error:error instanceof Error?error.message:"Ошибка Shikimori"},503);
+        const retryable = (error as { retryable?: boolean }).retryable === true;
+        const nextErrors = progress.errors + 1;
+        const shouldRetry = retryable && nextErrors < 3;
+        const retryAfterMs = shouldRetry ? Math.max(1500, Number((error as {retryAfterMs?:number}).retryAfterMs ?? 5000)) : 0;
+        await saveMetadata({
+          admin_import_errors:String(nextErrors),
+          admin_import_resume_at:String(retryAfterMs ? Date.now()+retryAfterMs : 0),
+          admin_import_state:shouldRetry ? "running" : "paused",
+        });
+        const updated = metadata(await readAdminCatalogState(true));
+        return json({isAdmin:true,...updated,retryAfterMs,error:error instanceof Error?error.message:"Ошибка Shikimori"},503);
       }
       if (!page.length) {
         await saveMetadata({admin_import_state:"partial",admin_import_cache_pending:"0"});
