@@ -535,6 +535,11 @@ function posterRefreshJobValues(values: Record<string, string>) {
     lastError: values.admin_poster_refresh_last_error ?? "",
   };
 }
+export function adminPosterRefreshCheckpointCovers(values: Record<string, string>, runId: string, nextCursor: number): boolean {
+  const savedCursor = Number(values.admin_poster_refresh_cursor ?? 0);
+  return values.admin_poster_refresh_run_id === runId &&
+    Number.isSafeInteger(savedCursor) && savedCursor >= nextCursor;
+}
 function metadata(state: Awaited<ReturnType<typeof readAdminCatalogState>>) {
   return metadataValues(state.metadata);
 }
@@ -848,7 +853,27 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       if (updates.length) mutations.push({ type: "upsert", items: updates });
       mutations.push({ type: "metadata", values });
       const operationId = ("poster" + job.runId + String(job.cursor).padStart(10, "0")).slice(0, 80);
-      await submitCatalogMutation({ type: "batch", mutations }, operationId);
+      try {
+        await submitCatalogMutation({ type: "batch", mutations }, operationId);
+      } catch (error) {
+        // A concurrent runner or a retry after a lost response may have committed
+        // this exact cursor already. Treat that case as success only when R2 confirms
+        // that the same run has advanced past this batch.
+        if (error instanceof Error && error.message === "operation_id_reused") {
+          const latestState = await readAdminCatalogState(true);
+          if (adminPosterRefreshCheckpointCovers(latestState.metadata, job.runId, batch.nextCursor)) {
+            const latestJob = posterRefreshJobValues(latestState.metadata);
+            return json({
+              isAdmin: true,
+              posterRefreshJob: latestJob,
+              done: latestJob.status === "completed",
+              batch: batch.targets.length,
+              alreadyCommitted: true,
+            });
+          }
+        }
+        throw error;
+      }
       try {
         await audit(db, "catalog.poster.refresh.batch", "success", {
           runId: job.runId,
