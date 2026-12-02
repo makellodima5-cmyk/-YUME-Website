@@ -351,21 +351,21 @@ describe("high-resolution Shikimori poster selection", () => {
     expect(normalizeAdminPosterRefreshIds(["10", "wa-cinema-20", "30", "999"], items, "worldart").map(item => item.id)).toEqual(["wa-cinema-20"]);
   });
 
-  it("walks the catalogue in resumable batches of at most 40 eligible records", () => {
-    const items = Array.from({ length: 85 }, (_, index) => ({
+  it("walks the catalogue in resumable batches of at most 50 eligible records", () => {
+    const items = Array.from({ length: 105 }, (_, index) => ({
       id: String(index + 1), title: "Title " + index, original: "Title " + index, year: 2020,
       episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "T",
     }));
     const first = getAdminPosterRefreshBatch(items, "all", 0);
     const second = getAdminPosterRefreshBatch(items, "all", first.nextCursor);
     const third = getAdminPosterRefreshBatch(items, "all", second.nextCursor);
-    expect(first.targets).toHaveLength(40);
-    expect(first.nextCursor).toBe(40);
-    expect(second.targets).toHaveLength(40);
-    expect(second.nextCursor).toBe(80);
+    expect(first.targets).toHaveLength(50);
+    expect(first.nextCursor).toBe(50);
+    expect(second.targets).toHaveLength(50);
+    expect(second.nextCursor).toBe(100);
     expect(third.targets).toHaveLength(5);
     expect(third.done).toBe(true);
-    expect(new Set([...first.targets, ...second.targets, ...third.targets].map(item => item.id)).size).toBe(85);
+    expect(new Set([...first.targets, ...second.targets, ...third.targets].map(item => item.id)).size).toBe(105);
   });
 
   it("counts and pages poster targets without materializing the full candidate list", () => {
