@@ -190,6 +190,13 @@ describe("YUBERA community foundation", () => {
     expect(panel).toContain("Поиск по нику или @username");
     expect(panel).toContain("Загрузить ещё подписки");
     expect(panel).toContain("Загрузить ещё подписчиков");
+    expect(panel).toContain("Подписаны");
+    expect(panel).toContain("Отписаться от пользователя");
+    expect(panel).toContain("person.level");
+    expect(panel).toContain("person.is_plus");
+    expect(server).toContain("peopleWithMetadata(rows.results)");
+    expect(server).toContain("AS xp_total");
+    expect(server).toContain("AS is_plus");
   });
 
   it("debounces user search and discards stale responses", async () => {
