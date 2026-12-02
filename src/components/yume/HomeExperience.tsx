@@ -81,6 +81,25 @@ function collectionCountLabel(count: number, language: "ru" | "en", t: (key: Tra
   return count + " " + t(key as TranslationKey);
 }
 
+export function buildHomeCollectionCards(animeList: Anime[]) {
+  return COLLECTIONS.slice(0, 3).map((collection) => {
+    let count = 0;
+    const topPosters: Array<{ anime: Anime; rank: number }> = [];
+
+    for (const anime of animeList) {
+      if (!matchesCollectionGenres(anime.genres, collection.genres)) continue;
+      count += 1;
+      topPosters.push({ anime, rank: stableCollectionPosterRank(collection.id, anime.id) });
+      // Only the three lowest stable ranks are needed. Keeping this list bounded
+      // avoids sorting every matching title during server-side rendering.
+      topPosters.sort((a, b) => a.rank - b.rank || a.anime.id.localeCompare(b.anime.id));
+      if (topPosters.length > 3) topPosters.pop();
+    }
+
+    return { collection, count, posters: topPosters.map((entry) => entry.anime) };
+  }).filter((entry) => entry.count > 0);
+}
+
 export function HomeExperience({
   animeList, popular, newReleases, announcements, airing, onSelect, onSeeAll, onOpenCollection, onSupport, onRandomAnime, showSupport = false,
 }: HomeExperienceProps) {
@@ -97,15 +116,7 @@ export function HomeExperience({
       window.removeEventListener("storage", refreshRecommendations);
     };
   }, [animeList]);
-  const collectionCards = useMemo(() => COLLECTIONS.slice(0, 3).map((collection) => {
-    const matches = animeList.filter((anime) => matchesCollectionGenres(anime.genres, collection.genres));
-    const posters = matches
-      .map((anime) => ({ anime, rank: stableCollectionPosterRank(collection.id, anime.id) }))
-      .sort((a, b) => a.rank - b.rank || a.anime.id.localeCompare(b.anime.id))
-      .slice(0, 3)
-      .map((entry) => entry.anime);
-    return { collection, count: matches.length, posters };
-  }).filter((entry) => entry.count > 0), [animeList]);
+  const collectionCards = useMemo(() => buildHomeCollectionCards(animeList), [animeList]);
   const seeAll = (view: View) => <button type="button" onClick={() => onSeeAll(view)} className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-primary">{ru ? "Все" : "See all"} <ChevronRight className="h-4 w-4" /></button>;
 
   return (
