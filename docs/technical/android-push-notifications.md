@@ -7,8 +7,8 @@ Android admin notifications are an additional delivery channel. The existing adm
 Create the dedicated push queue and its dead-letter queue once:
 
 ```sh
-wrangler queues create yume-android-push-tasks
-wrangler queues create yume-android-push-tasks-dlq
+bunx wrangler@4 queues create yume-android-push-tasks
+bunx wrangler@4 queues create yume-android-push-tasks-dlq
 ```
 
 The push queue is separate from `yume-web-tasks`, so Android fanout cannot fill the queue used by the existing Telegram and episode-notification deliveries.
