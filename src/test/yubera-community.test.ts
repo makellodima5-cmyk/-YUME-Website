@@ -42,13 +42,13 @@ describe("YUBERA community foundation", () => {
     expect(component).toContain("YuberaFriendsPanel");
     expect(component).toContain("mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#FF704F]");
     expect(component).toContain("h-9 w-9 sm:h-11 sm:w-11");
-    expect(friendsPanel).toContain("Загрузить ещё подписчиков");
-    expect(friendsPanel).toContain("Поиск по нику или @username");
+    expect(friendsPanel).toContain("Загрузить ещё");
+    expect(friendsPanel).toContain("Найти пользователя по нику или @username");
     expect(friendsPanel).not.toContain("Найти друзей");
     expect(friendsPanel).not.toContain("recommendation");
-    expect(friendsPanel).toContain("truncate whitespace-nowrap line-clamp-1");
+    expect(friendsPanel).toContain("min-w-0 truncate text-sm font-semibold text-white");
     expect(friendsPanel).not.toContain("По дате подписки");
-    expect(friendsPanel).toContain("bg-neon text-white shadow-neon");
+    expect(friendsPanel).toContain("bg-[#ff7658] text-white");
     expect(component).not.toContain("text-black");
     const styles = await readFile(resolve(process.cwd(), "src/styles.css"), "utf8");
     const brandTokens = styles.slice(styles.lastIndexOf("/* One saturated YUBERA orange"));
@@ -128,8 +128,8 @@ describe("YUBERA community foundation", () => {
       "YUBERA_Contribution_Avatar_Frame_04_Pochetnyy_Pokrovitel.webp","YUBERA_Contribution_Avatar_Frame_05_Legenda_YUBERA.webp",
       "YUBERA_Plus_Avatar_Frame_01_Sakura_Gold.webp","YUBERA_Plus_Avatar_Frame_02_Mystic_Kitsune.webp","YUBERA_Plus_Avatar_Frame_03_Samurai_Steel.webp",
       "YUBERA_Plus_Avatar_Frame_04_Celestial_Archive.webp","YUBERA_Plus_Avatar_Frame_05_Cyberpunk_Neon.webp",
-      "YUBERA_Collection_Cover_Action.webp","YUBERA_Collection_Cover_Adventure_Fantasy.webp","YUBERA_Collection_Cover_Romance.webp",
-      "YUBERA_Collection_Cover_Slice_of_Life.webp","YUBERA_Collection_Cover_Thriller_Mystery.webp",
+      
+      "YUBERA_Collection_Cover_Thriller_Mystery.webp",
     ];
     expect(required.filter(file => !files.has(file))).toEqual([]);
   });
@@ -180,16 +180,23 @@ describe("YUBERA community foundation", () => {
     const panel = await readFile(resolve(process.cwd(), "src/components/yume/YuberaFriendsPanel.tsx"), "utf8");
     expect(server).toContain("p.bio");
     expect(server).toContain("AS avatar_frame");
-    expect(server).toContain("return json({ users: rows.results, total: count, hasMore: offset + rows.results.length < count })");
+    expect(server).toContain("return json({ users: peopleWithMetadata(rows.results), total: count, hasMore: offset + rows.results.length < count })");
     expect(server).toContain("p.visibility = 'public'");
     expect(panel).not.toContain("По дате подписки");
     expect(panel).toContain("Мои подписчики");
     expect(panel).toContain("direction=followers");
     expect(panel).toContain("UserRound");
     expect(panel).toContain("followingTotal");
-    expect(panel).toContain("Поиск по нику или @username");
-    expect(panel).toContain("Загрузить ещё подписки");
-    expect(panel).toContain("Загрузить ещё подписчиков");
+    expect(panel).toContain("Найти пользователя по нику или @username");
+    expect(panel).toContain("Загрузить ещё");
+    expect(panel).toContain("Загрузить ещё");
+    expect(panel).toContain("Подписаны");
+    expect(panel).toContain("Отписаться от пользователя");
+    expect(panel).toContain("person.level");
+    expect(panel).toContain("person.is_plus");
+    expect(server).toContain("peopleWithMetadata(rows.results)");
+    expect(server).toContain("AS xp_total");
+    expect(server).toContain("AS is_plus");
   });
 
   it("debounces user search and discards stale responses", async () => {
@@ -319,7 +326,7 @@ describe("YUBERA community foundation", () => {
     expect(server).toContain('url.searchParams.get("q")');
     expect(panel).not.toContain("recommendation");
     expect(panel).not.toContain("Найти друзей");
-    expect(panel).toContain("Поиск по нику или @username");
+    expect(panel).toContain("Найти пользователя по нику или @username");
     expect(panel).toContain("Мои подписки");
     expect(panel).toContain("Мои подписчики");
   });

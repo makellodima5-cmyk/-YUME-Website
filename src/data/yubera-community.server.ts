@@ -17,7 +17,8 @@ type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
 type UserRow = {
   id: string; telegram_user_id: string; telegram_first_name: string; telegram_last_name: string | null;
   telegram_username: string | null; telegram_photo_url: string | null;
-  bio?: string; avatar_frame?: string | null; is_following?: number; created_at?: string;
+  bio?: string; custom_name?: string | null; avatar_frame?: string | null; is_following?: number; is_plus?: number;
+  xp_total?: number; xp_level_override?: number | null; level?: number; created_at?: string;
 };
 type ProfileRow = { bio: string; visibility: "public" | "private"; avatar_frame: string | null; custom_name?: string | null };
 const FREE_COLLECTIONS = 5;
@@ -97,6 +98,13 @@ async function xpTotal(database: Database, userId: string): Promise<number> {
   const row = await database.prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM yume_xp_ledger WHERE user_id = ?")
     .bind(userId).first<{ total: number }>();
   return Math.max(0, Number(row?.total ?? 0));
+}
+function peopleWithMetadata(rows: UserRow[]) {
+  return rows.map((row) => ({
+    ...row,
+    is_plus: Number(row.is_plus ?? 0),
+    level: xpState(Number(row.xp_total ?? 0), row.xp_level_override == null ? null : Number(row.xp_level_override)).level,
+  }));
 }
 function xpState(total: number, manualLevel: number | null = null) {
   const current = manualLevel === null
@@ -245,7 +253,10 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
       if (query) {
         const [rows, total] = await Promise.all([
           database.prepare(`SELECT u.id,u.telegram_first_name,u.telegram_last_name,u.telegram_username,u.telegram_photo_url,
-            p.bio,
+            p.bio,p.custom_name,
+            EXISTS(SELECT 1 FROM yume_plus_subscriptions ps WHERE ps.user_id=u.id AND ps.status='active' AND ps.expires_at > CAST(strftime('%s','now') AS INTEGER)*1000) AS is_plus,
+            (SELECT COALESCE(SUM(x.amount),0) FROM yume_xp_ledger x WHERE x.user_id=u.id) AS xp_total,
+            (SELECT xp_level FROM yume_user_level_overrides lo WHERE lo.user_id=u.id) AS xp_level_override,
             CASE WHEN p.avatar_frame LIKE 'YUBERA_Contribution_Avatar_Frame_%' THEN p.avatar_frame
               WHEN p.avatar_frame LIKE 'YUBERA_Plus_Avatar_Frame_%' AND EXISTS(
                 SELECT 1 FROM yume_plus_subscriptions s WHERE s.user_id=u.id AND s.status='active' AND s.expires_at > ?
@@ -254,20 +265,23 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
             FROM yume_users u JOIN yume_profiles p ON p.user_id = u.id
             WHERE p.visibility = 'public' AND u.id <> ?
             AND (lower(u.telegram_first_name || ' ' || COALESCE(u.telegram_last_name,'')) LIKE lower(?) OR lower(COALESCE(u.telegram_username,'')) LIKE lower(?))
-            ORDER BY u.telegram_first_name,u.id LIMIT 30 OFFSET ?`)
-            .bind(Date.now(), userId, userId, `%${query}%`, `%${query.replace(/^@/, "")}%`, offset).all<UserRow>(),
+            ORDER BY CASE WHEN lower(COALESCE(u.telegram_username,'')) = lower(?) THEN 0 WHEN lower(COALESCE(u.telegram_username,'')) LIKE lower(?) THEN 1 WHEN lower(u.telegram_first_name || ' ' || COALESCE(u.telegram_last_name,'')) LIKE lower(?) THEN 2 ELSE 3 END, u.telegram_first_name,u.id LIMIT 30 OFFSET ?`)
+            .bind(Date.now(), userId, userId, `%${query}%`, `%${query.replace(/^@/, "")}%`, query.replace(/^@/, ""), `${query.replace(/^@/, "")}%`, `%${query}%`, offset).all<UserRow>(),
           database.prepare(`SELECT COUNT(*) AS count FROM yume_users u JOIN yume_profiles p ON p.user_id=u.id
             WHERE p.visibility='public' AND u.id<>?
             AND (lower(u.telegram_first_name || ' ' || COALESCE(u.telegram_last_name,'')) LIKE lower(?) OR lower(COALESCE(u.telegram_username,'')) LIKE lower(?))`)
             .bind(userId, `%${query}%`, `%${query.replace(/^@/, "")}%`).first<{count:number}>(),
         ]);
         const count = Number(total?.count ?? 0);
-        return json({ users: rows.results, total: count, hasMore: offset + rows.results.length < count });
+        return json({ users: peopleWithMetadata(rows.results), total: count, hasMore: offset + rows.results.length < count });
       }
       if (url.searchParams.get("direction") === "followers") {
         const [rows, total] = await Promise.all([
           database.prepare(`SELECT u.id,u.telegram_first_name,u.telegram_last_name,u.telegram_username,u.telegram_photo_url,
-            p.bio,
+            p.bio,p.custom_name,
+            EXISTS(SELECT 1 FROM yume_plus_subscriptions ps WHERE ps.user_id=u.id AND ps.status='active' AND ps.expires_at > CAST(strftime('%s','now') AS INTEGER)*1000) AS is_plus,
+            (SELECT COALESCE(SUM(x.amount),0) FROM yume_xp_ledger x WHERE x.user_id=u.id) AS xp_total,
+            (SELECT xp_level FROM yume_user_level_overrides lo WHERE lo.user_id=u.id) AS xp_level_override,
             CASE WHEN p.avatar_frame LIKE 'YUBERA_Contribution_Avatar_Frame_%' THEN p.avatar_frame
               WHEN p.avatar_frame LIKE 'YUBERA_Plus_Avatar_Frame_%' AND EXISTS(
                 SELECT 1 FROM yume_plus_subscriptions s WHERE s.user_id=u.id AND s.status='active' AND s.expires_at > ?
@@ -279,22 +293,25 @@ export async function handleYuberaCommunity(request: Request): Promise<Response>
           database.prepare("SELECT COUNT(*) AS count FROM yume_follows f JOIN yume_profiles p ON p.user_id=f.follower_id WHERE f.followed_id = ? AND p.visibility='public'").bind(userId).first<{count:number}>(),
         ]);
         const count = Number(total?.count ?? 0);
-        return json({ users: rows.results, total: count, hasMore: offset + rows.results.length < count });
+        return json({ users: peopleWithMetadata(rows.results), total: count, hasMore: offset + rows.results.length < count });
       }
       const [rows, total] = await Promise.all([
         database.prepare(`SELECT u.id,u.telegram_first_name,u.telegram_last_name,u.telegram_username,u.telegram_photo_url,
-          p.bio,
+          p.bio,p.custom_name,
+            EXISTS(SELECT 1 FROM yume_plus_subscriptions ps WHERE ps.user_id=u.id AND ps.status='active' AND ps.expires_at > CAST(strftime('%s','now') AS INTEGER)*1000) AS is_plus,
+            (SELECT COALESCE(SUM(x.amount),0) FROM yume_xp_ledger x WHERE x.user_id=u.id) AS xp_total,
+            (SELECT xp_level FROM yume_user_level_overrides lo WHERE lo.user_id=u.id) AS xp_level_override,
           CASE WHEN p.avatar_frame LIKE 'YUBERA_Contribution_Avatar_Frame_%' THEN p.avatar_frame
             WHEN p.avatar_frame LIKE 'YUBERA_Plus_Avatar_Frame_%' AND EXISTS(
               SELECT 1 FROM yume_plus_subscriptions s WHERE s.user_id=u.id AND s.status='active' AND s.expires_at > ?
             ) THEN p.avatar_frame ELSE NULL END AS avatar_frame,
-          f.created_at
+          f.created_at,1 AS is_following
           FROM yume_follows f JOIN yume_users u ON u.id = f.followed_id JOIN yume_profiles p ON p.user_id = u.id
           WHERE p.visibility = 'public' AND f.follower_id = ? ORDER BY f.created_at DESC LIMIT 30 OFFSET ?`).bind(Date.now(), userId, offset).all<UserRow>(),
         database.prepare("SELECT COUNT(*) AS count FROM yume_follows f JOIN yume_profiles p ON p.user_id=f.followed_id WHERE f.follower_id = ? AND p.visibility='public'").bind(userId).first<{count:number}>(),
       ]);
       const count = Number(total?.count ?? 0);
-      return json({ users: rows.results, total: count, hasMore: offset + rows.results.length < count });
+      return json({ users: peopleWithMetadata(rows.results), total: count, hasMore: offset + rows.results.length < count });
     }
     if (action === "collection") {
       const collectionId = url.searchParams.get("id") ?? "";
