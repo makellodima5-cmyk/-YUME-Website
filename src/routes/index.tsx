@@ -1479,7 +1479,9 @@ function Index() {
   const availableTypes = useMemo(() => catalogFacets?.types ?? Array.from(new Set(ANIME.map(a=>a.kind?.trim() || (a.episodes===1 ? "Фильм":"TV")))).filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru")), [ANIME,catalogFacets]);
   const availableAgeRatings = useMemo(() => { if (catalogFacets) return catalogFacets.ageRatings; const order=["Без ограничений","12+","16+","18+"]; return Array.from(new Set(ANIME.map(a=>a.ageRating).filter((v):v is string=>Boolean(v)))).sort((a,b)=>order.indexOf(a)-order.indexOf(b)); }, [ANIME,catalogFacets]);
   const catalogYearRange = useMemo(() => { if (catalogFacets) return {min:catalogFacets.yearMin,max:catalogFacets.yearMax}; const years=ANIME.map(a=>a.year).filter(y=>Number.isFinite(y)&&y>0); return {min:years.length?Math.min(...years):1900,max:years.length?Math.max(...years):new Date().getFullYear()}; }, [ANIME,catalogFacets]);
-  const searchText = view === "catalog" ? catalogQuery.trim() : view === "home" ? submittedQuery.trim() : "";
+  // Apply catalogue text search only after form submission, matching the URL state.
+  // Typing into the input should not repeatedly scan and sort the full catalogue.
+  const searchText = view === "catalog" ? (urlQuery ?? "").trim() : view === "home" ? submittedQuery.trim() : "";
   const catalogResults = useMemo(
     () => filterAndSortCatalog(ANIME, searchText, activeFilters, sortBy, language, displayGenre),
     [ANIME, searchText, activeFilters, sortBy, language],
