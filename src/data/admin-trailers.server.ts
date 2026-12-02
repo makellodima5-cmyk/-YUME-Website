@@ -41,12 +41,8 @@ export async function handleAdminTrailers(request:Request):Promise<Response>{
     const queue=(()=>{try{return JSON.parse(meta.trailer_queue_ids??"[]") as string[];}catch{return [] as string[];}})();
     const cursor=Number(meta.trailer_queue_cursor??0),checked=Number(meta.trailer_queue_checked??0),foundCount=Number(meta.trailer_queue_found??0);
     const pending=Math.max(0,queue.length-cursor);
-    if(request.method==="GET")return json({isAdmin:true,total:queue.length,pending,checked,found:foundCount,missing,catalogTotal:total,catalogWithTrailer:found,delayMs:DELAY,auto:meta.trailer_auto_enabled==="1"});
+    if(request.method==="GET")return json({isAdmin:true,total:queue.length,pending,checked,found:foundCount,missing,catalogTotal:total,catalogWithTrailer:found,delayMs:DELAY});
     let body:{action?:string};try{body=await request.json() as {action?:string};}catch{return json({error:"invalid_json"},400);}
-    if(body.action==="auto-enable"||body.action==="auto-disable"){
-      await submitCatalogMutation({type:"metadata",values:{trailer_auto_enabled:body.action==="auto-enable"?"1":"0"}});
-      return json({isAdmin:true,auto:body.action==="auto-enable"});
-    }
     if(body.action==="start"){
       const ids=state.items.filter(a=>!a.youtubeTrailerId).map(a=>a.id);
       await submitCatalogMutation({type:"metadata",values:{trailer_queue_ids:JSON.stringify(ids),trailer_queue_cursor:"0",trailer_queue_checked:"0",trailer_queue_found:"0"}});
