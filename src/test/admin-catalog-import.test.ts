@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus, shouldRetryAdminCatalogImport } from "@/data/admin-catalog-import.server";
+import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus, shouldRetryAdminCatalogImport, nextAdminCatalogImportConsecutiveErrors } from "@/data/admin-catalog-import.server";
 
 describe("Shikimori transient failure handling", () => {
   it("retries rate limits and temporary upstream/server failures", () => {
@@ -19,6 +19,19 @@ describe("Shikimori transient failure handling", () => {
     expect(shouldRetryAdminCatalogImport(true, 2)).toBe(true);
     expect(shouldRetryAdminCatalogImport(true, 3)).toBe(false);
     expect(shouldRetryAdminCatalogImport(false, 1)).toBe(false);
+  });
+
+  it("resets the retry streak after a successful imported page", () => {
+    let failures = 0;
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, false);
+    expect(shouldRetryAdminCatalogImport(true, failures)).toBe(true);
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, true);
+    expect(failures).toBe(0);
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, false);
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, false);
+    expect(shouldRetryAdminCatalogImport(true, failures)).toBe(true);
+    failures = nextAdminCatalogImportConsecutiveErrors(failures, false);
+    expect(shouldRetryAdminCatalogImport(true, failures)).toBe(false);
   });
 });
 
