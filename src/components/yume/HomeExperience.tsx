@@ -81,22 +81,6 @@ function collectionCountLabel(count: number, language: "ru" | "en", t: (key: Tra
   return count + " " + t(key as TranslationKey);
 }
 
-export function HomeExperience({
-  animeList, popular, newReleases, announcements, airing, onSelect, onSeeAll, onOpenCollection, onSupport, onRandomAnime, showSupport = false,
-}: HomeExperienceProps) {
-  const { language, t } = useYumePreferences();
-  const ru = language === "ru";
-  const [recommendations, setRecommendations] = useState<Anime[]>([]);
-  useEffect(() => {
-    const refreshRecommendations = () => setRecommendations(getHomeRecommendations(animeList, readPlaybackProgress()));
-    refreshRecommendations();
-    window.addEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshRecommendations);
-    window.addEventListener("storage", refreshRecommendations);
-    return () => {
-      window.removeEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshRecommendations);
-      window.removeEventListener("storage", refreshRecommendations);
-    };
-  }, [animeList]);
 export function buildHomeCollectionCards(animeList: Anime[]) {
   return COLLECTIONS.slice(0, 3).map((collection) => {
     let count = 0;
@@ -116,6 +100,22 @@ export function buildHomeCollectionCards(animeList: Anime[]) {
   }).filter((entry) => entry.count > 0);
 }
 
+export function HomeExperience({
+  animeList, popular, newReleases, announcements, airing, onSelect, onSeeAll, onOpenCollection, onSupport, onRandomAnime, showSupport = false,
+}: HomeExperienceProps) {
+  const { language, t } = useYumePreferences();
+  const ru = language === "ru";
+  const [recommendations, setRecommendations] = useState<Anime[]>([]);
+  useEffect(() => {
+    const refreshRecommendations = () => setRecommendations(getHomeRecommendations(animeList, readPlaybackProgress()));
+    refreshRecommendations();
+    window.addEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshRecommendations);
+    window.addEventListener("storage", refreshRecommendations);
+    return () => {
+      window.removeEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refreshRecommendations);
+      window.removeEventListener("storage", refreshRecommendations);
+    };
+  }, [animeList]);
   const collectionCards = useMemo(() => buildHomeCollectionCards(animeList), [animeList]);
   const seeAll = (view: View) => <button type="button" onClick={() => onSeeAll(view)} className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-primary">{ru ? "Все" : "See all"} <ChevronRight className="h-4 w-4" /></button>;
 
