@@ -664,7 +664,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       const fresh = state; const progress = metadata(fresh);
       if (progress.state !== "running") return json({isAdmin:true,...progress,message:"Нет активного импорта."},409);
       const resumeAt = Number(fresh.metadata.admin_import_resume_at ?? "0");
-      if (resumeAt > Date.now()) return json({isAdmin:true,...progress,retryAfterMs:resumeAt-Date.now()},503);
+      if (resumeAt > Date.now()) return json({isAdmin:true,...progress,retryAfterMs:resumeAt-Date.now()},202);
       let page: ShikimoriAnime[];
       try { page = await fetchPage(progress.cursor,progress.statusFilter); }
       catch (error) {
