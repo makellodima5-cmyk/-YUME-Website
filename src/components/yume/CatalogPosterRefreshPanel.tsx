@@ -21,6 +21,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
   const [hasMore, setHasMore] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loadingList, setLoadingList] = useState(true);
   const [message, setMessage] = useState("");
   const [job, setJob] = useState<PosterJob | null>(null);
   const resumedOnMount = useRef(false);
@@ -110,7 +111,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    setBusy(true);
+    setLoadingList(true);
     fetch("/api/admin/catalog-import?posterSource=" + source + "&posterOffset=" + offset, { credentials: "same-origin", cache: "no-store" })
       .then(async response => {
         const payload = await response.json().catch(() => ({})) as {
@@ -125,7 +126,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
         setHasMore(payload.posterRefresh.hasMore ?? false);
       }).catch(error => {
         if (!cancelled) setMessage(error instanceof Error ? error.message : "Could not load poster candidates.");
-      }).finally(() => { if (!cancelled) setBusy(false); });
+      }).finally(() => { if (!cancelled) setLoadingList(false); });
     return () => { cancelled = true; };
   }, [source, offset, reloadToken]);
 
@@ -216,7 +217,7 @@ export function CatalogPosterRefreshPanel({ language }: Props) {
         </div>
       </div>
       <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
-        {items.length === 0 ? <p className="rounded-lg bg-background/60 p-3 text-xs text-muted-foreground">{busy ? (ru ? "Загрузка…" : "Loading…") : (ru ? "Нет тайтлов, доступных для обновления в этом источнике." : "No titles available for refresh from this source.")}</p> : items.map(item => (
+        {items.length === 0 ? <p className="rounded-lg bg-background/60 p-3 text-xs text-muted-foreground">{loadingList ? (ru ? "Загрузка…" : "Loading…") : (ru ? "Нет тайтлов, доступных для обновления в этом источнике." : "No titles available for refresh from this source.")}</p> : items.map(item => (
           <label key={item.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-background/50 p-2 text-sm">
             <input type="checkbox" checked={selected.includes(item.id)} disabled={busy || (!selected.includes(item.id) && selected.length >= 100)} onChange={event => setSelected(current => event.target.checked ? (current.includes(item.id) || current.length >= 100 ? current : [...current, item.id]) : current.filter(id => id !== item.id))} />
             {item.posterUrl && <img src={item.posterUrl} alt="" loading="lazy" className="h-12 w-8 shrink-0 rounded object-cover" />}
