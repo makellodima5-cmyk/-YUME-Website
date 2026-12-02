@@ -692,7 +692,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       if (!targets.length) return json({error:"no_refreshable_ids",message:"Выбери тайтлы, для которых доступна связь с Shikimori."},400);
       const sourceIds = Array.from(new Set(targets.map((target)=>target.shikimoriId)));
       let fresh: ShikimoriAnime[];
-      try { fresh = await fetchByIds(sourceIds); }
+      try { fresh = await fetchPosterByIds(sourceIds); }
       catch (error) {
         const retryAfterMs = Number((error as {retryAfterMs?:number}).retryAfterMs ?? 0);
         return json({isAdmin:true,error:"shikimori_poster_refresh_failed",message:error instanceof Error?error.message:"Не удалось получить постеры из Shikimori.",retryAfterMs},retryAfterMs?429:503);
