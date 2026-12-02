@@ -234,9 +234,9 @@ export function YuberaFriendsPanel({ onOpenProfile, onFollowChange }: Props) {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <label className="flex h-[56px] items-center gap-3 rounded-[17px] border border-white/[0.16] bg-[linear-gradient(110deg,#202129_0%,#191a21_100%)] px-4  sm:h-[64px] sm:px-5">
+      <label className="flex h-[56px] items-center gap-3 rounded-[17px] border border-white/[0.16] bg-[linear-gradient(110deg,#202129_0%,#191a21_100%)] px-4 transition focus-within:border-white/30 sm:h-[64px] sm:px-5">
         <Search className="h-6 w-6 shrink-0 text-white/90" strokeWidth={2.1} />
-        <input value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent text-base text-white outline-none focus-visible:outline-none placeholder:text-white/55 sm:text-lg" placeholder="Найти пользователя" aria-label="Найти пользователя" />
+        <input value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 bg-transparent text-base text-white outline-none focus-visible:outline-2 focus-visible:outline-white/40 focus-visible:outline-offset-2 placeholder:text-white/55 sm:text-lg" placeholder="Найти пользователя" aria-label="Найти пользователя" />
         {searchLoading && <LoaderCircle className="h-5 w-5 animate-spin text-[#ff8a3d]" />}
         {search && <button type="button" onClick={() => setSearch("")} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white" aria-label="Очистить поиск"><X className="h-4 w-4" /></button>}
       </label>
