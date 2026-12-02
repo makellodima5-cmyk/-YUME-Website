@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus } from "@/data/admin-catalog-import.server";
+import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus, shouldRetryAdminCatalogImport } from "@/data/admin-catalog-import.server";
 
 describe("Shikimori transient failure handling", () => {
   it("retries rate limits and temporary upstream/server failures", () => {
@@ -12,6 +12,13 @@ describe("Shikimori transient failure handling", () => {
     for (const status of [400, 401, 403, 404, 422]) {
       expect(isRetryableShikimoriStatus(status)).toBe(false);
     }
+  });
+
+  it("retries at most three consecutive transient failures", () => {
+    expect(shouldRetryAdminCatalogImport(true, 1)).toBe(true);
+    expect(shouldRetryAdminCatalogImport(true, 2)).toBe(true);
+    expect(shouldRetryAdminCatalogImport(true, 3)).toBe(false);
+    expect(shouldRetryAdminCatalogImport(false, 1)).toBe(false);
   });
 });
 
