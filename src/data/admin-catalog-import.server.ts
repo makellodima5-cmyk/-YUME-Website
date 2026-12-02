@@ -698,7 +698,8 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         return json({isAdmin:true,error:"shikimori_poster_refresh_failed",message:error instanceof Error?error.message:"Не удалось получить постеры из Shikimori.",retryAfterMs},retryAfterMs?429:503);
       }
       const freshById = new Map(fresh.map((item)=>[String(item.id),item]));
-      const currentById = new Map(state.items.map((item)=>[item.id,item]));
+      const latestState = await readAdminCatalogState(true);
+      const currentById = new Map(latestState.items.map((item)=>[item.id,item]));
       const updates: Anime[] = [];
       let notFound = 0;
       let unchanged = 0;
