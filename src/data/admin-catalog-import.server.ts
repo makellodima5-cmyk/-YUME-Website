@@ -855,9 +855,9 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
           source: job.source,
           cursor: job.cursor,
           nextCursor: batch.nextCursor,
-          updatedIds: updates.map((item) => item.id),
-          unchangedIds,
-          notFoundIds,
+          updatedTitles: updates.map((item) => ({ id: item.id, title: item.title.slice(0, 32) })),
+          unchanged: unchangedIds.length,
+          notFound: notFoundIds.length,
         }, actor);
       } catch (error) {
         console.error("[YUME][POSTER_REFRESH] Batch audit write failed.", {
