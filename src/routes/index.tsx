@@ -1050,7 +1050,7 @@ function Index() {
       for (let requestCount=0; requestCount<120; requestCount++) {
         const response = await fetch("/api/admin/catalog-import", {method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"step"})});
         const payload = await response.json().catch(() => ({})) as typeof adminImport & {isAdmin?:boolean;error?:string;message?:string;retryAfterMs?:number};
-        if (response.status === 503 && payload.isAdmin === true && typeof payload.retryAfterMs === "number" && payload.retryAfterMs > 0 && payload.state === "running") {
+        if ((response.status === 202 || response.status === 503) && payload.isAdmin === true && typeof payload.retryAfterMs === "number" && payload.retryAfterMs > 0 && payload.state === "running") {
           setAdminImport(payload);
           setAdminImportMessage(language === "ru" ? "Ожидаю разрешённое время следующей страницы импорта…" : "Waiting for the next import page window…");
           await new Promise(resolve => setTimeout(resolve, Math.min(30000, Math.max(500, payload.retryAfterMs))));
