@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds } from "@/data/admin-catalog-import.server";
+import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers } from "@/data/admin-catalog-import.server";
 
 describe("admin catalog import target", () => {
   it("accepts targets above the old 500-title application cap", () => {
@@ -271,6 +271,30 @@ describe("Kodik World Art catalogue import", () => {
       material_data: { anime_title: "Наруто" },
     }], ["20"], ["animation:262"]);
     expect(item?.alreadyInCatalog).toBe(true);
+  });
+});
+
+describe("bulk poster refresh idempotency recovery", () => {
+  it("recognizes a batch committed by another runner for the same refresh run", () => {
+    expect(adminPosterRefreshCheckpointCovers({
+      admin_poster_refresh_run_id: "run-a",
+      admin_poster_refresh_cursor: "80",
+    }, "run-a", 40)).toBe(true);
+  });
+
+  it("does not mistake another run or an unadvanced checkpoint for a committed batch", () => {
+    expect(adminPosterRefreshCheckpointCovers({
+      admin_poster_refresh_run_id: "run-b",
+      admin_poster_refresh_cursor: "80",
+    }, "run-a", 40)).toBe(false);
+    expect(adminPosterRefreshCheckpointCovers({
+      admin_poster_refresh_run_id: "run-a",
+      admin_poster_refresh_cursor: "20",
+    }, "run-a", 40)).toBe(false);
+    expect(adminPosterRefreshCheckpointCovers({
+      admin_poster_refresh_run_id: "run-a",
+      admin_poster_refresh_cursor: "invalid",
+    }, "run-a", 40)).toBe(false);
   });
 });
 
