@@ -2189,3 +2189,58 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 .yubera-profile-collection-card:has(.yubera-profile-collection-card-main:active) {
   transform: scale(.985);
 }
+
+
+/* Floating glass bottom navigation: preserve destinations and active-state behavior. */
+.yubera-bottom-nav {
+  inset-inline: max(12px, env(safe-area-inset-left, 0px), var(--yume-tg-safe-left, 0px)) max(12px, env(safe-area-inset-right, 0px), var(--yume-tg-safe-right, 0px));
+  bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--yume-tg-safe-bottom, 0px)));
+  width: min(calc(100% - 24px), 620px);
+  max-width: 620px;
+  margin-inline: auto;
+  box-sizing: border-box;
+  gap: 4px;
+  min-height: 68px;
+  padding: 7px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  background: rgba(22, 22, 27, 0.76);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] .yubera-bottom-nav {
+  border-color: rgba(36, 28, 44, 0.13);
+  background: rgba(250, 248, 252, 0.80);
+  box-shadow: 0 10px 30px rgba(36, 28, 44, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.yubera-bottom-nav button {
+  min-height: 52px;
+  border-radius: 15px;
+  gap: 3px;
+  padding: 4px 2px;
+  font-size: 0.67rem;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.yubera-bottom-nav button[aria-current="page"] {
+  background: rgba(255, 87, 56, 0.10);
+}
+
+.yubera-with-bottom-nav {
+  padding-bottom: calc(6.7rem + max(env(safe-area-inset-bottom, 0px), var(--yume-tg-safe-bottom, 0px)));
+}
+
+@media (min-width: 768px) {
+  .yubera-with-bottom-nav {
+    padding-bottom: calc(6.7rem + max(env(safe-area-inset-bottom, 0px), var(--yume-tg-safe-bottom, 0px)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yubera-bottom-nav button {
+    transition: none;
+  }
+}
