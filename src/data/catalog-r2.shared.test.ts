@@ -28,6 +28,12 @@ describe("R2 catalogue state mutations",()=>{
     expect(next.items).toHaveLength(2);
     expect(next.items.find(item=>item.id==="1")?.title).toBe("Updated");
   });
+  it("updates a small batch without reordering untouched rows and appends new rows",()=>{
+    const initial=applyCatalogMutation(emptyCatalogState(),{type:"upsert",items:[anime("1"),anime("2"),anime("3")]});
+    const next=applyCatalogMutation(initial,{type:"upsert",items:[anime("2","Updated"),anime("4","New")]});
+    expect(next.items.map(item=>item.id)).toEqual(["1","2","3","4"]);
+    expect(next.items.find(item=>item.id==="2")?.title).toBe("Updated");
+  });
   it("records exclusions on delete and clears them on restore/upsert",()=>{
     const initial=applyCatalogMutation(emptyCatalogState(),{type:"upsert",items:[anime("42","Example")]});
     const deleted=applyCatalogMutation(initial,{type:"delete",animeIds:["42"]});
