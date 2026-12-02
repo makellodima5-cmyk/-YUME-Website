@@ -1,3 +1,4 @@
+/* The admin-only skin inherits YUME palette tokens in both color themes. */
 /* Scoped redesign for the YUME administrator workspace. */
 .yume-admin {
   --admin-panel-surface: color-mix(in srgb, var(--card) 94%, var(--background));
