@@ -212,7 +212,7 @@ export function NewsArticle({
     } catch { setBookmarked(false); }
   };
 
-  const hasFullHtml = Boolean(details?.bodyHtml.trim());
+  const hasFullHtml = Boolean(details?.bodyHtml.trim() || details?.footerHtml?.trim());
   const hasFullText = Boolean(details?.bodyText.trim());
   const fallbackText = article.summary || (ru ? "Текст публикации пока недоступен." : "The publication text is not available yet.");
 
@@ -236,7 +236,13 @@ export function NewsArticle({
               {new Intl.DateTimeFormat(ru ? "ru-RU" : "en-GB", { dateStyle: "long" }).format(date)}
             </span>
           )}
-          {article.authorName && <span>{article.authorName}</span>}
+          {article.authorName && (
+            <span className="inline-flex items-center gap-2">
+              {article.authorAvatarUrl && <img src={article.authorAvatarUrl} alt="" loading="lazy" className="h-5 w-5 rounded-full object-cover" />}
+              {article.authorName}
+            </span>
+          )}
+          {article.commentsCount > 0 && <span>{ru ? "Комментарии" : "Comments"}: {article.commentsCount}</span>}
         </div>
 
         {article.linkedTitle && (
@@ -262,7 +268,7 @@ export function NewsArticle({
           <img src={article.coverImageUrl} alt="" loading="lazy" decoding="async" className="mt-6 max-h-[460px] w-full rounded-2xl object-cover" />
         )}
 
-        {(details?.trailers?.length ? details.trailers : details?.trailerEmbedUrl ? [{ url: details.trailerEmbedUrl, embedUrl: details.trailerEmbedUrl, platform: "YouTube" }] : details?.youtubeVideoId && !details.youtubeEmbedInBody ? [{ url: details.youtubeVideoId, embedUrl: "https://www.youtube-nocookie.com/embed/" + details.youtubeVideoId + "?rel=0", platform: "YouTube" }] : []).map((trailer, index) => (
+        {(details?.trailers?.length ? details.trailers : details?.trailerEmbedUrl ? [{ url: details.trailerEmbedUrl, embedUrl: details.trailerEmbedUrl, platform: details.trailerEmbedUrl.includes("rutube.ru") ? "Rutube" : details.trailerEmbedUrl.includes("vk.com") ? "VK" : details.trailerEmbedUrl.includes("twitter.com") ? "X" : "YouTube" }] : details?.youtubeVideoId && !details.youtubeEmbedInBody ? [{ url: details.youtubeVideoId, embedUrl: "https://www.youtube-nocookie.com/embed/" + details.youtubeVideoId + "?rel=0", platform: "YouTube" }] : []).map((trailer, index) => (
           trailer.embedUrl ? <VideoPlayer key={trailer.embedUrl + index} embedUrl={trailer.embedUrl} platform={trailer.platform} /> : (
             <a key={trailer.url + index} href={trailer.url} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-primary">
               {ru ? "Открыть трейлер" : "Open trailer"} · {trailer.platform} <ArrowUpRight className="h-4 w-4" />
