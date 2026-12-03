@@ -299,3 +299,137 @@ html[data-theme="light"] {
     transform: none;
   }
 }
+
+/* Detail pages and secondary screens share one responsive content rhythm. */
+.yubera-section-banner {
+  position: relative;
+  min-height: 148px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-section-banner > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .24;
+}
+.yubera-section-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--background) 94%, transparent), color-mix(in srgb, var(--background) 72%, transparent) 58%, transparent);
+  pointer-events: none;
+}
+.yubera-section-banner-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: inherit;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(20px, 4vw, 34px);
+}
+.yubera-section-banner-content h1 {
+  max-width: 760px;
+  font-size: clamp(1.45rem, 3.8vw, 2.2rem);
+  font-weight: 850;
+  line-height: 1.08;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.yubera-section-banner-content p {
+  max-width: 680px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: clamp(.78rem, 1.5vw, .92rem);
+  line-height: 1.5;
+}
+.yubera-anime-grid {
+  gap: clamp(10px, 1.4vw, 20px);
+}
+.yubera-anime-grid > * {
+  min-width: 0;
+}
+.yubera-anime-grid article,
+.yubera-anime-grid > div {
+  min-width: 0;
+}
+.yubera-collections-list .yubera-collection-list-card {
+  min-height: 126px;
+}
+.yubera-home-collection,
+.yubera-collection-list-card {
+  border-color: color-mix(in srgb, var(--border) 88%, transparent);
+  background: color-mix(in srgb, var(--card) 94%, var(--background));
+}
+.yubera-home-collection-copy {
+  min-width: 0;
+}
+.yubera-home-collection-title {
+  text-wrap: balance;
+}
+.yubera-profile-collection-card {
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-profile-collection-card-main img {
+  transition: transform 450ms cubic-bezier(.2,.7,.2,1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .yubera-profile-collection-card:hover .yubera-profile-collection-card-main img {
+    transform: scale(1.035);
+  }
+}
+.yubera-support-page .yubera-support-card,
+.yubera-support-page article {
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-history-item {
+  min-width: 0;
+}
+.yubera-history-item > button:first-child {
+  border-radius: 18px;
+}
+.yubera-history-item .yubera-history-poster {
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-news-toolbar {
+  position: sticky;
+  top: 66px;
+  z-index: 20;
+  padding-block: 8px;
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  backdrop-filter: blur(14px);
+}
+.yubera-news-featured,
+.yubera-news-card {
+  border-color: color-mix(in srgb, var(--border) 86%, transparent);
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-news-featured {
+  border-radius: 22px;
+}
+.yubera-news-card {
+  border-radius: 18px;
+}
+@media (max-width: 560px) {
+  .yubera-section-banner {
+    min-height: 126px;
+    border-radius: 20px;
+  }
+  .yubera-section-banner-content {
+    padding: 18px;
+  }
+  .yubera-home-recommendation-card {
+    border-radius: 20px;
+  }
+  .yubera-news-toolbar {
+    top: 58px;
+  }
+}
