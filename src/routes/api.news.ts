@@ -95,8 +95,8 @@ function extractNewsImages(html: string): Array<{ url: string; alt: string }> {
     images.push({ url, alt: alt.slice(0, 240) });
   };
   // Shikimori's full-size image is the anchor URL; the nested IMG is often only a preview.
-  for (const match of html.matchAll(/<a\\b[^>]*href\\s*=\\s*["']([^"']+)["'][^>]*>[\\s\\S]{0,1200}?<img\\b[^>]*src\\s*=\\s*["']([^"']+)["'][^>]*>/gi)) add(match[1]);
-  for (const match of html.matchAll(/<img\\b[^>]*src\\s*=\\s*["']([^"']+)["'][^>]*>/gi)) add(match[1]);
+  for (const match of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>[\s\S]{0,1200}?<img\b[^>]*src\s*=\s*["']([^"']+)["'][^>]*>/gi)) add(match[1]);
+  for (const match of html.matchAll(/<img\b[^>]*src\s*=\s*["']([^"']+)["'][^>]*>/gi)) add(match[1]);
   return images.slice(0, 20);
 }
 
@@ -105,21 +105,21 @@ function trailerFromUrl(raw: string): { url: string; embedUrl: string | null; pl
   if (!safe) return null;
   try {
     const url = new URL(safe);
-    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
     const youtubeId = youtubeVideoId(safe);
     if (youtubeId) return { url: safe, embedUrl: "https://www.youtube-nocookie.com/embed/" + youtubeId + "?rel=0", platform: "YouTube" };
     if (["rutube.ru", "www.rutube.ru"].includes(host)) {
-      const id = /\\/(?:video|play\\/embed)\\/([a-f0-9]{16,})/i.exec(url.pathname)?.[1];
+      const id = /\/(?:video|play\/embed)\/([a-f0-9]{16,})/i.exec(url.pathname)?.[1];
       if (id) return { url: safe, embedUrl: "https://rutube.ru/play/embed/" + id, platform: "Rutube" };
     }
     if (["vk.com", "m.vk.com", "vkvideo.ru"].includes(host)) {
       if (url.pathname === "/video_ext.php") return { url: safe, embedUrl: safe, platform: "VK" };
       const z = url.searchParams.get("z") ?? "";
-      const match = /video(-?\\d+_\\d+)/.exec(z);
+      const match = /video(-?\d+_\d+)/.exec(z);
       if (match) return { url: safe, embedUrl: "https://vk.com/video_ext.php?oid=" + match[1].split("_")[0] + "&id=" + match[1].split("_")[1], platform: "VK" };
     }
     if (["x.com", "twitter.com", "mobile.twitter.com"].includes(host)) {
-      const id = /\\/status\\/(\\d+)/.exec(url.pathname)?.[1];
+      const id = /\/status\/(\d+)/.exec(url.pathname)?.[1];
       if (id) return { url: safe, embedUrl: "https://platform.twitter.com/embed/Tweet.html?id=" + id, platform: "X" };
     }
     return { url: safe, embedUrl: null, platform: host };
@@ -128,8 +128,8 @@ function trailerFromUrl(raw: string): { url: string; embedUrl: string | null; pl
 
 function extractNewsTrailers(html: string): Array<{ url: string; embedUrl: string | null; platform: string }> {
   const candidates: string[] = [];
-  for (const match of html.matchAll(/<(?:iframe|a)\\b[^>]*(?:src|data-href|href)\\s*=\\s*["']([^"']+)["'][^>]*>/gi)) candidates.push(match[1]);
-  for (const match of html.matchAll(/https?:\\/\\/[^\\s"'<>]+/gi)) candidates.push(match[0]);
+  for (const match of html.matchAll(/<(?:iframe|a)\b[^>]*(?:src|data-href|href)\s*=\s*["']([^"']+)["'][^>]*>/gi)) candidates.push(match[1]);
+  for (const match of html.matchAll(/https?:\/\/[^\s"'<>]+/gi)) candidates.push(match[0]);
   const trailers = new Map<string, { url: string; embedUrl: string | null; platform: string }>();
   for (const candidate of candidates) {
     const trailer = trailerFromUrl(candidate.replace(/&amp;/gi, "&"));
