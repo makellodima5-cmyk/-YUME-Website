@@ -42,9 +42,9 @@ describe("FavoritesCarousel3D", () => {
     const ring = getByTestId("favorites-3d-ring");
     expect((ring as HTMLElement).style.perspective).toBe("1050px");
     expect(ring.querySelectorAll(".yubera-favorites-card")).toHaveLength(7);
-    const center = ring.querySelector('[aria-current="true"]') as HTMLElement;
-    const side = ring.querySelector('[data-carousel-slot="1"]') as HTMLElement;
-    const far = ring.querySelector('[data-carousel-slot="3"]') as HTMLElement;
+    const center = ring.querySelector('[aria-current="true"]')?.parentElement as HTMLElement;
+    const side = ring.querySelector('[data-carousel-slot="1"]')?.parentElement as HTMLElement;
+    const far = ring.querySelector('[data-carousel-slot="3"]')?.parentElement as HTMLElement;
     expect(center.style.transform).toContain("rotateY(0.0deg)");
     expect(side.style.transform).toContain("translate3d");
     expect(side.style.transform).toContain("rotateY(33.2deg)");
@@ -72,9 +72,11 @@ describe("FavoritesCarousel3D", () => {
       });
       ring.dispatchEvent(event);
     };
-    dispatchPointer("pointerdown", 300, 100);
-    dispatchPointer("pointermove", 130, 102);
-    dispatchPointer("pointerup", 130, 102);
+    act(() => {
+      dispatchPointer("pointerdown", 300, 100);
+      dispatchPointer("pointermove", 130, 102);
+      dispatchPointer("pointerup", 130, 102);
+    });
 
     expect(ring.querySelector('[aria-current="true"]')).toHaveAttribute("aria-label", "Anime 2");
   });
