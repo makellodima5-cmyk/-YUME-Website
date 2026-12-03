@@ -89,7 +89,9 @@ const validateSupportSearch = (search: Record<string, unknown>) => ({
 });
 
 export const Route = createFileRoute("/")({
-  staleTime: 30_000,
+  // Home, catalogue and collections share one immutable R2 snapshot.
+  // Reuse it across navigation instead of re-reading the full catalogue after 30 seconds.
+  staleTime: 5 * 60 * 1000,
   head: () => {
     const image = absoluteImageUrl(homeSocialImage);
     return {
