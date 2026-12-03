@@ -212,7 +212,7 @@ async function loadNewsArticle(id: number): Promise<YuberaNewsArticleDetails> {
   const bodyText = plainText(topic.body, 100000);
   const mediaHtml = bodyHtml + " " + footerHtml + " " + (topic.body ?? "");
   const video = extractYoutubeVideo(mediaHtml);
-  const trailers = extractNewsTrailers(mediaHtml);
+  const trailers = extractNewsTrailers(mediaHtml).filter((trailer) => !(video.embedded && trailer.platform === "YouTube" && trailer.embedUrl?.includes(video.id ?? "")));
   const mediaImages = extractNewsImages(bodyHtml + " " + footerHtml);
   const linkedId = Number(topic.linked_id ?? topic.linked?.id);
   const hasLinkedAnime = Number.isSafeInteger(linkedId) && linkedId > 0 && (topic.linked_type ?? "").toLowerCase() === "anime";
