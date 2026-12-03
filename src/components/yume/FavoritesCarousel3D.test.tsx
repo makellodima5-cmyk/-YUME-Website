@@ -45,7 +45,7 @@ describe("FavoritesCarousel3D", () => {
     const center = ring.querySelector('[aria-current="true"]') as HTMLElement;
     const side = ring.querySelector('[data-carousel-slot="1"]') as HTMLElement;
     const far = ring.querySelector('[data-carousel-slot="3"]') as HTMLElement;
-    expect(center).toHaveStyle({ transform: expect.stringContaining("rotateY(0.0deg)") });
+    expect(center.style.transform).toContain("rotateY(0.0deg)");
     expect(side.style.transform).toContain("translate3d");
     expect(side.style.transform).toContain("rotateY(33.2deg)");
     expect(far.style.filter).toContain("blur(");
