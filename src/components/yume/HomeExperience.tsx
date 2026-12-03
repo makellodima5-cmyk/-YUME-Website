@@ -63,30 +63,41 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
       return [...latest.values()].filter((entry) => !hidden.has(entry.animeId) && (!entry.completed || Boolean(entry.nextEpisode))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
     };
     const normalizeRemoteItems = (entries: PlaybackProgressEntry[]): PlaybackProgressEntry[] => {
-      const localByEpisode = new Map<string, PlaybackProgressEntry>();
+      const localByEpisode = new Map<string, PlaybackProgressEntry[]>();
       for (const entry of readPlaybackProgress()) {
         const key = entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode;
-        const previous = localByEpisode.get(key);
-        if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) localByEpisode.set(key, entry);
+        const previous = localByEpisode.get(key) ?? [];
+        previous.push(entry);
+        localByEpisode.set(key, previous);
+      }
+      const latestLocalByAnime = new Map<string, PlaybackProgressEntry>();
+      for (const entry of readPlaybackProgress()) {
+        const previous = latestLocalByAnime.get(entry.animeId);
+        if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latestLocalByAnime.set(entry.animeId, entry);
       }
       return entries.map((entry) => {
-        const key = entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode;
-        const local = localByEpisode.get(key);
+        const latestLocal = latestLocalByAnime.get(entry.animeId);
+        const localIsCurrent = Boolean(latestLocal && Date.parse(latestLocal.updatedAt) >= Date.parse(entry.updatedAt) - 60_000);
+        const local = localIsCurrent ? latestLocal : localByEpisode.get(entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode)?.sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+        const seasonNumber = localIsCurrent ? latestLocal?.seasonNumber : entry.seasonNumber;
+        const episodeNumber = localIsCurrent ? latestLocal?.episode : entry.episode;
         const duration = entry.durationSeconds ?? local?.durationSeconds ?? null;
-        const position = entry.positionSeconds || local?.positionSeconds || 0;
+        const position = localIsCurrent ? latestLocal?.positionSeconds ?? entry.positionSeconds : entry.positionSeconds || local?.positionSeconds || 0;
         return {
           ...entry,
+          seasonNumber: seasonNumber ?? entry.seasonNumber,
+          episode: episodeNumber ?? entry.episode,
           positionSeconds: position,
           durationSeconds: duration,
           translationId: entry.translationId || local?.translationId || "",
           translationTitle: entry.translationTitle || local?.translationTitle || "",
           posterUrl: entry.posterUrl || local?.posterUrl,
           completed: entry.completed || Boolean(duration && duration > 0 && position / duration >= 0.95),
-          nextEpisode: entry.nextEpisode ?? local?.nextEpisode,
-          nextSeason: entry.nextSeason ?? local?.nextSeason,
+          nextEpisode: localIsCurrent ? latestLocal?.nextEpisode ?? entry.nextEpisode : entry.nextEpisode ?? local?.nextEpisode,
+          nextSeason: localIsCurrent ? latestLocal?.nextSeason ?? entry.nextSeason : entry.nextSeason ?? local?.nextSeason,
         };
       }).filter((entry) => !entry.completed || Boolean(entry.nextEpisode))
-        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+        .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
     };
     setLoaded(false);
     setRemote(false);
