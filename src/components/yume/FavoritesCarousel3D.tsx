@@ -188,6 +188,77 @@ export function FavoritesCarousel3D({
         onPointerCancel={finishPointer}
         style={{ touchAction: "pan-y", perspective: "1050px", perspectiveOrigin: "50% 43%" }}
       >
+        {offsets.map((slot) => {
+          const index = wrapIndex(activeIndex + slot, items.length);
+          const anime = items[index];
+          const position = slot + dragOffset;
+          const angle = position * ANGLE_STEP;
+          const distance = Math.abs(position);
+          const x = Math.sin(angle) * RING_RADIUS;
+          const z = (Math.cos(angle) - 1) * RING_RADIUS;
+          const scale = Math.max(0.56, 1 - distance * 0.115);
+          const blur = Math.max(0, distance - 1.15) * 1.15;
+          const opacity = Math.max(0.38, 1 - Math.max(0, distance - 1) * 0.18);
+          const isCenter = Math.abs(position) < 0.01;
+          const title = displayAnimeTitle(anime, language);
+          return (
+            <div
+              key={`${slot}:${anime.id}`}
+              role="button"
+              tabIndex={0}
+              aria-label={title}
+              aria-current={isCenter ? "true" : undefined}
+              data-carousel-slot={slot}
+              onClick={() => { if (!suppressClick.current) selectCard(anime, slot); }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  selectCard(anime, slot);
+                }
+              }}
+              className="yubera-favorites-card absolute left-1/2 top-[18px] block aspect-[2/3] w-[clamp(174px,57vw,270px)] overflow-hidden rounded-[24px] border border-white/25 bg-[#202126] text-left shadow-[0_16px_34px_rgba(0,0,0,.42)] outline-none focus-visible:ring-2 focus-visible:ring-[#F47724]"
+              style={{
+                zIndex: 100 - Math.round(distance * 10),
+                opacity,
+                filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none",
+                transform: `translate3d(calc(-50% + ${x.toFixed(1)}px), 0, ${z.toFixed(1)}px) rotateY(${(angle * 180 / Math.PI).toFixed(1)}deg) scale(${scale.toFixed(3)})`,
+                transition: isDragging ? "none" : reduceMotion.current ? "transform 80ms ease-out, filter 80ms ease-out, opacity 80ms ease-out" : `transform ${TRANSITION_MS}ms cubic-bezier(.22,.72,.22,1), filter ${TRANSITION_MS}ms ease, opacity ${TRANSITION_MS}ms ease`,
+                transformOrigin: "50% 50%",
+                pointerEvents: distance > 2.8 ? "none" : "auto",
+                backfaceVisibility: "hidden",
+                willChange: "transform, filter, opacity",
+              }}
+            >
+              <PosterArt anime={anime} showAgeRating={false} className="absolute inset-0 h-full w-full" />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-transparent via-45% to-black/90" />
+              {anime.status !== "Анонс" && typeof anime.rating === "number" && Number.isFinite(anime.rating) && (
+                <span className="absolute left-3 top-3 z-[2] inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
+                  <Star className="h-3.5 w-3.5 fill-[#F4B942] text-[#F4B942]" aria-hidden="true" />
+                  {anime.rating.toFixed(1)}
+                </span>
+              )}
+              {anime.ageRating?.trim() && (
+                <span className="absolute right-3 top-3 z-[2] rounded-full bg-black/65 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">{anime.ageRating.trim()}</span>
+              )}
+              <span className="absolute inset-x-3 bottom-4 z-[2] line-clamp-3 pr-12 text-sm font-bold leading-tight text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.95)] sm:text-base">
+                {title}
+              </span>
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[44%] bg-gradient-to-t from-black/65 to-transparent" />
+              <button
+                type="button"
+                data-favorite-remove
+                aria-label={language === "ru" ? `Убрать ${title} из избранного` : `Remove ${title} from favorites`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  removeFavorite(anime, slot);
+                }}
+                className="absolute bottom-3 right-3 z-[4] grid h-10 w-10 place-items-center rounded-full bg-black/55 text-[#FF4355] shadow-lg backdrop-blur-sm transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4355] sm:h-11 sm:w-11"
+              >
+                <Heart className="h-6 w-6 fill-current" aria-hidden="true" />
+              </button>
+            </div>
+          );
+        })}
       </div>
       {(loading || unresolvedCount > 0 || loadError) && (
         <p role="status" className="mx-2 mt-1 rounded-xl border border-[#35363D] bg-[#1A1B20] px-3 py-2 text-xs leading-relaxed text-[#A7A7AD]">
