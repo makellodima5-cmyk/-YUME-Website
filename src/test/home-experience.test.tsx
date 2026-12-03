@@ -94,8 +94,8 @@ describe("YUBERA home recommendations", () => {
   });
 
   it("places the support and YUBERA Plus banner after the random anime block", () => {
-    const { container } = renderHome([makeAnime("1", "Первое аниме")]);
-    const random = container.querySelector(".yubera-home-random-banner");
+    renderHome([makeAnime("1", "Первое аниме")]);
+    const random = document.querySelector(".yubera-home-random-banner");
     const support = screen.getByRole("button", { name: /Поддержка и YUBERA Plus/ });
     expect(random).toBeTruthy();
     expect(random!.compareDocumentPosition(support) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
