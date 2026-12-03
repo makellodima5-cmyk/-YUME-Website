@@ -1985,7 +1985,7 @@ function Index() {
               </button>
             </form>
             <p className="mt-2 px-1 text-xs text-muted-foreground" role="status" aria-live="polite" aria-atomic="true">
-              {catalogMode !== "paged" || (needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error")
+              {(catalogMode !== "full" && catalogMode !== "paged") || (needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error")
                 ? (language === "ru" ? "Загружаем каталог…" : "Loading catalogue…")
                 : language === "ru"
                   ? <>Найдено тайтлов: <span className="font-semibold tabular-nums text-foreground">{catalogResults.length.toLocaleString("ru-RU")}</span></>
@@ -2003,7 +2003,7 @@ function Index() {
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
             </label>
           </div>
-          {catalogMode !== "paged" || (needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error") ? (
+          {(catalogMode !== "full" && catalogMode !== "paged") || (needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error") ? (
             <CatalogSkeleton count={12} />
           ) : (
             <>
