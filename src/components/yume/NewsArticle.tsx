@@ -40,6 +40,28 @@ function safeExternalUrl(value: string | null): string | null {
   }
 }
 
+
+function safeVideoEmbedUrl(value: string): { url: string; platform: string } | null {
+  const safe = safeExternalUrl(value);
+  if (!safe) return null;
+  try {
+    const url = new URL(safe);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(host)) {
+      const id = youtubeVideoId(safe);
+      return id ? { url: "https://www.youtube-nocookie.com/embed/" + id + "?rel=0", platform: "YouTube" } : null;
+    }
+    if (host === "rutube.ru" && /^\/(?:play\/embed|video)\/[a-f0-9]{16,}/i.test(url.pathname)) {
+      const id = /\/(?:play\/embed|video)\/([a-f0-9]{16,})/i.exec(url.pathname)?.[1];
+      return id ? { url: "https://rutube.ru/play/embed/" + id, platform: "Rutube" } : null;
+    }
+    if (host === "vk.com" && url.pathname === "/video_ext.php") return { url: safe, platform: "VK" };
+    if (host === "platform.twitter.com" && url.pathname === "/embed/Tweet.html" && /^\d+$/.test(url.searchParams.get("id") ?? "")) return { url: safe, platform: "X" };
+    return null;
+  } catch { return null; }
+}
+
+
 const DROP_TAGS = new Set(["SCRIPT", "STYLE", "OBJECT", "EMBED", "FORM", "SVG", "MATH", "NOSCRIPT", "TEMPLATE"]);
 const ALLOWED_TAGS = new Set(["P", "BR", "STRONG", "B", "EM", "I", "U", "S", "BLOCKQUOTE", "UL", "OL", "LI", "H2", "H3", "H4", "A", "IMG", "IFRAME", "FIGURE", "FIGCAPTION", "HR", "DIV", "SPAN"]);
 
@@ -64,12 +86,12 @@ function renderSafeNewsNode(node: Node, key: string): ReactNode {
   }
 
   if (tag === "IFRAME") {
-    const id = youtubeVideoId(element.getAttribute("src") ?? "");
-    if (!id) return null;
+    const embed = safeVideoEmbedUrl(element.getAttribute("src") ?? "");
+    if (!embed) return null;
     return createElement("div", { key, className: "my-6 relative aspect-video overflow-hidden rounded-2xl border border-border bg-black" },
       createElement("iframe", {
-        title: "YouTube video",
-        src: "https://www.youtube-nocookie.com/embed/" + id + "?rel=0",
+        title: embed.platform + " video",
+        src: embed.url,
         className: "absolute inset-0 h-full w-full",
         loading: "lazy",
         allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share",
@@ -108,11 +130,11 @@ function SafeNewsHtml({ html }: { html: string }) {
   return createElement(Fragment, null, ...Array.from(document.body.childNodes).map((node, index) => renderSafeNewsNode(node, String(index))));
 }
 
-function VideoPlayer({ embedUrl }: { embedUrl: string }) {
+function VideoPlayer({ embedUrl, platform }: { embedUrl: string; platform: string }) {
   return (
     <div className="relative mx-auto my-6 aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-[#101116] shadow-xl">
       <iframe
-        title="YouTube trailer"
+        title={platform + " trailer"}
         src={embedUrl}
         className="absolute inset-0 h-full w-full"
         loading="lazy"
@@ -190,7 +212,7 @@ export function NewsArticle({
     } catch { setBookmarked(false); }
   };
 
-  const hasFullHtml = Boolean(details?.bodyHtml.trim());
+  const hasFullHtml = Boolean(details?.bodyHtml.trim() || details?.footerHtml?.trim());
   const hasFullText = Boolean(details?.bodyText.trim());
   const fallbackText = article.summary || (ru ? "Текст публикации пока недоступен." : "The publication text is not available yet.");
 
@@ -214,15 +236,21 @@ export function NewsArticle({
               {new Intl.DateTimeFormat(ru ? "ru-RU" : "en-GB", { dateStyle: "long" }).format(date)}
             </span>
           )}
-          {article.authorName && <span>{article.authorName}</span>}
+          {article.authorName && (
+            <span className="inline-flex items-center gap-2">
+              {article.authorAvatarUrl && <img src={article.authorAvatarUrl} alt="" loading="lazy" className="h-5 w-5 rounded-full object-cover" />}
+              {article.authorName}
+            </span>
+          )}
+          {article.commentsCount > 0 && <span>{ru ? "Комментарии" : "Comments"}: {article.commentsCount}</span>}
         </div>
 
         {article.linkedTitle && (
           <div className="mt-6 flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
             {related ? (
               <PosterArt anime={related} className="h-[112px] w-[76px] shrink-0 rounded-xl" />
-            ) : article.linkedPosterUrl ? (
-              <img src={article.linkedPosterUrl} alt="" loading="lazy" className="h-[112px] w-[76px] shrink-0 rounded-xl object-cover" />
+            ) : article.coverImageUrl || article.linkedPosterUrl ? (
+              <img src={article.coverImageUrl ?? article.linkedPosterUrl ?? ""} alt="" loading="lazy" className="h-[112px] w-[76px] shrink-0 rounded-xl object-cover" />
             ) : null}
             <span className="min-w-0 flex-1">
               <span className="block text-xs text-muted-foreground">{ru ? "Связанное аниме" : "Related anime"}</span>
@@ -236,12 +264,30 @@ export function NewsArticle({
           </div>
         )}
 
-        {(details?.trailerEmbedUrl || (details?.youtubeVideoId && !details.youtubeEmbedInBody ? "https://www.youtube-nocookie.com/embed/" + details.youtubeVideoId + "?rel=0" : null)) && <VideoPlayer embedUrl={details.trailerEmbedUrl || "https://www.youtube-nocookie.com/embed/" + details!.youtubeVideoId + "?rel=0"} />}
+        {article.coverImageUrl && (
+          <img src={article.coverImageUrl} alt="" loading="lazy" decoding="async" className="mt-6 max-h-[460px] w-full rounded-2xl object-cover" />
+        )}
+
+        {(details?.trailers?.length ? details.trailers : details?.trailerEmbedUrl ? [{ url: details.trailerEmbedUrl, embedUrl: details.trailerEmbedUrl, platform: details.trailerEmbedUrl.includes("rutube.ru") ? "Rutube" : details.trailerEmbedUrl.includes("vk.com") ? "VK" : details.trailerEmbedUrl.includes("twitter.com") ? "X" : "YouTube" }] : details?.youtubeVideoId && !details.youtubeEmbedInBody ? [{ url: details.youtubeVideoId, embedUrl: "https://www.youtube-nocookie.com/embed/" + details.youtubeVideoId + "?rel=0", platform: "YouTube" }] : []).map((trailer, index) => (
+          trailer.embedUrl ? (
+            <div key={trailer.embedUrl + index}>
+              <VideoPlayer embedUrl={trailer.embedUrl} platform={trailer.platform} />
+              <a href={trailer.url} target="_blank" rel="noopener noreferrer" className="-mt-3 mb-5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                {ru ? "Открыть на оригинальной платформе" : "Open on original platform"} <ArrowUpRight className="h-3 w-3" />
+              </a>
+            </div>
+          ) : (
+            <a key={trailer.url + index} href={trailer.url} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-primary">
+              {ru ? "Открыть трейлер" : "Open trailer"} · {trailer.platform} <ArrowUpRight className="h-4 w-4" />
+            </a>
+          )
+        ))}
 
         <section className="mt-6 rounded-2xl border border-border bg-card p-5 md:p-7">
           {hasFullHtml ? (
             <div className="news-article-content text-base leading-relaxed">
               <SafeNewsHtml html={details!.bodyHtml} />
+              {details?.footerHtml && <SafeNewsHtml html={details.footerHtml} />}
             </div>
           ) : hasFullText ? (
             <p className="whitespace-pre-line text-base leading-relaxed">{details!.bodyText}</p>

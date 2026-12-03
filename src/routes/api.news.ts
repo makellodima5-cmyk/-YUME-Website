@@ -8,8 +8,10 @@ type ShikimoriTopic = {
   topic_title: string;
   body?: string | null;
   html_body?: string | null;
+  html_footer?: string | null;
   created_at: string;
-  user?: { nickname?: string | null } | null;
+  comments_count?: number | null;
+  user?: { nickname?: string | null; avatar?: string | null; image?: { x160?: string | null; x80?: string | null; x48?: string | null } | null } | null;
   linked_id?: number | null;
   linked_type?: string | null;
   linked?: {
@@ -23,10 +25,10 @@ type ShikimoriTopic = {
 
 type NewsResponse = { articles: YuberaNewsArticle[]; source: "Shikimori"; limited: true; updatedAt: string };
 
-const CACHE_KEY = "news:forum:page-1:limit-30";
+const CACHE_KEY = "news:forum:page-1:limit-30:v2";
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const ARTICLE_CACHE_TTL_MS = 60 * 60 * 1000;
-const ARTICLE_CACHE_VERSION = "v2";
+const ARTICLE_CACHE_VERSION = "v3";
 const UPSTREAM_TIMEOUT_MS = 8000;
 const SUMMARY_LIMIT = 520;
 
@@ -82,6 +84,73 @@ function youtubeVideoId(value: string | null | undefined): string | null {
 }
 
 
+
+function extractNewsImages(html: string): Array<{ url: string; alt: string }> {
+  const images: Array<{ url: string; alt: string }> = [];
+  const seen = new Set<string>();
+  const add = (rawUrl: string | undefined, alt = "", requireImagePath = false) => {
+    const url = safeHttpUrl(rawUrl);
+    if (!url || seen.has(url)) return;
+    try {
+      const parsed = new URL(url);
+      if (parsed.hostname === "img.youtube.com" || parsed.hostname === "i.ytimg.com") return;
+      if (requireImagePath && !/\.(?:avif|gif|jpe?g|png|webp)$/i.test(parsed.pathname)) return;
+    } catch { return; }
+    seen.add(url);
+    images.push({ url, alt: alt.slice(0, 240) });
+  };
+  // Shikimori's full-size image is the anchor URL; video preview links are deliberately excluded.
+  for (const match of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>[\s\S]{0,1200}?<img\b[^>]*src\s*=\s*["']([^"']+)["'][^>]*>/gi)) add(match[1], "", true);
+  for (const match of html.matchAll(/<img\b[^>]*src\s*=\s*["']([^"']+)["'][^>]*>/gi)) add(match[1]);
+  return images.slice(0, 20);
+}
+
+function trailerFromUrl(raw: string): { url: string; embedUrl: string | null; platform: string } | null {
+  const safe = safeHttpUrl(raw);
+  if (!safe) return null;
+  try {
+    const url = new URL(safe);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    const youtubeId = youtubeVideoId(safe);
+    if (youtubeId) return { url: safe, embedUrl: "https://www.youtube-nocookie.com/embed/" + youtubeId + "?rel=0", platform: "YouTube" };
+    if (["rutube.ru", "www.rutube.ru"].includes(host)) {
+      const id = /\/(?:video|play\/embed)\/([a-f0-9]{16,})/i.exec(url.pathname)?.[1];
+      if (id) return { url: safe, embedUrl: "https://rutube.ru/play/embed/" + id, platform: "Rutube" };
+    }
+    if (["vk.com", "m.vk.com", "vkvideo.ru"].includes(host)) {
+      if (url.pathname === "/video_ext.php") return { url: safe, embedUrl: safe, platform: "VK" };
+      const z = url.searchParams.get("z") ?? "";
+      const reference = /video(-?\d+_\d+)/.exec(z)?.[1] ?? /\/video(-?\d+_\d+)/.exec(url.pathname)?.[1];
+      if (reference) {
+        const [ownerId, videoId] = reference.split("_");
+        const hash = url.searchParams.get("hash");
+        const embedUrl = "https://vk.com/video_ext.php?oid=" + ownerId + "&id=" + videoId + (hash ? "&hash=" + encodeURIComponent(hash) : "");
+        return { url: safe, embedUrl, platform: "VK" };
+      }
+    }
+    if (["x.com", "twitter.com", "mobile.twitter.com"].includes(host)) {
+      const id = /\/status\/(\d+)/.exec(url.pathname)?.[1];
+      if (id) return { url: safe, embedUrl: "https://platform.twitter.com/embed/Tweet.html?id=" + id, platform: "X" };
+    }
+    return { url: safe, embedUrl: null, platform: host };
+  } catch { return null; }
+}
+
+function extractNewsTrailers(html: string): Array<{ url: string; embedUrl: string | null; platform: string }> {
+  const candidates: string[] = [];
+  for (const match of html.matchAll(/<(?:iframe|a)\b[^>]*(?:src|data-href|href)\s*=\s*["']([^"']+)["'][^>]*>/gi)) candidates.push(match[1]);
+  for (const match of html.matchAll(/https?:\/\/[^\s"'<>]+/gi)) candidates.push(match[0]);
+  const trailers = new Map<string, { url: string; embedUrl: string | null; platform: string }>();
+  for (const candidate of candidates) {
+    const trailer = trailerFromUrl(candidate.replace(/&amp;/gi, "&"));
+    if (!trailer || trailer.platform === "shikimori.io" || trailer.platform.includes("img.youtube.com")) continue;
+    if (!["YouTube", "Rutube", "VK", "X"].includes(trailer.platform)) continue;
+    const key = trailer.embedUrl ?? trailer.url;
+    if (!trailers.has(key)) trailers.set(key, trailer);
+  }
+  return Array.from(trailers.values()).slice(0, 8);
+}
+
 function extractYoutubeVideo(html: string): { id: string | null; embedded: boolean } {
   const iframeSources = Array.from(html.matchAll(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi), (match) => match[1]);
   const embeddedId = iframeSources.map(youtubeVideoId).find(Boolean) ?? null;
@@ -103,10 +172,13 @@ function mapTopic(topic: ShikimoriTopic): YuberaNewsArticle | null {
     summary,
     createdAt: topic.created_at,
     authorName: (topic.user?.nickname ?? "").slice(0, 120),
+    authorAvatarUrl: safeHttpUrl(topic.user?.image?.x80 ?? topic.user?.avatar ?? topic.user?.image?.x160 ?? topic.user?.image?.x48),
+    commentsCount: typeof topic.comments_count === "number" && Number.isSafeInteger(topic.comments_count) && topic.comments_count > 0 ? topic.comments_count : 0,
     linkedTitle: (topic.linked?.russian || topic.linked?.name || "").trim() || null,
     linkedId: Number.isSafeInteger(linkedId) && linkedId > 0 ? linkedId : null,
     linkedType: topic.linked_type ?? null,
     linkedPosterUrl: safeHttpUrl(topic.linked?.image?.original ?? topic.linked?.image?.preview ?? topic.linked?.image?.x96 ?? topic.linked?.image?.x48),
+    coverImageUrl: extractNewsImages(topic.html_footer ?? "").find((image) => image.url && !image.url.includes("/img.youtube.com/"))?.url ?? null,
     category: classify(title, summary),
     sourceUrl: `https://shikimori.io/forum/news/${topic.id}`,
     sourceName: "Shikimori",
@@ -141,18 +213,30 @@ async function loadNewsArticle(id: number): Promise<YuberaNewsArticleDetails> {
   if (cached) return cached;
   const topic = await fetchShikimoriTopic(id);
   const bodyHtml = typeof topic.html_body === "string" ? topic.html_body : "";
+  const footerHtml = typeof topic.html_footer === "string" ? topic.html_footer : "";
   const bodyText = plainText(topic.body, 100000);
-  const video = extractYoutubeVideo(bodyHtml + " " + (topic.body ?? ""));
+  const mediaHtml = bodyHtml + " " + footerHtml + " " + (topic.body ?? "");
+  const video = extractYoutubeVideo(mediaHtml);
+  const trailers = extractNewsTrailers(mediaHtml).filter((trailer) => !(video.embedded && trailer.platform === "YouTube" && trailer.embedUrl?.includes(video.id ?? "")));
+  const mediaImages = extractNewsImages(bodyHtml + " " + footerHtml);
   const linkedId = Number(topic.linked_id ?? topic.linked?.id);
   const hasLinkedAnime = Number.isSafeInteger(linkedId) && linkedId > 0 && (topic.linked_type ?? "").toLowerCase() === "anime";
-  const trailerUrl = video.id && !video.embedded ? "https://www.youtube-nocookie.com/embed/" + video.id + "?rel=0" : (!video.embedded && hasLinkedAnime ? await fetchLinkedAnimeTrailer(linkedId) : null);
+  const linkedAnimeTrailer = !trailers.length && !video.embedded && hasLinkedAnime ? await fetchLinkedAnimeTrailer(linkedId) : null;
+  if (linkedAnimeTrailer) {
+    const trailer = trailerFromUrl(linkedAnimeTrailer);
+    if (trailer) trailers.push(trailer);
+  }
+  const trailerUrl = trailers.find((trailer) => trailer.embedUrl)?.embedUrl ?? (video.id && !video.embedded ? "https://www.youtube-nocookie.com/embed/" + video.id + "?rel=0" : null);
   const detail: YuberaNewsArticleDetails = {
     id,
     bodyHtml,
     bodyText,
+    footerHtml,
     youtubeVideoId: video.id,
     youtubeEmbedInBody: video.embedded,
     trailerEmbedUrl: trailerUrl,
+    trailers,
+    mediaImages,
   };
   await writeShikimoriSharedCache(cacheKey, detail, ARTICLE_CACHE_TTL_MS);
   return detail;
