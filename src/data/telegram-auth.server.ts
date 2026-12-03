@@ -939,7 +939,7 @@ export async function handleContinueWatching(request: Request): Promise<Response
           updated_at_epoch_ms = excluded.updated_at_epoch_ms
         WHERE yume_continue_watching.hidden = 0
           AND COALESCE(json_extract(yume_continue_watching.payload_json, '$.translationId'), '') = ''
-          AND excluded.updated_at_epoch_ms > yume_continue_watching.updated_at_epoch_ms
+          AND excluded.updated_at_epoch_ms >= yume_continue_watching.updated_at_epoch_ms
       `).bind(userId).run();
       const rows = await db.prepare("SELECT anime_id AS animeId, payload_json AS payloadJson, updated_at_epoch_ms AS updatedAtEpochMillis FROM yume_continue_watching WHERE user_id = ? AND hidden = 0 ORDER BY updated_at_epoch_ms DESC")
         .bind(userId).all<{ animeId: string; payloadJson: string; updatedAtEpochMillis: number }>();
