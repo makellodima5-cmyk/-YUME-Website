@@ -46,21 +46,23 @@ function safeVideoEmbedUrl(value: string): { url: string; platform: string } | n
   if (!safe) return null;
   try {
     const url = new URL(safe);
-    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
     if (["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(host)) {
       const id = youtubeVideoId(safe);
       return id ? { url: "https://www.youtube-nocookie.com/embed/" + id + "?rel=0", platform: "YouTube" } : null;
     }
-    if (host === "rutube.ru" && /^\\/(?:play\\/embed|video)\\/[a-f0-9]{16,}/i.test(url.pathname)) {
-      const id = /\\/(?:play\\/embed|video)\\/([a-f0-9]{16,})/i.exec(url.pathname)?.[1];
+    if (host === "rutube.ru" && /^\/(?:play\/embed|video)\/[a-f0-9]{16,}/i.test(url.pathname)) {
+      const id = /\/(?:play\/embed|video)\/([a-f0-9]{16,})/i.exec(url.pathname)?.[1];
       return id ? { url: "https://rutube.ru/play/embed/" + id, platform: "Rutube" } : null;
     }
     if (host === "vk.com" && url.pathname === "/video_ext.php") return { url: safe, platform: "VK" };
-    if (host === "platform.twitter.com" && url.pathname === "/embed/Tweet.html" && /^\\d+$/.test(url.searchParams.get("id") ?? "")) return { url: safe, platform: "X" };
+    if (host === "platform.twitter.com" && url.pathname === "/embed/Tweet.html" && /^\d+$/.test(url.searchParams.get("id") ?? "")) return { url: safe, platform: "X" };
     return null;
   } catch { return null; }
 }
-\nconst DROP_TAGS = new Set(["SCRIPT", "STYLE", "OBJECT", "EMBED", "FORM", "SVG", "MATH", "NOSCRIPT", "TEMPLATE"]);
+
+
+const DROP_TAGS = new Set(["SCRIPT", "STYLE", "OBJECT", "EMBED", "FORM", "SVG", "MATH", "NOSCRIPT", "TEMPLATE"]);
 const ALLOWED_TAGS = new Set(["P", "BR", "STRONG", "B", "EM", "I", "U", "S", "BLOCKQUOTE", "UL", "OL", "LI", "H2", "H3", "H4", "A", "IMG", "IFRAME", "FIGURE", "FIGCAPTION", "HR", "DIV", "SPAN"]);
 
 function renderSafeNewsNode(node: Node, key: string): ReactNode {
