@@ -46,6 +46,7 @@ export function FavoritesCarousel3D({
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useRef(false);
+  const suppressClick = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -138,7 +139,11 @@ export function FavoritesCarousel3D({
     const steps = Math.max(1, Math.min(3, distanceSteps || (velocity > 0.45 ? 2 : 1)));
     setIsDragging(false);
     setDragOffset(0);
-    if (Math.abs(dx) > 24) moveBy(dx < 0 ? steps : -steps);
+    if (Math.abs(dx) > 24) {
+      suppressClick.current = true;
+      moveBy(dx < 0 ? steps : -steps);
+      window.setTimeout(() => { suppressClick.current = false; }, 80);
+    }
   };
 
   const removeFavorite = (anime: Anime, slot: number) => {
@@ -183,84 +188,6 @@ export function FavoritesCarousel3D({
         onPointerCancel={finishPointer}
         style={{ touchAction: "pan-y", perspective: "1050px", perspectiveOrigin: "50% 43%" }}
       >
-        {offsets.map((slot) => {
-          const index = wrapIndex(activeIndex + slot, items.length);
-          const anime = items[index];
-          const position = slot + dragOffset;
-          const angle = position * ANGLE_STEP;
-          const distance = Math.abs(position);
-          const x = Math.sin(angle) * RING_RADIUS;
-          const z = (Math.cos(angle) - 1) * RING_RADIUS;
-          const scale = Math.max(0.56, 1 - distance * 0.115);
-          const blur = Math.max(0, distance - 1.15) * 1.15;
-          const opacity = Math.max(0.38, 1 - Math.max(0, distance - 1) * 0.18);
-          const isCenter = Math.abs(position) < 0.01;
-          const title = displayAnimeTitle(anime, language);
-          return (
-            <button
-              key={`${slot}:${anime.id}`}
-              type="button"
-              aria-label={title}
-              aria-current={isCenter ? "true" : undefined}
-              data-carousel-slot={slot}
-              onClick={() => selectCard(anime, slot)}
-              className="yubera-favorites-card absolute left-1/2 top-[18px] block aspect-[2/3] w-[clamp(174px,57vw,270px)] overflow-hidden rounded-[24px] border border-white/25 bg-[#202126] text-left shadow-[0_16px_34px_rgba(0,0,0,.42)] outline-none focus-visible:ring-2 focus-visible:ring-[#F47724]"
-              style={{
-                zIndex: String(100 - Math.round(distance * 10)),
-                opacity,
-                filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none",
-                transform: `translate3d(calc(-50% + ${x.toFixed(1)}px), 0, ${z.toFixed(1)}px) rotateY(${(angle * 180 / Math.PI).toFixed(1)}deg) scale(${scale.toFixed(3)})`,
-                transition: isDragging ? "none" : reduceMotion.current ? "transform 80ms ease-out, filter 80ms ease-out, opacity 80ms ease-out" : `transform ${TRANSITION_MS}ms cubic-bezier(.22,.72,.22,1), filter ${TRANSITION_MS}ms ease, opacity ${TRANSITION_MS}ms ease`,
-                transformOrigin: "50% 50%",
-                pointerEvents: distance > 2.8 ? "none" : "auto",
-                backfaceVisibility: "hidden",
-                willChange: "transform, filter, opacity",
-              }}
-            >
-              <PosterArt anime={anime} showAgeRating={false} className="absolute inset-0 h-full w-full" />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-transparent via-45% to-black/90" />
-              {anime.status !== "Анонс" && typeof anime.rating === "number" && Number.isFinite(anime.rating) && (
-                <span className="absolute left-3 top-3 z-[2] inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
-                  <Star className="h-3.5 w-3.5 fill-[#F4B942] text-[#F4B942]" aria-hidden="true" />
-                  {anime.rating.toFixed(1)}
-                </span>
-              )}
-              {anime.ageRating?.trim() && (
-                <span className="absolute right-3 top-3 z-[2] rounded-full bg-black/65 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">{anime.ageRating.trim()}</span>
-              )}
-              <span className="absolute inset-x-3 bottom-4 z-[2] line-clamp-3 pr-10 text-sm font-bold leading-tight text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.95)] sm:text-base">
-                {title}
-              </span>
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-black/65 to-transparent" />
-              <span className="absolute bottom-3 right-3 z-[3]">
-                <span className="sr-only">{language === "ru" ? "Удалить из избранного" : "Remove from favorites"}</span>
-              </span>
-              <span className="absolute bottom-3 right-3 z-[4] grid h-10 w-10 place-items-center rounded-full bg-black/55 text-[#FF4355] shadow-lg backdrop-blur-sm sm:h-11 sm:w-11">
-                <Heart className="h-6 w-6 fill-current" aria-hidden="true" />
-              </span>
-            </button>
-          );
-        })}
-        {offsets.map((slot) => {
-          const anime = items[wrapIndex(activeIndex + slot, items.length)];
-          return (
-            <button
-              key={`remove:${slot}:${anime.id}`}
-              type="button"
-              data-favorite-remove
-              aria-label={language === "ru" ? `Убрать ${displayAnimeTitle(anime, language)} из избранного` : `Remove ${displayAnimeTitle(anime, language)} from favorites`}
-              onClick={(event) => {
-                event.stopPropagation();
-                removeFavorite(anime, slot);
-              }}
-              className="absolute left-1/2 top-[18px] z-[120] h-10 w-10 rounded-full opacity-0 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4355]"
-              style={{
-                transform: `translate3d(calc(-50% + ${(Math.sin(slot * ANGLE_STEP) * RING_RADIUS).toFixed(1)}px), ${slot === 0 ? 292 : 292 - Math.abs(slot) * 9}px, ${((Math.cos(slot * ANGLE_STEP) - 1) * RING_RADIUS).toFixed(1)}px) scale(${Math.max(0.56, 1 - Math.abs(slot) * 0.115)})`,
-                pointerEvents: "none",
-              }}
-            />
-          );
-        })}
       </div>
       {(loading || unresolvedCount > 0 || loadError) && (
         <p role="status" className="mx-2 mt-1 rounded-xl border border-[#35363D] bg-[#1A1B20] px-3 py-2 text-xs leading-relaxed text-[#A7A7AD]">
