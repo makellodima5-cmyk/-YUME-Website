@@ -183,7 +183,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       const candidates = (item.animeIds ?? [])
         .map((id) => animeById.get(id))
         .filter((anime): anime is Anime => Boolean(anime?.posterUrl));
-      if (candidates.length) posters[item.id] = candidates[0]!;
+      if (candidates.length) posters[item.id] = candidates[Math.floor(Math.random() * candidates.length)];
     }
     return posters;
   }, [orderedCollections, animeById]);
