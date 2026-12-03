@@ -25,7 +25,7 @@ function wrapIndex(index: number, length: number): number {
 
 function visibleOffsets(length: number): number[] {
   if (length <= 1) return [0];
-  if (length === 2) return [-1, 0, 1];
+  if (length === 2) return [0, 1];
   if (length <= 4) return [-1, 0, 1];
   return [-2, -1, 0, 1, 2];
 }
@@ -218,6 +218,7 @@ export function FavoritesCarousel3D({
           return (
             <div
               key={anime.id}
+              data-anime-id={anime.id}
               className="yubera-favorites-card absolute left-1/2 top-[8px] block aspect-[2/3] w-[clamp(136px,36vw,158px)] overflow-hidden rounded-[19px] border border-white/25 bg-[#202126] text-left shadow-[0_12px_28px_rgba(0,0,0,.38)]"
               style={{
                 zIndex: 100 - Math.round(distance * 10),
