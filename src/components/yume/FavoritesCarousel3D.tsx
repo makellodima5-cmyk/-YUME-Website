@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
-import { Heart, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, Star } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import { telegramHapticImpact } from "@/lib/telegram-mini-app";
@@ -15,18 +15,21 @@ type Props = {
   unresolvedCount?: number;
 };
 
-const ANGLE_STEP = 0.66;
-const RING_RADIUS = 224;
+const MOBILE_ANGLE_STEP = 0.66;
+const MOBILE_RING_RADIUS = 224;
+const DESKTOP_ANGLE_STEP = 0.48;
+const DESKTOP_RING_RADIUS = 340;
 const TRANSITION_MS = 540;
 
 function wrapIndex(index: number, length: number): number {
   return ((index % length) + length) % length;
 }
 
-function visibleOffsets(length: number): number[] {
+function visibleOffsets(length: number, desktop: boolean): number[] {
   if (length <= 1) return [0];
   if (length === 2) return [0, 1];
   if (length <= 4) return [-1, 0, 1];
+  if (desktop && length >= 7) return [-3, -2, -1, 0, 1, 2, 3];
   return [-2, -1, 0, 1, 2];
 }
 
@@ -42,6 +45,7 @@ export function FavoritesCarousel3D({
   const [activeId, setActiveId] = useState(items[0]?.id ?? "");
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
   const pointer = useRef<{ id: number; x: number; y: number; lastX: number; startedAt: number; horizontal: boolean } | null>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragFrame = useRef<number | null>(null);
@@ -49,6 +53,16 @@ export function FavoritesCarousel3D({
   const viewportRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useRef(false);
   const suppressClick = useRef(false);
+  const lastWheelAt = useRef(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const media = window.matchMedia("(min-width: 768px) and (pointer: fine)");
+    setIsDesktop(media.matches);
+    const update = () => setIsDesktop(media.matches);
+    media.addEventListener?.("change", update);
+    return () => media.removeEventListener?.("change", update);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -76,7 +90,9 @@ export function FavoritesCarousel3D({
   }, []);
 
   const activeIndex = Math.max(0, items.findIndex((item) => item.id === activeId));
-  const offsets = useMemo(() => visibleOffsets(items.length), [items.length]);
+  const offsets = useMemo(() => visibleOffsets(items.length, isDesktop), [items.length, isDesktop]);
+  const angleStep = isDesktop ? DESKTOP_ANGLE_STEP : MOBILE_ANGLE_STEP;
+  const ringRadius = isDesktop ? DESKTOP_RING_RADIUS : MOBILE_RING_RADIUS;
 
   const moveBy = useCallback((steps: number) => {
     if (items.length < 2) return;
@@ -126,7 +142,7 @@ export function FavoritesCarousel3D({
     current.lastX = event.clientX;
     if (current.horizontal) {
       const width = viewportRef.current?.clientWidth || window.innerWidth || 360;
-      const stepWidth = Math.max(112, width * 0.42);
+      const stepWidth = isDesktop ? Math.max(180, width * 0.23) : Math.max(112, width * 0.42);
       pendingDragOffset.current = Math.max(-1.2, Math.min(1.2, dx / stepWidth));
       if (dragFrame.current === null) {
         const updateDrag = () => {
@@ -155,7 +171,7 @@ export function FavoritesCarousel3D({
     const elapsed = Math.max(1, performance.now() - current.startedAt);
     const velocity = Math.abs(dx) / elapsed;
     const width = viewportRef.current?.clientWidth || window.innerWidth || 360;
-    const stepWidth = Math.max(112, width * 0.42);
+    const stepWidth = isDesktop ? Math.max(180, width * 0.23) : Math.max(112, width * 0.42);
     const distanceSteps = Math.round(Math.abs(dx) / stepWidth);
     const steps = Math.max(1, Math.min(3, distanceSteps || (velocity > 0.45 ? 2 : 1)));
     setIsDragging(false);
@@ -200,24 +216,52 @@ export function FavoritesCarousel3D({
       </h2>
       <div
         ref={viewportRef}
-        className="yubera-favorites-ring relative mx-auto h-[278px] w-full max-w-[500px] select-none overflow-hidden"
+        role="region"
+        aria-label={language === "ru" ? "Карусель избранного. Используйте стрелки клавиатуры или колёсико мыши для переключения." : "Favorites carousel. Use keyboard arrows or the mouse wheel to navigate."}
+        tabIndex={0}
+        className="yubera-favorites-ring relative mx-auto h-[278px] w-full max-w-[500px] select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#F47724]/70 md:h-[370px] md:max-w-[920px]"
         data-testid="favorites-3d-ring"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishPointer}
         onPointerCancel={finishPointer}
-        style={{ touchAction: "pan-y", perspective: "900px", perspectiveOrigin: "50% 42%" }}
+        style={{ touchAction: "pan-y", perspective: isDesktop ? "1200px" : "900px", perspectiveOrigin: "50% 42%" }}
+        onKeyDown={(event) => {
+          if (items.length < 2) return;
+          if (event.key === "ArrowLeft") { event.preventDefault(); moveBy(-1); }
+          if (event.key === "ArrowRight") { event.preventDefault(); moveBy(1); }
+        }}
+        onWheel={(event) => {
+          if (!isDesktop || items.length < 2) return;
+          const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+          if (Math.abs(delta) < 24) return;
+          event.preventDefault();
+          const now = performance.now();
+          if (now - lastWheelAt.current < 260) return;
+          lastWheelAt.current = now;
+          moveBy(delta > 0 ? 1 : -1);
+        }}
       >
+        {isDesktop && items.length > 1 && (
+          <>
+            <button type="button" aria-label={language === "ru" ? "Предыдущий тайтл" : "Previous title"} onClick={() => moveBy(-1)} className="absolute left-2 top-1/2 z-[220] hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/60 text-white shadow-lg backdrop-blur-md transition hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F47724] md:grid">
+              <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+            </button>
+            <button type="button" aria-label={language === "ru" ? "Следующий тайтл" : "Next title"} onClick={() => moveBy(1)} className="absolute right-2 top-1/2 z-[220] hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/60 text-white shadow-lg backdrop-blur-md transition hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F47724] md:grid">
+              <ChevronRight className="h-6 w-6" aria-hidden="true" />
+            </button>
+          </>
+        )}
         {offsets.map((slot) => {
           const index = wrapIndex(activeIndex + slot, items.length);
           const anime = items[index];
           const position = slot + dragOffset;
-          const angle = position * ANGLE_STEP;
+          const angle = position * angleStep;
           const visualAngle = angle * (reduceMotion.current ? 0.55 : 1);
           const distance = Math.abs(position);
-          const x = Math.sin(angle) * RING_RADIUS;
-          const z = (Math.cos(angle) - 1) * RING_RADIUS;
-          const scale = Math.max(0.42, 1 - distance * 0.18);
+          const x = Math.sin(angle) * ringRadius;
+          const z = (Math.cos(angle) - 1) * ringRadius;
+          const scale = Math.max(isDesktop ? 0.48 : 0.42, 1 - distance * (isDesktop ? 0.14 : 0.18));
           const blur = Math.max(0, distance - 1.15) * 1.15;
           const opacity = Math.max(0.38, 1 - Math.max(0, distance - 1) * 0.18);
           const isCenter = Math.abs(position) < 0.01;
@@ -226,7 +270,7 @@ export function FavoritesCarousel3D({
             <div
               key={anime.id}
               data-anime-id={anime.id}
-              className="yubera-favorites-card absolute left-1/2 top-[8px] block aspect-[2/3] w-[clamp(136px,36vw,158px)] overflow-hidden rounded-[19px] border border-white/25 bg-[#202126] text-left shadow-[0_12px_28px_rgba(0,0,0,.38)]"
+              className="yubera-favorites-card absolute left-1/2 top-[8px] block aspect-[2/3] w-[clamp(136px,36vw,158px)] overflow-hidden rounded-[19px] border border-white/25 bg-[#202126] text-left shadow-[0_12px_28px_rgba(0,0,0,.38)] md:top-[18px] md:w-[clamp(164px,17vw,196px)]"
               style={{
                 zIndex: 100 - Math.round(distance * 10),
                 opacity,
