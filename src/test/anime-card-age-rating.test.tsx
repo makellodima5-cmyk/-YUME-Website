@@ -36,6 +36,16 @@ describe("anime poster card actions and age rating", () => {
     expect(screen.queryByRole("button", { name: /избранное|favorites/i })).not.toBeInTheDocument();
   });
 
+  it("shows 0+ as the catalog age rating without the legacy unrestricted label", () => {
+    render(
+      <YumePreferencesProvider>
+        <AnimeCard anime={{ ...sampleAnime, ageRating: "0+" }} onSelect={vi.fn()} />
+      </YumePreferencesProvider>,
+    );
+    expect(screen.getByText("0+")).toBeInTheDocument();
+    expect(screen.queryByText("Без ограничений")).not.toBeInTheDocument();
+  });
+
   it("shows the age rating on standalone poster artwork used across the site", () => {
     const { rerender } = render(
       <YumePreferencesProvider>

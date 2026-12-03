@@ -37,6 +37,16 @@ export type Anime = {
   kodikId?: string;
 };
 
+/** Normalize legacy provider labels while preserving all other age-rating values. */
+export function normalizeAnimeAgeRating(anime: Anime): Anime {
+  const ageRating = anime.ageRating?.trim();
+  if (!ageRating) return anime.ageRating === undefined ? anime : { ...anime, ageRating: undefined };
+  if (ageRating === "Без ограничений" || ageRating === "Unrestricted") {
+    return { ...anime, ageRating: "0+" };
+  }
+  return ageRating === anime.ageRating ? anime : { ...anime, ageRating };
+}
+
 export const ANIME: Anime[] = [
   { id: "a1", title: "Лунный клинок", original: "Tsuki no Yaiba", year: 2026, episodes: 24, rating: 9.1, genres: ["Экшен", "Фэнтези"], status: "Онгоинг", description: "Юная мечница получает клинок, выкованный из лунного света, и узнаёт, что каждую ночь он требует новую клятву.", hue: 290, glyph: "月", popular: true, isNew: true },
   { id: "a2", title: "Сакура после дождя", original: "Ame no Ato no Sakura", year: 2025, episodes: 12, rating: 8.7, genres: ["Романтика", "Повседневность"], status: "Вышел", description: "Двое студентов встречаются под одним зонтом и решают провести вместе последний весенний месяц.", hue: 345, glyph: "桜", popular: true },

@@ -15,8 +15,8 @@ type Props = {
   unresolvedCount?: number;
 };
 
-const ANGLE_STEP = 0.62;
-const RING_RADIUS = 240;
+const ANGLE_STEP = 0.66;
+const RING_RADIUS = 224;
 const TRANSITION_MS = 540;
 
 function wrapIndex(index: number, length: number): number {
@@ -25,10 +25,9 @@ function wrapIndex(index: number, length: number): number {
 
 function visibleOffsets(length: number): number[] {
   if (length <= 1) return [0];
-  if (length === 2) return [-1, 0, 1];
+  if (length === 2) return [0, 1];
   if (length <= 4) return [-1, 0, 1];
-  if (length <= 6) return [-2, -1, 0, 1, 2];
-  return [-3, -2, -1, 0, 1, 2, 3];
+  return [-2, -1, 0, 1, 2];
 }
 
 export function FavoritesCarousel3D({
@@ -45,6 +44,8 @@ export function FavoritesCarousel3D({
   const [isDragging, setIsDragging] = useState(false);
   const pointer = useRef<{ id: number; x: number; y: number; lastX: number; startedAt: number; horizontal: boolean } | null>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragFrame = useRef<number | null>(null);
+  const pendingDragOffset = useRef(0);
   const viewportRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useRef(false);
   const suppressClick = useRef(false);
@@ -68,6 +69,10 @@ export function FavoritesCarousel3D({
 
   useEffect(() => () => {
     if (openTimer.current) clearTimeout(openTimer.current);
+    if (dragFrame.current !== null) {
+      if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(dragFrame.current);
+      else window.clearTimeout(dragFrame.current);
+    }
   }, []);
 
   const activeIndex = Math.max(0, items.findIndex((item) => item.id === activeId));
@@ -122,7 +127,16 @@ export function FavoritesCarousel3D({
     if (current.horizontal) {
       const width = viewportRef.current?.clientWidth || window.innerWidth || 360;
       const stepWidth = Math.max(112, width * 0.42);
-      setDragOffset(Math.max(-1.2, Math.min(1.2, dx / stepWidth)));
+      pendingDragOffset.current = Math.max(-1.2, Math.min(1.2, dx / stepWidth));
+      if (dragFrame.current === null) {
+        const updateDrag = () => {
+          dragFrame.current = null;
+          setDragOffset(pendingDragOffset.current);
+        };
+        dragFrame.current = typeof window.requestAnimationFrame === "function"
+          ? window.requestAnimationFrame(updateDrag)
+          : window.setTimeout(updateDrag, 16);
+      }
     }
   };
 
@@ -132,6 +146,12 @@ export function FavoritesCarousel3D({
     pointer.current = null;
     if (!current.horizontal) return;
     const dx = event.clientX - current.x;
+    if (dragFrame.current !== null) {
+      if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(dragFrame.current);
+      else window.clearTimeout(dragFrame.current);
+      dragFrame.current = null;
+    }
+    pendingDragOffset.current = 0;
     const elapsed = Math.max(1, performance.now() - current.startedAt);
     const velocity = Math.abs(dx) / elapsed;
     const width = viewportRef.current?.clientWidth || window.innerWidth || 360;
@@ -204,7 +224,8 @@ export function FavoritesCarousel3D({
           const title = displayAnimeTitle(anime, language);
           return (
             <div
-              key={`${slot}:${anime.id}`}
+              key={anime.id}
+              data-anime-id={anime.id}
               className="yubera-favorites-card absolute left-1/2 top-[8px] block aspect-[2/3] w-[clamp(136px,36vw,158px)] overflow-hidden rounded-[19px] border border-white/25 bg-[#202126] text-left shadow-[0_12px_28px_rgba(0,0,0,.38)]"
               style={{
                 zIndex: 100 - Math.round(distance * 10),
@@ -237,7 +258,7 @@ export function FavoritesCarousel3D({
               {anime.ageRating?.trim() && (
                 <span className="absolute right-3 top-3 z-[2] rounded-full bg-black/65 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">{anime.ageRating.trim()}</span>
               )}
-              <span className="absolute inset-x-3 bottom-4 z-[2] line-clamp-3 pr-12 text-sm font-bold leading-tight text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.95)] sm:text-base">
+              <span className="absolute inset-x-3 bottom-3 z-[2] line-clamp-2 text-sm font-bold leading-tight text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.95)] sm:text-base">
                 {title}
               </span>
               <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[44%] bg-gradient-to-t from-black/65 to-transparent" />
@@ -250,9 +271,9 @@ export function FavoritesCarousel3D({
                   event.stopPropagation();
                   removeFavorite(anime);
                 }}
-                className="absolute bottom-3 right-3 z-[4] grid h-10 w-10 place-items-center rounded-full bg-black/55 text-[#FF4355] shadow-lg backdrop-blur-sm transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4355] sm:h-11 sm:w-11"
+                className="absolute bottom-[48px] right-3 z-[4] grid h-7 w-7 place-items-center rounded-full bg-black/55 text-[#FF4355] shadow-lg backdrop-blur-sm transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4355]"
               >
-                <Heart className="h-6 w-6 fill-current" aria-hidden="true" />
+                <Heart className="h-4 w-4 fill-current" aria-hidden="true" />
               </button>
             </div>
           );

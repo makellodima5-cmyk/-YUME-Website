@@ -217,6 +217,14 @@ describe("Shikimori anime metadata mapping", () => {
   });
 });
 
+describe("Shikimori age rating mapping", () => {
+  it("maps general and parental guidance ratings to 0+", () => {
+    expect(mapAnime({ id: "g", name: "General", rating: "g" }).ageRating).toBe("0+");
+    expect(mapAnime({ id: "pg", name: "Parental guidance", rating: "pg" }).ageRating).toBe("0+");
+    expect(mapAnime({ id: "pg13", name: "Teen", rating: "pg_13" }).ageRating).toBe("12+");
+  });
+});
+
 describe("high-resolution Shikimori poster mapping", () => {
   it("uses the highest available 2x poster URL before standard and preview variants", () => {
     expect(selectShikimoriPosterUrl({ main2xUrl: "https://cdn.example/main-2x.webp", mainAlt2xUrl: "https://cdn.example/main-alt-2x.webp", mainUrl: "https://cdn.example/main.webp", originalUrl: "https://cdn.example/original.jpg" })).toBe("https://cdn.example/main-2x.webp");
