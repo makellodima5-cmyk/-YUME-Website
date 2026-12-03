@@ -51,45 +51,37 @@ export function PosterArt({ anime, className = "", showAgeRating = true, ageRati
 
 export function AnimeCard({ anime, onSelect, hasRemoveAction = false }: { anime: Anime; onSelect: (a: Anime) => void; hasRemoveAction?: boolean }) {
   const { language, t } = useYumePreferences();
-  const title = displayAnimeTitle(anime, language);
-  const kind = anime.kind ? displayAnimeKind(anime.kind, language) : "TV";
-  const details = anime.episodes > 0
-    ? anime.episodes + " " + t("anime.series")
-    : displayAnimeStatus(anime.status, language);
 
   return (
-    <article className="yubera-anime-card group relative w-[clamp(8.2rem,14vw,11rem)] shrink-0 text-left sm:w-[clamp(9rem,14vw,11.5rem)]">
+    <article className="group relative w-[clamp(8.2rem,14vw,11rem)] shrink-0 text-left sm:w-[clamp(9rem,14vw,11.5rem)]">
       <button
         type="button"
         onClick={() => { telegramHapticImpact("light"); onSelect(anime); }}
-        aria-label={title}
+        aria-label={displayAnimeTitle(anime, language)}
         className="yume-tactile-control block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <div className="yubera-anime-card-art relative aspect-[2/3] overflow-hidden rounded-[18px] border border-border bg-card shadow-sm transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_14px_34px_rgba(0,0,0,.3)] group-focus-within:-translate-y-1 group-focus-within:border-primary/60">
-          <PosterArt anime={anime} ageRatingTop={hasRemoveAction ? "top-11" : "top-2"} className="h-full w-full transition duration-500 group-hover:scale-[1.045] group-focus-within:scale-[1.045]" />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/10" />
+        <div className="relative aspect-[2/3] overflow-hidden rounded-[16px] border border-border bg-card shadow-sm transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_12px_28px_rgba(0,0,0,.28)] group-focus-within:-translate-y-1 group-focus-within:border-primary/60 group-focus-within:shadow-[0_12px_28px_rgba(0,0,0,.28)]">
+          <PosterArt anime={anime} ageRatingTop={hasRemoveAction ? "top-11" : "top-2"} className="h-full w-full transition duration-500 group-hover:scale-[1.035] group-focus-within:scale-[1.035]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/5 to-black/10" />
           {anime.status !== "Анонс" && typeof anime.rating === "number" && Number.isFinite(anime.rating) && (
-            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-black/70 px-2 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-md">
+            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
               <Star className="h-3 w-3 fill-[#F4B942] text-[#F4B942]" /> {anime.rating.toFixed(1)}
             </span>
           )}
           {isNewRelease(anime) && (
-            <span className="absolute bottom-2 left-2 rounded-md border border-white/15 bg-primary/95 px-2 py-1 text-[9px] font-extrabold uppercase tracking-wide text-primary-foreground shadow-sm">
+            <span className="absolute left-2 top-9 rounded-md bg-primary px-2 py-1 text-[9px] font-bold uppercase text-white shadow-sm">
               {t("anime.new")}
             </span>
           )}
-          <span className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent" />
+          <span className="absolute inset-x-2 bottom-2 line-clamp-2 text-left text-sm font-bold leading-tight text-white drop-shadow-md sm:text-[15px]">
+            {displayAnimeTitle(anime, language)}
+          </span>
         </div>
-        <span className="mt-2 block min-h-[2.5rem] line-clamp-2 text-[12px] font-extrabold leading-snug text-foreground transition-colors group-hover:text-primary sm:text-[13px]">
-          {title}
-        </span>
-        <span className="mt-1 flex min-w-0 items-center gap-1.5 overflow-hidden text-[10px] font-semibold text-muted-foreground sm:text-[11px]">
-          <span className="shrink-0 rounded-md bg-secondary/80 px-1.5 py-0.5">{kind}</span>
-          <span className="shrink-0">{anime.year || t("anime.yearUnknown")}</span>
-          <span aria-hidden="true" className="h-1 w-1 shrink-0 rounded-full bg-muted-foreground/60" />
-          <span className="truncate">{details}</span>
-        </span>
+        <div className="mt-2 text-[11px] font-medium text-muted-foreground sm:text-xs">
+          {anime.kind ? displayAnimeKind(anime.kind, language) : "TV"} · {anime.year || t("anime.yearUnknown")} · {anime.episodes > 0 ? anime.episodes + " " + t("anime.series") : displayAnimeStatus(anime.status, language)}
+        </div>
       </button>
+
     </article>
   );
 }

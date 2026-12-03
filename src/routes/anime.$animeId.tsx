@@ -14,7 +14,6 @@ import {
   X,
 } from "lucide-react";
 import { getShikimoriAnimeDetails, getShikimoriAnimeScreenshots, type ShikimoriScreenshot } from "@/data/shikimori";
-import { FranchiseWatchOrder } from "@/components/yume/FranchiseWatchOrder";
 import { Header, type View } from "@/components/yume/Header";
 import {
   CATALOG_RETURN_STORAGE_KEY,
@@ -126,7 +125,7 @@ function AnimeDetailPage() {
   const { language, t } = useYumePreferences();
   const { animeId } = Route.useParams();
   const navigate = useNavigate();
-  const { anime, watchOrder, watchOrderError, apiError, ratingEnabled } = Route.useLoaderData();
+  const { anime, relatedAnime, apiError, ratingEnabled } = Route.useLoaderData();
   const playerSectionRef = useRef<HTMLElement | null>(null);
   const autoScrollToPlayerRef = useRef(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -1023,13 +1022,19 @@ function AnimeDetailPage() {
           </section>
 
 
-          <FranchiseWatchOrder
-            items={watchOrder}
-            error={watchOrderError}
-            language={language}
-            onOpen={(catalogId) => navigate({ to: "/anime/$animeId", params: { animeId: catalogId } })}
-          />
-                    {supportsShikimoriAccountFeatures && <AnimeComments animeId={anime.id} language={language} />}
+          <section id="similar" className="mt-7 scroll-mt-24">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold md:text-2xl">{t("anime.similar")}</h2>
+            </div>
+            <div className="yubera-detail-related-row">
+              {relatedAnime.map(item => <button key={item.id} type="button" onClick={() => navigate({ to: "/anime/$animeId", params: { animeId: item.id } })} className="yubera-detail-related-card">
+                <PosterArt anime={item} className="aspect-[2/3] w-full rounded-[12px]" />
+                {item.rating !== null && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-1.5 py-1 text-[10px] font-bold text-white"><Star className="h-3 w-3 fill-[#FFC044] text-[#FFC044]" />{item.rating.toFixed(1)}</span>}
+                <span className="mt-1.5 line-clamp-2 text-[11px] font-semibold leading-tight">{displayAnimeTitle(item, language)}</span>
+              </button>)}
+            </div>
+          </section>
+          {supportsShikimoriAccountFeatures && <AnimeComments animeId={anime.id} language={language} />}
         </div>
       </main>
 

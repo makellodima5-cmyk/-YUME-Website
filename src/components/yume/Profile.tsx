@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { getShikimoriAnimes } from "@/data/shikimori";
-import { useYumePreferences } from "@/data/preferences";
+import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import { YuberaProfileHub } from "./YuberaProfileHub";
 import { getTelegramWebApp, telegramHapticImpact } from "@/lib/telegram-mini-app";
@@ -549,7 +549,7 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
           </section>
         ) : panel === "overview" ? (
           <>
-            <div className="yubera-profile-heading"><span>{language === "ru" ? "ЛИЧНЫЙ КАБИНЕТ" : "ACCOUNT"}</span><h1>{initialPanel === "favorites" || initialPanel === "watchlist" ? (language === "ru" ? "Моё" : "My") : (language === "ru" ? "Профиль" : "Profile")}</h1><p>{language === "ru" ? "Аккаунт, достижения и настройки YUBERA." : "Your account, achievements and YUBERA settings."}</p></div>
+            <h1 className="mb-2 px-1 text-3xl font-bold tracking-tight text-white">{language === "ru" ? "Моё" : "My"}</h1>
             <YuberaProfileHub
               adminUserId={adminUserId}
               animeList={animeList}

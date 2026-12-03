@@ -16,94 +16,6 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const SCREENSHOT_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 export type ShikimoriScreenshot = { originalUrl: string; previewUrl: string };
-
-export type ShikimoriWatchOrderItem = {
-  shikimoriId: string;
-  catalogId?: string;
-  title: string;
-  posterUrl?: string;
-  year?: number;
-  kind?: string;
-  isCurrent: boolean;
-};
-
-type ShikimoriFranchisePayload = {
-  current_id?: number;
-  nodes?: Array<{
-    id?: number;
-    date?: number;
-    name?: string;
-    image_url?: string;
-    year?: number | null;
-    kind?: string | null;
-    weight?: number;
-  }>;
-};
-
-const franchiseCache = new Map<string, { expiresAt: number; items: ShikimoriWatchOrderItem[] }>();
-const FRANCHISE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-
-async function fetchShikimoriFranchise(
-  sourceId: string,
-  catalogItems: Anime[],
-): Promise<ShikimoriWatchOrderItem[]> {
-  const cached = franchiseCache.get(sourceId);
-  if (cached && cached.expiresAt > Date.now()) return cached.items;
-  if (cached) franchiseCache.delete(sourceId);
-
-  const response = await fetch(SCREENSHOT_API_URL + encodeURIComponent(sourceId) + "/franchise", {
-    headers: { Accept: "application/json", "User-Agent": "YUME/1.0" },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error("Shikimori franchise request failed: " + response.status);
-  const payload = await response.json() as ShikimoriFranchisePayload;
-  const nodes = Array.isArray(payload.nodes) ? payload.nodes : [];
-  const currentId = String(payload.current_id ?? sourceId);
-  const bySourceId = new Map<string, Anime>();
-  for (const item of catalogItems) {
-    const id = item.shikimoriId ?? item.id;
-    if (/^\d+$/.test(id)) bySourceId.set(id, item);
-  }
-  const normalized = nodes
-    .filter((node): node is NonNullable<typeof node> & { id: number } =>
-      Boolean(node && Number.isInteger(node.id) && node.id > 0),
-    )
-    .map((node) => {
-      const shikimoriId = String(node.id);
-      const catalog = bySourceId.get(shikimoriId);
-      const year = Number.isInteger(node.year) && (node.year ?? 0) > 0
-        ? node.year as number
-        : Number.isFinite(node.date) && (node.date ?? 0) > 0
-          ? new Date((node.date as number) * 1000).getUTCFullYear()
-          : catalog?.year;
-      const image = typeof node.image_url === "string" && /^https?:\/\//i.test(node.image_url)
-        ? node.image_url.replace(/^http:\/\//i, "https://")
-        : undefined;
-      return {
-        shikimoriId,
-        catalogId: catalog?.id,
-        title: catalog?.title ?? (typeof node.name === "string" ? node.name : ""),
-        posterUrl: catalog?.posterUrl ?? image,
-        year,
-        kind: catalog?.kind ?? (typeof node.kind === "string" ? mapKind(node.kind) : undefined),
-        isCurrent: shikimoriId === currentId,
-        sortDate: Number.isFinite(node.date) ? node.date as number : 0,
-        weight: Number.isFinite(node.weight) ? node.weight as number : 0,
-      };
-    })
-    .filter((item) => item.title.trim().length > 0)
-    .sort((a, b) => {
-      if (a.sortDate && b.sortDate && a.sortDate !== b.sortDate) return a.sortDate - b.sortDate;
-      if (a.year && b.year && a.year !== b.year) return a.year - b.year;
-      return a.weight - b.weight || Number(b.isCurrent) - Number(a.isCurrent);
-    })
-    .map(({ sortDate: _sortDate, weight: _weight, ...item }) => item);
-  if (normalized.length) {
-    franchiseCache.set(sourceId, { expiresAt: Date.now() + FRANCHISE_CACHE_TTL_MS, items: normalized });
-  }
-  return normalized;
-}
-
 const screenshotCache = new Map<string, { expiresAt: number; items: ShikimoriScreenshot[] }>();
 const responseCache = new Map<string, { expiresAt: number; items: Anime[] }>();
 const responseInFlight = new Map<string, Promise<{ items: Anime[]; error: string | null; retryAfterMs?: number }>>();
@@ -724,7 +636,7 @@ export const getShikimoriAnimeDetails = createServerFn({ method: "GET" })
     animeId: isValidCatalogId(input?.animeId) ? input.animeId : "",
   }))
   .handler(async ({ data }) => {
-    const empty = { anime: null, relatedAnime: [] as Anime[], watchOrder: [] as ShikimoriWatchOrderItem[], watchOrderError: null as string | null, apiError: null as string | null, ratingEnabled: false };
+    const empty = { anime: null, relatedAnime: [] as Anime[], apiError: null as string | null, ratingEnabled: false };
     if (!data.animeId) return empty;
     let state;
     try {
@@ -757,24 +669,12 @@ export const getShikimoriAnimeDetails = createServerFn({ method: "GET" })
       apiError = "Не удалось обновить данные из Shikimori.";
       anime = { ...stored, nextEpisodeAt: isUpcomingEpisodeDate(stored.nextEpisodeAt) ? stored.nextEpisodeAt : undefined };
     }
-    let watchOrder: ShikimoriWatchOrderItem[] = [];
-    let watchOrderError: string | null = null;
-    if (!(stored.catalogSource === "kodik" && !stored.shikimoriId)) {
-      try {
-        watchOrder = await fetchShikimoriFranchise(stored.shikimoriId ?? stored.id, state.items);
-      } catch (error) {
-        console.warn("[YUME] Could not load Shikimori franchise order:", error);
-        watchOrderError = "Не удалось загрузить порядок просмотра.";
-      }
-    }
     const ratedItems = await applyPublicAnimeRatings([anime, ...related]);
     const filtered = filterCatalogForCurrentRequest({ items: ratedItems }).items;
     const visibleById = new Map(filtered.map((item) => [item.id, item]));
     return {
       anime: visibleById.get(stored.id) ?? null,
       relatedAnime: related.map((item) => visibleById.get(item.id)).filter((item): item is Anime => Boolean(item)),
-      watchOrder,
-      watchOrderError,
       apiError,
       ratingEnabled: stored.status !== "Анонс" && !(stored.catalogSource === "kodik" && !stored.shikimoriId),
     };

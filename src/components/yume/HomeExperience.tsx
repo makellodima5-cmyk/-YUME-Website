@@ -183,29 +183,14 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
 }
 
 function HomeAnimeCard({ anime, onSelect }: { anime: Anime; onSelect: (anime: Anime) => void }) {
-  const { language, t } = useYumePreferences();
-  const ru = language === "ru";
+  const { language } = useYumePreferences();
   return (
-    <article className="yubera-home-anime-card group">
-      <button type="button" onClick={() => onSelect(anime)} className="absolute inset-0 z-[1] overflow-hidden rounded-[20px] text-left" aria-label={displayAnimeTitle(anime, language)}>
-        <PosterArt anime={anime} className="h-full w-full transition-transform duration-500 group-hover:scale-[1.045]" />
-        <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/10 to-black/5" />
-        {anime.status !== "Анонс" && typeof anime.rating === "number" && Number.isFinite(anime.rating) && (
-          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-black/70 px-2 py-1 text-[11px] font-extrabold text-white shadow-sm backdrop-blur-md">
-            <Star className="h-3.5 w-3.5 fill-[#FFC044] text-[#FFC044]" />{anime.rating.toFixed(1)}
-          </span>
-        )}
-        <span className="absolute right-2.5 top-2.5 rounded-lg border border-white/15 bg-black/65 px-2 py-1 text-[9px] font-bold text-white/90 backdrop-blur-md">
-          {anime.kind ? displayAnimeKind(anime.kind, language) : "TV"}
-        </span>
-        <span className="absolute inset-x-0 bottom-0 p-3">
-          <span className="block line-clamp-2 text-[13px] font-extrabold leading-snug text-white drop-shadow-md">{displayAnimeTitle(anime, language)}</span>
-          <span className="mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-white/70">
-            <span>{anime.year || t("anime.yearUnknown")}</span>
-            <span className="h-1 w-1 rounded-full bg-white/50" />
-            <span>{anime.episodes > 0 ? anime.episodes + " " + t("anime.series") : (ru ? "Скоро" : "Coming soon")}</span>
-          </span>
-        </span>
+    <article className="yubera-home-anime-card">
+      <button type="button" onClick={() => onSelect(anime)} className="absolute inset-0 z-[1] rounded-[18px] text-left" aria-label={displayAnimeTitle(anime, language)}>
+        <PosterArt anime={anime} className="h-full w-full" />
+        <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/5 to-black/10" />
+        {anime.status !== "Анонс" && typeof anime.rating === "number" && Number.isFinite(anime.rating) && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[11px] font-bold text-white"><Star className="h-3.5 w-3.5 fill-[#FFC044] text-[#FFC044]" />{anime.rating.toFixed(1)}</span>}
+        <span className="absolute inset-x-2 bottom-2 line-clamp-2 text-[13px] font-bold leading-tight text-white">{displayAnimeTitle(anime, language)}</span>
       </button>
     </article>
   );
@@ -274,17 +259,7 @@ export function HomeExperience({
   return (
     <main id="main-content" className="yubera-with-bottom-nav yubera-home-page px-3 pb-10 pt-0 sm:px-4">
       <div className="mx-auto w-full max-w-[1120px]">
-        <ContinueWatchingSection animeList={animeList} language={language} />
-
         <HomeRecommendationCarousel items={recommendations} onSelect={onSelect} />
-
-        {popular.length > 0 && <HomeSection title={ru ? "Популярное" : "Popular"} action={seeAll("popular")}><div className="yubera-home-horizontal-row">{popular.slice(0, 14).map(anime => <HomeAnimeCard key={anime.id} anime={anime} onSelect={onSelect} />)}</div></HomeSection>}
-
-        {newReleases.length > 0 && <HomeSection title={ru ? "Новинки" : "New releases"} action={seeAll("new-releases")}><div className="yubera-home-horizontal-row">{newReleases.slice(0, 14).map(anime => <HomeAnimeCard key={anime.id} anime={anime} onSelect={onSelect} />)}</div></HomeSection>}
-
-        {announcements.length > 0 && <HomeSection title={ru ? "Анонсы" : "Announcements"} action={seeAll("announcements")} icon="announcements"><div className="yubera-home-announcements">{announcements.slice(0, 8).map(anime => <button key={anime.id} type="button" onClick={() => onSelect(anime)} className="yubera-home-announcement"><PosterArt anime={anime} className="h-full w-[34%] shrink-0 rounded-[15px]" /><span className="min-w-0 flex-1 py-2 pr-2"><span className="block line-clamp-3 text-[13px] font-bold leading-snug">{displayAnimeTitle(anime, language)}</span><span className="mt-2 flex flex-wrap items-center gap-2"><span className="rounded-full bg-secondary px-2.5 py-1 text-[10px] font-bold text-muted-foreground">{displayAnimeKind(anime.kind || "TV", language)}</span><span className="rounded-full bg-primary/15 px-2.5 py-1 text-[10px] font-bold text-primary">{ru ? "Анонс" : "Announced"}</span></span></span></button>)}</div></HomeSection>}
-
-        {airing.length > 0 && <HomeSection title={ru ? "Сейчас выходит" : "Currently airing"} action={seeAll("airing")} icon="airing"><div className="yubera-home-horizontal-row">{airing.slice(0, 14).map(anime => <HomeAnimeCard key={anime.id} anime={anime} onSelect={onSelect} />)}</div></HomeSection>}
 
         {showSupport && (
         <button type="button" onClick={onSupport} className="group my-3 flex min-h-[78px] w-full items-center gap-3 rounded-[20px] border border-[#744532] bg-gradient-to-r from-[#1d1b21] via-[#28202a] to-[#33201f] px-3.5 py-2.5 text-left shadow-[0_0_18px_rgba(255,100,61,.12)] transition hover:border-[#ff765c]/80 sm:my-4 sm:px-5">
@@ -298,6 +273,16 @@ export function HomeExperience({
           <ChevronRight aria-hidden="true" className="h-6 w-6 shrink-0 text-[#ff6245] transition-transform group-hover:translate-x-0.5" />
         </button>
         )}
+
+        <ContinueWatchingSection animeList={animeList} language={language} />
+
+        {popular.length > 0 && <HomeSection title={ru ? "Популярное" : "Popular"} action={seeAll("popular")}><div className="yubera-home-horizontal-row">{popular.slice(0, 14).map(anime => <HomeAnimeCard key={anime.id} anime={anime} onSelect={onSelect} />)}</div></HomeSection>}
+
+        {newReleases.length > 0 && <HomeSection title={ru ? "Новинки" : "New releases"} action={seeAll("new-releases")}><div className="yubera-home-horizontal-row">{newReleases.slice(0, 14).map(anime => <HomeAnimeCard key={anime.id} anime={anime} onSelect={onSelect} />)}</div></HomeSection>}
+
+        {announcements.length > 0 && <HomeSection title={ru ? "Анонсы" : "Announcements"} action={seeAll("announcements")} icon="announcements"><div className="yubera-home-announcements">{announcements.slice(0, 8).map(anime => <button key={anime.id} type="button" onClick={() => onSelect(anime)} className="yubera-home-announcement"><PosterArt anime={anime} className="h-full w-[34%] shrink-0 rounded-[15px]" /><span className="min-w-0 flex-1 py-2 pr-2"><span className="block line-clamp-3 text-[13px] font-bold leading-snug">{displayAnimeTitle(anime, language)}</span><span className="mt-2 flex flex-wrap items-center gap-2"><span className="rounded-full bg-secondary px-2.5 py-1 text-[10px] font-bold text-muted-foreground">{displayAnimeKind(anime.kind || "TV", language)}</span><span className="rounded-full bg-primary/15 px-2.5 py-1 text-[10px] font-bold text-primary">{ru ? "Анонс" : "Announced"}</span></span></span></button>)}</div></HomeSection>}
+
+        {airing.length > 0 && <HomeSection title={ru ? "Сейчас выходит" : "Currently airing"} action={seeAll("airing")} icon="airing"><div className="yubera-home-horizontal-row">{airing.slice(0, 14).map(anime => <HomeAnimeCard key={anime.id} anime={anime} onSelect={onSelect} />)}</div></HomeSection>}
 
         <HomeSection title={ru ? "Подборки" : "Collections"} action={seeAll("collections")} className="yubera-home-collections-section">
           <div className="yubera-home-collections">

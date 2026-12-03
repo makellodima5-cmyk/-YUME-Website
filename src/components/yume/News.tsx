@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Bookmark, CalendarDays, Newspaper, RefreshCw, Search } from "lucide-react";
 import type { Anime } from "@/data/anime";
-import { useYumePreferences } from "@/data/preferences";
+import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import type { YuberaNewsArticle } from "@/data/news-types";
 import { NewsArticle } from "./NewsArticle";
+import { SectionBanner } from "./Sections";
 import { PosterArt } from "./Poster";
 
 type Category = "ALL" | YuberaNewsArticle["category"];
@@ -89,25 +90,19 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
     return () => window.removeEventListener("yume-telegram-back", handleTelegramBack);
   }, [selectedArticle, onDetailChange]);
 
-  const loadArticles = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const response = await fetch("/api/news", { credentials: "same-origin", cache: "no-store" });
-      const payload = await response.json().catch(() => ({})) as { articles?: YuberaNewsArticle[] };
-      if (!response.ok || !Array.isArray(payload.articles)) throw new Error("news_unavailable");
-      setArticles(payload.articles);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     setBookmarks(readBookmarks());
-    void loadArticles();
-  }, [loadArticles]);
+    let cancelled = false;
+    fetch("/api/news", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({})) as { articles?: YuberaNewsArticle[] };
+        if (!response.ok) throw new Error("news_unavailable");
+        if (!cancelled && Array.isArray(payload.articles)) setArticles(payload.articles);
+      })
+      .catch(() => { if (!cancelled) setError(true); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase(ru ? "ru" : "en");
@@ -157,11 +152,9 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
   const featuredAnime = featured ? relatedAnime(featured, animeList) : undefined;
 
   return (
-    <main id="main-content" className="yubera-with-bottom-nav yubera-news-page px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
+    <main id="main-content" className="yubera-with-bottom-nav px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
       <div className="mx-auto max-w-[1600px]">
-        <div className="yubera-news-toolbar">
-          <div><span className="yubera-news-eyebrow">{ru ? "РЕДАКЦИЯ YUBERA" : "YUBERA EDITORIAL"}</span><h1>{ru ? "Новости" : "News"}</h1><p>{ru ? "Главные события мира аниме." : "The latest stories from the anime world."}</p></div>
-        </div>
+        <SectionBanner title={text.title} subtitle={text.subtitle} />
         <p className="mb-4 rounded-xl border border-border bg-card/65 px-4 py-3 text-[11px] leading-relaxed text-muted-foreground sm:text-xs">{text.source}</p>
 
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -172,12 +165,12 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
           <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border px-4 text-sm font-semibold transition ${savedOnly ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground"}`}>
             <Bookmark className={`h-4 w-4 ${savedOnly ? "fill-current" : ""}`} /> {text.saved}
           </button>
-          <button type="button" onClick={() => void loadArticles()} aria-label={text.retry} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-border bg-card text-muted-foreground hover:text-primary">
+          <button type="button" onClick={() => window.location.reload()} aria-label={text.retry} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-border bg-card text-muted-foreground hover:text-primary">
             <RefreshCw className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="yubera-news-category-scroll scrollbar-none mb-5 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={ru ? "Категории новостей" : "News categories"}>
+        <div className="scrollbar-none mb-5 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={ru ? "Категории новостей" : "News categories"}>
           {CATEGORIES.map((item) => (
             <button key={item.id} type="button" aria-pressed={category === item.id} onClick={() => setCategory(item.id)} className={`shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition ${category === item.id ? "border-primary bg-primary text-white" : "border-border bg-card text-muted-foreground hover:border-primary/45"}`}>
               {item[language]}
@@ -194,7 +187,7 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
           <div role="alert" className="rounded-2xl border border-border bg-card p-6 text-center">
             <Newspaper className="mx-auto h-8 w-8 text-primary" />
             <p className="mt-3 text-sm text-muted-foreground">{ru ? "Не удалось загрузить новости." : "News could not be loaded."}</p>
-            <button type="button" onClick={() => void loadArticles()} className="mt-4 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white">{text.retry}</button>
+            <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white">{text.retry}</button>
           </div>
         ) : !featured ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/50 px-5 py-12 text-center text-sm text-muted-foreground">{text.empty}</div>
