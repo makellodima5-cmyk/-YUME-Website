@@ -96,7 +96,7 @@ describe("News article navigation", () => {
     }));
     render(<YumePreferencesProvider><News animeList={[]} /></YumePreferencesProvider>);
     fireEvent.click(await screen.findByRole("button", { name: /Тестовая публикация/ }));
-    const player = await screen.findByTitle("YouTube trailer");
+    const player = await screen.findByTitle("Rutube trailer");
     expect(player).toHaveAttribute("src", "https://rutube.ru/play/embed/0123456789abcdef0123456789abcdef");
   });
 
