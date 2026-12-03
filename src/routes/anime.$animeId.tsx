@@ -377,7 +377,7 @@ function AnimeDetailPage() {
         translationId: kodikTranslationId,
         translationTitle: selectedKodikSource?.title ?? "",
         ...(anime.englishTitle ? { englishTitle: anime.englishTitle } : {}),
-        ...((anime.bannerUrl || anime.posterUrl) ? { posterUrl: anime.bannerUrl || anime.posterUrl } : {}),
+        ...((anime.posterUrl || anime.bannerUrl) ? { posterUrl: anime.posterUrl || anime.bannerUrl } : {}),
         episode: kodikEpisode,
         ...(nextVoiceoverEpisode ? { nextSeason: nextVoiceoverEpisode.seasonNumber, nextEpisode: nextVoiceoverEpisode.episodeNumber } : {}),
       };
