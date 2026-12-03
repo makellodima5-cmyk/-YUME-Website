@@ -40,14 +40,14 @@ describe("FavoritesCarousel3D", () => {
     ));
 
     const ring = getByTestId("favorites-3d-ring");
-    expect((ring as HTMLElement).style.perspective).toBe("1050px");
+    expect((ring as HTMLElement).style.perspective).toBe("900px");
     expect(ring.querySelectorAll(".yubera-favorites-card")).toHaveLength(7);
     const center = ring.querySelector('[aria-current="true"]')?.parentElement as HTMLElement;
     const side = ring.querySelector('[data-carousel-slot="1"]')?.parentElement as HTMLElement;
     const far = ring.querySelector('[data-carousel-slot="3"]')?.parentElement as HTMLElement;
     expect(center.style.transform).toContain("rotateY(0.0deg)");
     expect(side.style.transform).toContain("translate3d");
-    expect(side.style.transform).toContain("rotateY(33.2deg)");
+    expect(side.style.transform).toContain("rotateY(35.5deg)");
     expect(far.style.filter).toContain("blur(");
     expect(container.querySelectorAll('[data-testid="poster-art"]')).toHaveLength(7);
     expect(screen.getAllByText("16+")).toHaveLength(7);
@@ -94,7 +94,7 @@ describe("FavoritesCarousel3D", () => {
     fireEvent.click(ring.querySelector('[data-carousel-slot="1"]') as HTMLElement);
     expect(onSelect).not.toHaveBeenCalled();
     expect(ring.querySelector('[aria-current="true"]')).toHaveAttribute("aria-label", "Anime 2");
-    act(() => { vi.advanceTimersByTime(480); });
+    act(() => { vi.advanceTimersByTime(540); });
     expect(onSelect).toHaveBeenCalledWith(items[1]);
 
     fireEvent.click(screen.getByRole("button", { name: "Убрать Anime 2 из избранного" }));

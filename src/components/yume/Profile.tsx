@@ -34,7 +34,6 @@ import { getShikimoriAnimes } from "@/data/shikimori";
 import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import { YuberaProfileHub } from "./YuberaProfileHub";
-import { FavoritesCarousel3D } from "./FavoritesCarousel3D";
 import { getTelegramWebApp, telegramHapticImpact } from "@/lib/telegram-mini-app";
 import { Grid } from "./Sections";
 import { PLAYBACK_PROGRESS_UPDATED_EVENT, readPlaybackProgress } from "@/data/playback-progress";
@@ -312,15 +311,10 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
     };
   }, [missingSavedIds]);
 
-  const favorites = useMemo(
-    () => favoriteIds.map((id) => savedAnimeById.get(id)).filter((anime): anime is Anime => Boolean(anime)),
-    [favoriteIds, savedAnimeById],
-  );
   const watchlist = useMemo(
     () => watchlistIds.map((id) => savedAnimeById.get(id)).filter((anime): anime is Anime => Boolean(anime)),
     [savedAnimeById, watchlistIds],
   );
-  const unresolvedFavoriteCount = favoriteIds.filter((id) => !savedAnimeById.has(id)).length;
   const unresolvedWatchlistCount = watchlistIds.filter((id) => !savedAnimeById.has(id)).length;
 
   const savedItemsNotice = (unresolvedCount: number) => {
@@ -556,16 +550,6 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
         ) : panel === "overview" ? (
           <>
             <h1 className="mb-2 px-1 text-3xl font-bold tracking-tight text-white">{language === "ru" ? "Моё" : "My"}</h1>
-            {profileHubScreen === "home" && (
-              <FavoritesCarousel3D
-                items={favorites}
-                onSelect={onSelect}
-                onRemove={(anime) => toggleSavedAnimeId(FAVORITES_STORAGE_KEY, anime.id)}
-                loading={savedAnimeLoading}
-                loadError={savedAnimeLoadError}
-                unresolvedCount={unresolvedFavoriteCount}
-              />
-            )}
             <YuberaProfileHub
               adminUserId={adminUserId}
               animeList={animeList}
@@ -654,17 +638,6 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
               <h1 id={panel === "support" ? "support-title" : undefined} className="text-2xl font-bold sm:text-3xl">{panelTitles[panel]}</h1>
               {panel === "watchlist" && <p className="mt-1 text-sm text-muted-foreground">{t("profile.watchlistSubtitle")}</p>}
             </div>
-
-            {panel === "favorites" && (
-              <FavoritesCarousel3D
-                items={favorites}
-                onSelect={onSelect}
-                onRemove={(anime) => toggleSavedAnimeId(FAVORITES_STORAGE_KEY, anime.id)}
-                loading={savedAnimeLoading}
-                loadError={savedAnimeLoadError}
-                unresolvedCount={unresolvedFavoriteCount}
-              />
-            )}
 
             {panel === "watchlist" && (
               <>

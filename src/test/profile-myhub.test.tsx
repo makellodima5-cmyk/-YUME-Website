@@ -61,7 +61,14 @@ describe("Profile and My library pages", () => {
       <MyHub animeList={animeList} onNavigate={vi.fn()} onSelect={vi.fn()} />,
     ));
 
-    expect(await screen.findByTestId("favorites-3d-ring")).toBeInTheDocument();
+    const ring = await screen.findByTestId("favorites-3d-ring");
+    expect(ring).toBeInTheDocument();
+    expect(ring).toHaveClass("h-[278px]", "max-w-[500px]");
+    const centerCard = ring.querySelector('[data-carousel-slot="0"]')?.closest(".yubera-favorites-card");
+    const sideCard = ring.querySelector('[data-carousel-slot="1"]')?.closest(".yubera-favorites-card");
+    expect(centerCard?.getAttribute("style")).toContain("540ms");
+    expect(centerCard?.getAttribute("style")).toContain("scale(1.000)");
+    expect(sideCard?.getAttribute("style")).toContain("scale(0.820)");
     expect(screen.getByRole("region", { name: "Избранное" })).toBeInTheDocument();
     expect(container.querySelectorAll('[aria-label="Избранное"] .mt-1.flex.justify-center > span')).toHaveLength(4);
     expect(screen.queryByRole("button", { name: "Все" })).not.toBeInTheDocument();
@@ -98,9 +105,11 @@ describe("Profile and My library pages", () => {
       return jsonResponse({ authenticated: true, items: [] });
     }));
 
-    render(withPreferences(<Profile animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} />));
+    window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(["1"]));
+    render(withPreferences(<Profile animeList={[anime("1", "Favorite Anime")]} onSelect={vi.fn()} onCatalog={vi.fn()} />));
 
     expect(await screen.findByRole("button", { name: /Уровень 1/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("favorites-3d-ring")).not.toBeInTheDocument();
     expect(screen.getByText("Начинающий зритель")).toBeInTheDocument();
     expect((screen.getAllByText("Поддержка").length)).toBeGreaterThan(0);
     expect(screen.getByText("Статус поддержки")).toBeInTheDocument();
@@ -474,7 +483,7 @@ describe("YUBERA profile navigation and public profile", () => {
       <Profile initialPanel="favorites" animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} telegramMiniApp />,
     ));
     expect(await screen.findByRole("heading", { name: "Моё" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Избранное" })).toBeInTheDocument();
+    expect(screen.queryByTestId("favorites-3d-ring")).not.toBeInTheDocument();
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
   });
 
