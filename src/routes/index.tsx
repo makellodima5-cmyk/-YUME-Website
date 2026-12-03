@@ -117,21 +117,21 @@ export const Route = createFileRoute("/")({
     // Catalog search, filters, sorting and pagination are handled in the browser.
     // Keep those URL changes out of loader dependencies so they do not re-read R2
     // or re-run the full-catalog server pipeline on every interaction.
-    const isCatalog = search.section === "catalog";
+    const usesSharedCatalog = !search.section || search.section === "home" || search.section === "catalog" || search.section === "collections";
     return {
-      section: search.section,
-      collection: isCatalog ? undefined : search.collection,
-      q: isCatalog ? undefined : search.q,
-      page: isCatalog ? undefined : search.page,
-      sort: isCatalog ? undefined : search.sort,
-      genres: isCatalog ? undefined : search.genres,
-      status: isCatalog ? undefined : search.status,
-      from: isCatalog ? undefined : search.from,
-      to: isCatalog ? undefined : search.to,
-      rating: isCatalog ? undefined : search.rating,
-      kind: isCatalog ? undefined : search.kind,
-      age: isCatalog ? undefined : search.age,
-      lang: isCatalog ? undefined : search.lang,
+      section: usesSharedCatalog ? "catalog-data" : search.section,
+      collection: undefined,
+      q: usesSharedCatalog ? undefined : search.q,
+      page: usesSharedCatalog ? undefined : search.page,
+      sort: usesSharedCatalog ? undefined : search.sort,
+      genres: usesSharedCatalog ? undefined : search.genres,
+      status: usesSharedCatalog ? undefined : search.status,
+      from: usesSharedCatalog ? undefined : search.from,
+      to: usesSharedCatalog ? undefined : search.to,
+      rating: usesSharedCatalog ? undefined : search.rating,
+      kind: usesSharedCatalog ? undefined : search.kind,
+      age: usesSharedCatalog ? undefined : search.age,
+      lang: usesSharedCatalog ? undefined : search.lang,
       targetLevel: search.targetLevel,
       targetStars: search.targetStars,
     };
@@ -172,33 +172,16 @@ export const Route = createFileRoute("/")({
         catalogProgress: { status: "partial" as const, imported: 0, target: null },
       };
     }
-    if (deps.section === "collections" && deps.collection) {
-      const selectedCollection = COLLECTIONS.find((item) => item.id === deps.collection);
-      if (selectedCollection) {
-        const results = getCollectionAnime(catalog.items, selectedCollection.genres);
-        const pageSize = 20;
-        const pageCount = getCatalogPageCount(results.length, pageSize);
-        const page = Math.min(Math.max(1, deps.page ?? 1), pageCount);
-        return {
-          catalogMode: "paged", anime: paginateCatalog(results, page, pageSize), popular: [],
-          sectionFeeds: { airing: [], newReleases: [], announcements: [] },
-          catalogTotal: results.length, catalogPage: page, catalogFacets: null,
-          apiError: catalog.error, catalogProgress: catalog.progress,
-        };
-      }
-    }
-
-    if (deps.section === "catalog") {
-      // Send the catalogue once when entering this section. All subsequent
-      // search/filter/sort/page interactions use the client-side dataset.
-      // This avoids repeating R2 reads, rating overlays and server filtering.
-      const allItems = catalog.items;
+    if (deps.section === "catalog-data") {
+      // Home, Catalog and curated collections share one catalogue snapshot.
+      // Collection switching and pagination are derived client-side, avoiding
+      // another full catalogue read and preventing stale titles/counters flashing.
       return {
-        catalogMode: "paged",
-        anime: allItems,
+        catalogMode: "full",
+        anime: catalog.items,
         popular: [],
-        sectionFeeds: { airing: [], newReleases: [], announcements: [] },
-        catalogTotal: allItems.length,
+        sectionFeeds: null,
+        catalogTotal: catalog.items.length,
         catalogPage: 1,
         catalogFacets: null,
         apiError: catalog.error,
@@ -1278,6 +1261,7 @@ function Index() {
   const [query, setQuery] = useState(urlQuery ?? "");
   const [submittedQuery, setSubmittedQuery] = useState(urlQuery ?? "");
   const [catalogQuery, setCatalogQuery] = useState(urlQuery ?? "");
+  const catalogSearchInputRef = useRef<HTMLInputElement | null>(null);
   const lastSyncedQueryRef = useRef(urlQuery ?? "");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersFromUrl: CatalogFiltersValue = {
@@ -1605,6 +1589,7 @@ function Index() {
     const nextQuery = catalogQuery.trim();
     setCatalogQuery(nextQuery);
     setCatalogPage(1);
+    catalogSearchInputRef.current?.blur();
     writeCatalogUrl({ q: nextQuery || undefined, page: 1 });
   };
   const applyCatalogFilters = () => {
@@ -1621,9 +1606,15 @@ function Index() {
     writeCatalogUrl({ page: 1, genres: undefined, status: undefined, from: undefined, to: undefined, rating: undefined, kind: undefined, age: undefined });
   };
   const activeCollection = COLLECTIONS.find((c) => c.id === collection);
-  const activeCollectionAnime = activeCollection ? ANIME : [];
-  const totalCollectionTitles = activeCollection ? initialCatalogTotal : 0;
+  const activeCollectionResults = useMemo(
+    () => activeCollection ? getCollectionAnime(ANIME, activeCollection.genres) : [],
+    [activeCollection, ANIME],
+  );
+  const totalCollectionTitles = activeCollectionResults.length;
   const totalCollectionPages = getCatalogPageCount(totalCollectionTitles, 20);
+  const activeCollectionAnime = activeCollection
+    ? paginateCatalog(activeCollectionResults, catalogPage, 20)
+    : [];
   const shouldBuildHomeShelves = view === "home" && !searching;
   const newReleaseAnime = useMemo(() => {
     if (!shouldBuildHomeShelves && view !== "new-releases") return [];
@@ -1768,7 +1759,25 @@ function Index() {
           onSelect={select}
           onSeeAll={setView}
           onOpenCollection={openCollection}
-          onSupport={() => setView("support")}
+          onSupport={() => {
+            if (getTelegramWebApp()?.initData) {
+              setView("support");
+              return;
+            }
+            void fetch("/api/telegram/bot-link", { credentials: "same-origin", cache: "force-cache" })
+              .then(async (response) => {
+                const payload = await response.json().catch(() => ({})) as { url?: string };
+                if (!response.ok || !payload.url || !/^https:\/\/t\.me\/[A-Za-z0-9_]+\?start=support$/.test(payload.url)) {
+                  throw new Error("Telegram link unavailable");
+                }
+                window.location.assign(payload.url);
+              })
+              .catch(() => {
+                window.alert(language === "ru"
+                  ? "Не удалось открыть Telegram. Попробуйте ещё раз позже."
+                  : "Could not open Telegram. Please try again later.");
+              });
+          }}
           onRandomAnime={openRandomAnime}
           showSupport={true}
         />
@@ -1966,8 +1975,8 @@ function Index() {
           <div data-filter-anchor className="relative z-30 mt-5 max-w-xl">
             <form onSubmit={(event) => { event.preventDefault(); submitCatalogSearch(); }} role="search" className="flex h-11 items-center rounded-xl border border-white/10 bg-card shadow-lg shadow-black/10 backdrop-blur-xl focus-within:border-primary/60">
               <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground" />
-              <input value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} placeholder={t("search.placeholder")} aria-label={t("catalog.search")} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground" />
-              {catalogQuery && <button type="button" aria-label={t("search.clear")} onClick={() => setCatalogQuery("")} className="rounded-full p-1.5 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
+              <input ref={catalogSearchInputRef} value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} placeholder={t("search.placeholder")} aria-label={t("catalog.search")} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground" />
+              {catalogQuery && <button type="button" aria-label={t("search.clear")} onClick={() => { setCatalogQuery(""); setCatalogPage(1); catalogSearchInputRef.current?.blur(); writeCatalogUrl({ q: undefined, page: 1 }); }} className="rounded-full p-1.5 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
               <button type="button" disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} onClick={() => { setDraftFilters({ ...activeFilters, genres: [...activeFilters.genres] }); setFiltersOpen((open) => !open); }} aria-label={t("filters.open")} aria-expanded={filtersOpen} data-filter-trigger className={`relative mr-1.5 flex h-8 w-9 shrink-0 items-center justify-center rounded-lg transition ${filtersOpen || activeFilterCount ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
                 <SlidersHorizontal className="h-4 w-4" />
                 {activeFilterCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-neon px-1 text-[10px] font-bold text-primary-foreground">{activeFilterCount}</span>}
@@ -2035,7 +2044,7 @@ function Index() {
               <div id="collection-anime-list" className="yubera-collection-anime-anchor">
                 <Grid items={activeCollectionAnime} onSelect={select} empty={t("collections.empty")} />
               </div>
-              {totalCollectionTitles > 0 && <PageNavigation page={loadedCatalogPage} totalPages={totalCollectionPages} onPageChange={changeCollectionPage} ariaLabel={language === "ru" ? "Страницы подборки" : "Collection pages"} previousLabel={t("catalog.previous")} nextLabel={t("catalog.next")} />}
+              {totalCollectionTitles > 0 && <PageNavigation page={catalogPage} totalPages={totalCollectionPages} onPageChange={changeCollectionPage} ariaLabel={language === "ru" ? "Страницы подборки" : "Collection pages"} previousLabel={t("catalog.previous")} nextLabel={t("catalog.next")} />}
             </>
           ) : (
             <>

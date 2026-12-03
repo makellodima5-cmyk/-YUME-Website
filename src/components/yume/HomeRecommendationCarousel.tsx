@@ -8,6 +8,21 @@ import { PosterArt } from "./Poster";
 
 type Screenshot = { originalUrl: string; previewUrl: string };
 
+function screenshotCacheKey(animeId: string): string {
+  const recommendationWeek = Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000));
+  return "yubera-home-recommendation-frame-v1:" + recommendationWeek + ":" + animeId;
+}
+
+function readCachedScreenshot(animeId: string): Screenshot[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const url = window.localStorage.getItem(screenshotCacheKey(animeId));
+    return url ? [{ originalUrl: url, previewUrl: url }] : [];
+  } catch {
+    return [];
+  }
+}
+
 export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]; onSelect: (anime: Anime) => void }) {
   const { language } = useYumePreferences();
   const ru = language === "ru";
@@ -22,9 +37,24 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
     items.forEach((anime) => {
       if (requestedIds.current.has(anime.id)) return;
       requestedIds.current.add(anime.id);
+      const cached = readCachedScreenshot(anime.id);
+      if (cached.length) {
+        setScreenshots((current) => current[anime.id]?.length ? current : ({ ...current, [anime.id]: cached }));
+        return;
+      }
       getShikimoriAnimeScreenshots({ data: { animeId: anime.id } })
         .then((result) => {
-          setScreenshots((current) => ({ ...current, [anime.id]: result.items ?? [] }));
+          const candidates = result.items ?? [];
+          if (!candidates.length) {
+            setScreenshots((current) => ({ ...current, [anime.id]: [] }));
+            return;
+          }
+          const selected = candidates[Math.floor(Math.random() * candidates.length)]!;
+          const selectedUrl = selected.previewUrl || selected.originalUrl;
+          if (selectedUrl && typeof window !== "undefined") {
+            try { window.localStorage.setItem(screenshotCacheKey(anime.id), selectedUrl); } catch { /* Continue without persistent frame cache. */ }
+          }
+          setScreenshots((current) => ({ ...current, [anime.id]: [selected] }));
         })
         .catch(() => {
           setScreenshots((current) => ({ ...current, [anime.id]: [] }));
@@ -94,8 +124,10 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
               <span className="yubera-home-recommendation-image">
                 {image ? (
                   <img src={toSameOriginShikimoriImage(image)} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" />
-                ) : (
+                ) : Object.prototype.hasOwnProperty.call(screenshots, anime.id) ? (
                   <PosterArt anime={anime} showAgeRating={false} className="h-full w-full" />
+                ) : (
+                  <span aria-hidden="true" className="block h-full w-full animate-pulse bg-[#24232c]" />
                 )}
               </span>
               <span className="yubera-home-recommendation-scrim" />
