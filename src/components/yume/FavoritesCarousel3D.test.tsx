@@ -40,7 +40,7 @@ describe("FavoritesCarousel3D", () => {
     ));
 
     const ring = getByTestId("favorites-3d-ring");
-    expect(ring).toHaveStyle({ perspective: "1050px" });
+    expect((ring as HTMLElement).style.perspective).toBe("1050px");
     expect(ring.querySelectorAll(".yubera-favorites-card")).toHaveLength(7);
     const center = ring.querySelector('[aria-current="true"]') as HTMLElement;
     const side = ring.querySelector('[data-carousel-slot="1"]') as HTMLElement;
@@ -60,9 +60,21 @@ describe("FavoritesCarousel3D", () => {
     ));
     const ring = getByTestId("favorites-3d-ring");
 
-    fireEvent.pointerDown(ring, { pointerId: 1, pointerType: "touch", clientX: 300, clientY: 100 });
-    fireEvent.pointerMove(ring, { pointerId: 1, pointerType: "touch", clientX: 130, clientY: 102 });
-    fireEvent.pointerUp(ring, { pointerId: 1, pointerType: "touch", clientX: 130, clientY: 102 });
+    Object.defineProperty(ring, "clientWidth", { configurable: true, value: 360 });
+    const dispatchPointer = (type: string, clientX: number, clientY: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        pointerId: { value: 1 },
+        pointerType: { value: "touch" },
+        button: { value: 0 },
+        clientX: { value: clientX },
+        clientY: { value: clientY },
+      });
+      ring.dispatchEvent(event);
+    };
+    dispatchPointer("pointerdown", 300, 100);
+    dispatchPointer("pointermove", 130, 102);
+    dispatchPointer("pointerup", 130, 102);
 
     expect(ring.querySelector('[aria-current="true"]')).toHaveAttribute("aria-label", "Anime 2");
   });
