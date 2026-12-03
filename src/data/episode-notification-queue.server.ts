@@ -52,6 +52,13 @@ export function isEpisodeNotificationJob(value: unknown): value is EpisodeNotifi
     value.animeTitle.length <= 300 &&
     (value.posterUrl === undefined || isSafePosterUrl(value.posterUrl));
 }
+export function buildEpisodeNotificationCopy(job: Pick<EpisodeNotificationJob, "animeTitle" | "episodeNumber" | "translationTitle">): { title: string; body: string; telegramCaption: string } {
+  const title = "Yubera — продолжение уже здесь!";
+  const translation = job.translationTitle ? \` в озвучке «\${job.translationTitle}»\` : "";
+  const body = \`Для аниме «\${job.animeTitle}» вышла \${job.episodeNumber}-я серия. Новая серия\${translation} уже доступна — история продолжается!\`;
+  return { title, body, telegramCaption: title + "\n\n" + body };
+}
+
 export async function enqueueEpisodeNotification(
   env: QueueEnvironment, animeId: string, episodeNumber: number, animeTitle: string, posterUrl?: string, translationId?: string, translationTitle?: string,
 ): Promise<void> {
@@ -78,11 +85,10 @@ async function processEpisodeNotificationFanout(db: Database, env: QueueEnvironm
   let page = await querySubscribers(cursor);
   if (!page.results.length) return;
 
-  const title = `${job.animeTitle} · Серия ${job.episodeNumber}${job.translationTitle ? " · " + job.translationTitle : ""}`;
-  const body = job.translationTitle ? `В озвучке «${job.translationTitle}» вышла новая серия аниме «${job.animeTitle}».` : `Вышла новая серия аниме «${job.animeTitle}».`;
+  const copy = buildEpisodeNotificationCopy(job);
   await db.prepare(
-    "INSERT OR IGNORE INTO yume_notifications(id,title,body,type,target_url,active) VALUES(?,?,?,'episode',?,0)",
-  ).bind(job.notificationId, title, body, `/anime/${job.animeId}`).run();
+    "INSERT OR IGNORE INTO yume_notifications(id,title,body,type,target_url,poster_url,active) VALUES(?,?,?,'episode',?,?,0)",
+  ).bind(job.notificationId, copy.title, copy.body, \`/anime/\${job.animeId}\`, isSafePosterUrl(job.posterUrl) ? job.posterUrl : null).run();
 
   const notification = await db.prepare("SELECT id FROM yume_notifications WHERE id=?").bind(job.notificationId).first<{id:string}>();
   if (!notification) throw new Error("Episode notification row could not be loaded after insert");
@@ -165,8 +171,8 @@ async function processTelegramDelivery(db:Database,env:QueueEnvironment,job:Tele
   if(Number(lease.meta?.changes??0)!==1)return;
 
   const siteUrl=(typeof env.SITE_URL==="string" && env.SITE_URL.startsWith("https://")?env.SITE_URL:SITE_URL_FALLBACK).replace(/\/$/,"");
-  const caption=`Новая серия уже вышла! Ваше ожидание окончено\n\n${job.animeTitle}\nСерия ${job.episodeNumber}${job.translationTitle ? "\nОзвучка: " + job.translationTitle : ""}`;
-  const replyMarkup={inline_keyboard:[[{text:"Открыть Yubera",web_app:{url:`${siteUrl}/anime/${job.animeId}`}}]]};
+  const caption=buildEpisodeNotificationCopy(job).telegramCaption;
+  const replyMarkup={inline_keyboard:[[{text:"Перейти к тайтлу",web_app:{url:\`\${siteUrl}/anime/\${job.animeId}\`}}]]};
   const request=job.posterUrl && isSafePosterUrl(job.posterUrl)
     ? await telegramCall(token,"sendPhoto",{chat_id:delivery.chat_id,photo:job.posterUrl,caption,reply_markup:replyMarkup})
     : await telegramCall(token,"sendMessage",{chat_id:delivery.chat_id,text:caption,reply_markup:replyMarkup});
