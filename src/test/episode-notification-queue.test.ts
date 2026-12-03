@@ -100,7 +100,7 @@ describe("episode notification Queue", () => {
     }, { YUME_DB: database });
     expect(acknowledged).toBe(true);
     expect(retried).toBe(false);
-    expect(statements.some(sql => sql.includes("INSERT OR IGNORE INTO yume_notifications") && sql.includes("active) VALUES"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO yume_notifications") && sql.includes("poster_url") && sql.includes("ON CONFLICT(id) DO UPDATE") && sql.includes("active) VALUES"))).toBe(true);
     expect(statements.some(sql => sql.includes("INSERT OR IGNORE INTO yume_notification_targets"))).toBe(true);
     expect(statements.some(sql => sql.includes("UPDATE yume_notifications SET active=1"))).toBe(true);
     expect(statements.some(sql => sql.includes("SELECT user_id FROM yume_anime_subscriptions"))).toBe(true);
