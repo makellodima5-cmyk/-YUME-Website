@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent } from "react";
 import { Heart, Star } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
@@ -95,7 +96,7 @@ export function FavoritesCarousel3D({
     }, reduceMotion.current ? 40 : TRANSITION_MS);
   };
 
-  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     if ((event.target as HTMLElement).closest("button[data-favorite-remove]")) return;
     pointer.current = {
@@ -108,7 +109,7 @@ export function FavoritesCarousel3D({
     };
   };
 
-  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const current = pointer.current;
     if (!current || current.id !== event.pointerId) return;
     const dx = event.clientX - current.x;
@@ -125,7 +126,7 @@ export function FavoritesCarousel3D({
     }
   };
 
-  const finishPointer = (event: React.PointerEvent<HTMLDivElement>) => {
+  const finishPointer = (event: PointerEvent<HTMLDivElement>) => {
     const current = pointer.current;
     if (!current || current.id !== event.pointerId) return;
     pointer.current = null;
