@@ -248,6 +248,12 @@ export default {
     const isProtectedApiMutation = isMutation && (
       (requestUrl.pathname.startsWith("/api/telegram/") && requestUrl.pathname !== "/api/telegram/webhook") ||
       (requestUrl.pathname.startsWith("/api/admin/") && requestUrl.pathname !== "/api/admin/catalog-import") ||
+      requestUrl.pathname === "/api/anime-ratings" ||
+      requestUrl.pathname === "/api/continue-watching" ||
+      requestUrl.pathname === "/api/yubera/community" ||
+      requestUrl.pathname === "/api/yubera/episode-watch" ||
+      requestUrl.pathname === "/api/yubera/plus" ||
+      requestUrl.pathname.startsWith("/api/notifications/") ||
       requestUrl.pathname === "/api/anime-subscriptions" ||
       requestUrl.pathname === "/api/anime-comments" ||
       requestUrl.pathname === "/api/notifications" ||
