@@ -915,25 +915,45 @@ export async function handleContinueWatching(request: Request): Promise<Response
       // Repair only legacy/empty voiceover rows, using the single latest history row
       // stored per anime. Never replace a newer Continue Watching record or a hidden row.
       await db.prepare(`
+        WITH ranked_history AS (
+          SELECT user_id, anime_id, season_number, episode_number, position_millis, duration_millis,
+            COALESCE(progress_updated_at_epoch_ms, CAST(strftime('%s', viewed_at) AS INTEGER) * 1000) AS history_updated_at,
+            ROW_NUMBER() OVER (
+              PARTITION BY user_id, anime_id
+              ORDER BY COALESCE(progress_updated_at_epoch_ms, CAST(strftime('%s', viewed_at) AS INTEGER) * 1000) DESC, viewed_at DESC
+            ) AS history_rank
+          FROM yume_view_history
+          WHERE user_id = ? AND episode_number IS NOT NULL AND position_millis >= 5000
+        )
         INSERT INTO yume_continue_watching
           (user_id, anime_id, payload_json, hidden, updated_at_epoch_ms)
-        SELECT user_id, anime_id,
+        SELECT history.user_id, history.anime_id,
           json_object(
             'title', '',
-            'seasonNumber', COALESCE(season_number, 1),
-            'episode', episode_number,
-            'positionSeconds', MAX(0, position_millis / 1000.0),
-            'durationSeconds', CASE WHEN duration_millis > 0 THEN duration_millis / 1000.0 ELSE NULL END,
-            'completed', CASE WHEN duration_millis > 0 AND position_millis >= duration_millis * 0.95 THEN 1 ELSE 0 END,
+            'seasonNumber', COALESCE(history.season_number, 1),
+            'episode', history.episode_number,
+            'positionSeconds', MAX(0, history.position_millis / 1000.0),
+            'durationSeconds', CASE WHEN history.duration_millis > 0 THEN history.duration_millis / 1000.0 ELSE NULL END,
+            'completed', CASE WHEN history.duration_millis > 0 AND history.position_millis >= history.duration_millis * 0.95 THEN 1 ELSE 0 END,
             'translationId', '',
             'translationTitle', ''
           ),
           0,
-          COALESCE(progress_updated_at_epoch_ms, CAST(strftime('%s', viewed_at) AS INTEGER) * 1000)
-        FROM yume_view_history
-        WHERE user_id = ?
-          AND episode_number IS NOT NULL
-          AND position_millis >= 5000
+          history.history_updated_at
+        FROM ranked_history AS history
+        WHERE history.history_rank = 1
+          AND NOT EXISTS (
+            SELECT 1 FROM yume_continue_watching AS current
+            WHERE current.user_id = history.user_id AND current.anime_id = history.anime_id
+              AND (
+                current.hidden = 1
+                OR COALESCE(json_extract(current.payload_json, '$.translationId'), '') <> ''
+                OR (
+                  COALESCE(CAST(json_extract(current.payload_json, '$.positionSeconds') AS REAL), 0) >= 5
+                  AND current.updated_at_epoch_ms >= history.history_updated_at
+                )
+              )
+          )
         ON CONFLICT(user_id, anime_id) DO UPDATE SET
           payload_json = excluded.payload_json,
           updated_at_epoch_ms = excluded.updated_at_epoch_ms
