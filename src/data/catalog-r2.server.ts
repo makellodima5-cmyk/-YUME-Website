@@ -1,5 +1,5 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
-import type { Anime } from "@/data/anime";
+import { normalizeAnimeAgeRating, type Anime } from "@/data/anime";
 import { CATALOG_CURRENT_KEY, CATALOG_REVISION_PREFIX, emptyCatalogState, type CatalogPointer, type CatalogState } from "./catalog-r2.shared";
 import type { CatalogAdminStatus } from "./catalog-kv-cache.shared";
 
@@ -154,7 +154,7 @@ export async function readAdminCatalogStatus(): Promise<CatalogAdminStatus> {
 export async function getR2Catalog(): Promise<R2CatalogResult> {
   try {
     const state = await readCatalogState();
-    return { items: state.items, revision: state.revision, updatedAt: state.updatedAt, error: null };
+    return { items: state.items.map(normalizeAnimeAgeRating), revision: state.revision, updatedAt: state.updatedAt, error: null };
   } catch (error) {
     console.error("[YUME][CATALOG_R2] Read failed.", error);
     return { items: [], revision: 0, updatedAt: new Date(0).toISOString(), error: "Каталог временно недоступен." };
@@ -163,7 +163,8 @@ export async function getR2Catalog(): Promise<R2CatalogResult> {
 
 export async function getR2Anime(animeId: string): Promise<Anime | null> {
   const state = await readCatalogState();
-  return state.items.find((item) => item.id === animeId) ?? null;
+  const anime = state.items.find((item) => item.id === animeId);
+  return anime ? normalizeAnimeAgeRating(anime) : null;
 }
 
 export async function getR2Screenshots(animeId: string): Promise<{ originalUrl: string; previewUrl: string }[]> {
