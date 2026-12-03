@@ -106,5 +106,26 @@ describe("News article navigation", () => {
     await screen.findByRole("heading", { name: "Тестовая публикация" });
     expect(screen.queryByTitle("YouTube trailer")).not.toBeInTheDocument();
   });
+  it("renders VK trailers and full-size images supplied in the news footer", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("?id=")) return jsonResponse({
+        id: article.id,
+        bodyHtml: "<p>Full article</p>",
+        bodyText: "",
+        footerHtml: '<div><a href="https://shikimori.io/system/user_images_h/original/news-banner.jpg"><img src="https://shikimori.io/system/user_images_h/preview/news-banner.jpg" alt="News banner"></a></div>',
+        youtubeVideoId: null,
+        youtubeEmbedInBody: false,
+        trailerEmbedUrl: null,
+        trailers: [{ url: "https://vk.com/video_ext.php?oid=-123&id=456&hash=abc", embedUrl: "https://vk.com/video_ext.php?oid=-123&id=456&hash=abc", platform: "VK" }],
+        mediaImages: [{ url: "https://shikimori.io/system/user_images_h/original/news-banner.jpg", alt: "News banner" }],
+      });
+      return jsonResponse({ articles: [article] });
+    }));
+    render(<YumePreferencesProvider><News animeList={[]} /></YumePreferencesProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /Тестовая публикация/ }));
+    expect(await screen.findByTitle("VK trailer")).toHaveAttribute("src", "https://vk.com/video_ext.php?oid=-123&id=456&hash=abc");
+    expect(await screen.findByAltText("News banner")).toHaveAttribute("src", "https://shikimori.io/system/user_images_h/preview/news-banner.jpg");
+  });
+
 
 });
