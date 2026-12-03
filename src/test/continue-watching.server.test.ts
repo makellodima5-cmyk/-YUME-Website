@@ -53,6 +53,9 @@ describe("Continue Watching legacy history recovery", () => {
     expect(backfill).toBeDefined();
     expect(backfill?.values).toEqual(["user-continue-test"]);
     expect(backfill?.sql).toContain("FROM yume_view_history");
+    expect(backfill?.sql).toContain("ROW_NUMBER() OVER");
+    expect(backfill?.sql).toContain("history.history_rank = 1");
+    expect(backfill?.sql).toContain("NOT EXISTS");
     expect(backfill?.sql).toContain("position_millis >= 5000");
     expect(backfill?.sql).toContain("duration_millis * 0.95 THEN 1 ELSE 0 END");
     expect(backfill?.sql).toContain("'translationId', ''");
