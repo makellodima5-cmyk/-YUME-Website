@@ -1303,7 +1303,7 @@ function Index() {
   const [collectionLoading, setCollectionLoading] = useState(false);
 
   useEffect(() => {
-    if (view === "collections" && urlCollection) setCollectionLoading(false);
+    setCollectionLoading(false);
   }, [loadedAnime, initialCatalogTotal, loadedCatalogPage]);
 
   useEffect(() => {
@@ -2043,14 +2043,14 @@ function Index() {
               <section className="yubera-collection-detail-header" aria-labelledby="collection-detail-title">
                 <h1 id="collection-detail-title">{t((`collection.${activeCollection.id}.title`) as TranslationKey)}</h1>
                 <p>{t((`collection.${activeCollection.id}.subtitle`) as TranslationKey)}</p>
-                <span className="yubera-collection-detail-count"><Layers aria-hidden="true" />{totalCollectionTitles} {language === "ru" ? "тайтлов" : "titles"}</span>
+                <span className="yubera-collection-detail-count"><Layers aria-hidden="true" />{collectionLoading ? "…" : totalCollectionTitles} {language === "ru" ? "тайтлов" : "titles"}</span>
               </section>
               <div id="collection-anime-list" className="yubera-collection-anime-anchor">
                 {collectionLoading
                   ? <CatalogSkeleton count={12} />
                   : <Grid items={activeCollectionAnime} onSelect={select} empty={t("collections.empty")} />}
               </div>
-              {totalCollectionTitles > 0 && <PageNavigation page={loadedCatalogPage} totalPages={totalCollectionPages} onPageChange={changeCollectionPage} ariaLabel={language === "ru" ? "Страницы подборки" : "Collection pages"} previousLabel={t("catalog.previous")} nextLabel={t("catalog.next")} />}
+              {!collectionLoading && totalCollectionTitles > 0 && <PageNavigation page={loadedCatalogPage} totalPages={totalCollectionPages} onPageChange={changeCollectionPage} ariaLabel={language === "ru" ? "Страницы подборки" : "Collection pages"} previousLabel={t("catalog.previous")} nextLabel={t("catalog.next")} />}
             </>
           ) : (
             <>
