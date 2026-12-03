@@ -8,10 +8,15 @@ export type PlaybackProgressEntry = {
   positionSeconds: number;
   durationSeconds: number | null;
   completed: boolean;
+  translationId?: string;
+  translationTitle?: string;
+  nextSeason?: number;
+  nextEpisode?: number;
   updatedAt: string;
 };
 
 export const PLAYBACK_PROGRESS_STORAGE_KEY = "yume-playback-progress-v1";
+export const CONTINUE_WATCHING_HIDDEN_STORAGE_KEY = "yume-continue-watching-hidden-v1";
 export const PLAYBACK_PROGRESS_UPDATED_EVENT = "yume-playback-progress-updated";
 
 function normalizeEntry(value: unknown): PlaybackProgressEntry | null {
@@ -38,6 +43,10 @@ function normalizeEntry(value: unknown): PlaybackProgressEntry | null {
     positionSeconds: duration === null ? position : Math.min(position, duration),
     durationSeconds: duration,
     completed: item.completed === true || inferredCompleted,
+    ...(typeof item.translationId === "string" && item.translationId ? { translationId: item.translationId.slice(0, 120) } : {}),
+    ...(typeof item.translationTitle === "string" && item.translationTitle ? { translationTitle: item.translationTitle.slice(0, 160) } : {}),
+    ...(Number.isInteger(item.nextSeason) && (item.nextSeason ?? 0) > 0 ? { nextSeason: item.nextSeason } : {}),
+    ...(Number.isInteger(item.nextEpisode) && (item.nextEpisode ?? 0) > 0 ? { nextEpisode: item.nextEpisode } : {}),
     updatedAt: item.updatedAt,
   };
 }
@@ -79,6 +88,7 @@ export function savePlaybackProgress(entry: PlaybackProgressEntry): void {
   );
   current.unshift(normalized);
   writeProgress(current.slice(0, 500));
+  clearContinueWatchingHidden(normalized.animeId);
 }
 
 /** Removes every locally saved episode-progress entry for one anime. */
@@ -102,4 +112,27 @@ export function markPlaybackEpisodeCompleted(entry: Omit<PlaybackProgressEntry, 
     completed: true,
     updatedAt: new Date().toISOString(),
   });
+}
+
+
+export function readContinueWatchingHiddenIds(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(CONTINUE_WATCHING_HIDDEN_STORAGE_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string" && /^\d{1,12}$/.test(id)) : [];
+  } catch { return []; }
+}
+
+export function hideContinueWatchingAnime(animeId: string): void {
+  if (typeof window === "undefined" || !/^\d{1,12}$/.test(animeId)) return;
+  const ids = new Set(readContinueWatchingHiddenIds());
+  ids.add(animeId);
+  try { window.localStorage.setItem(CONTINUE_WATCHING_HIDDEN_STORAGE_KEY, JSON.stringify([...ids])); } catch { /* Best effort. */ }
+  window.dispatchEvent(new Event(PLAYBACK_PROGRESS_UPDATED_EVENT));
+}
+
+export function clearContinueWatchingHidden(animeId: string): void {
+  if (typeof window === "undefined") return;
+  const next = readContinueWatchingHiddenIds().filter((id) => id !== animeId);
+  try { window.localStorage.setItem(CONTINUE_WATCHING_HIDDEN_STORAGE_KEY, JSON.stringify(next)); } catch { /* Best effort. */ }
 }

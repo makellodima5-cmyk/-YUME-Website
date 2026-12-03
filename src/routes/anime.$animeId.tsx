@@ -231,10 +231,10 @@ function AnimeDetailPage() {
         const requestedResume = Number(params.get("resume"));
         const requestedTranslation = params.get("translation");
         const matchingSource = sources.find((source) => source.id === requestedTranslation && (!Number.isInteger(requestedEpisode) || requestedEpisode <= 0 || (source.seasons ?? [{ number: 1, episodes: source.episodes }]).some(season => season.number === (requestedSeason > 0 ? requestedSeason : 1) && season.episodes.some(episode => episode.number === requestedEpisode))))
-          ?? (Number.isInteger(requestedEpisode) && requestedEpisode > 0
+          ?? (requestedTranslation ? undefined : (Number.isInteger(requestedEpisode) && requestedEpisode > 0
             ? sources.find((source) => (source.seasons ?? [{ number: 1, episodes: source.episodes }]).some(season => season.number === (requestedSeason > 0 ? requestedSeason : 1) && season.episodes.some(episode => episode.number === requestedEpisode)))
             : undefined)
-          ?? sources[0];
+          ?? sources[0]);
         const availableSeasons = matchingSource?.seasons ?? [{ number: 1, episodes: matchingSource?.episodes ?? [] }];
         const matchingSeason = availableSeasons.find(season => season.number === requestedSeason) ?? availableSeasons[0];
         const matchingEpisode = matchingSeason?.episodes.find((episode) => episode.number === requestedEpisode);
@@ -307,6 +307,7 @@ function AnimeDetailPage() {
     let serverWatchSessionId: string | null = null;
     let serverWatchStarting = false;
     let lastServerWatchHeartbeat = 0;
+    let lastContinueWatchingSyncAt = 0;
     const syncServerWatch = async (position: number, duration: number | null) => {
       if (duration === null || !Number.isFinite(duration) || duration < 60 || duration > 10800 || !Number.isFinite(position)) return;
       if (!serverWatchSessionId) {
@@ -348,13 +349,38 @@ function AnimeDetailPage() {
       }
       const playbackEvent = parseKodikPlaybackMessage(event.data);
       if (!playbackEvent) return;
+      const orderedVoiceoverEpisodes = (selectedKodikSource?.seasons ?? [{ number: 1, episodes: selectedKodikSource?.episodes ?? [] }])
+        .flatMap((season) => season.episodes.map((episode) => ({ seasonNumber: season.number, episodeNumber: episode.number })))
+        .sort((left, right) => left.seasonNumber - right.seasonNumber || left.episodeNumber - right.episodeNumber);
+      const currentEpisodeIndex = orderedVoiceoverEpisodes.findIndex((episode) => episode.seasonNumber === kodikSeason && episode.episodeNumber === kodikEpisode);
+      const nextVoiceoverEpisode = currentEpisodeIndex >= 0 ? orderedVoiceoverEpisodes[currentEpisodeIndex + 1] : undefined;
       const progressEntry = {
         animeId,
         seasonNumber: kodikSeason,
         title: displayAnimeTitle(anime, language),
+        translationId: kodikTranslationId,
+        translationTitle: selectedKodikSource?.title ?? "",
         ...(anime.englishTitle ? { englishTitle: anime.englishTitle } : {}),
         ...((anime.bannerUrl || anime.posterUrl) ? { posterUrl: anime.bannerUrl || anime.posterUrl } : {}),
         episode: kodikEpisode,
+        ...(nextVoiceoverEpisode ? { nextSeason: nextVoiceoverEpisode.seasonNumber, nextEpisode: nextVoiceoverEpisode.episodeNumber } : {}),
+      };
+      const syncContinueWatching = (completed: boolean, positionSeconds: number, durationSeconds: number | null) => {
+        if (!completed && Date.now() - lastContinueWatchingSyncAt < 30_000) return;
+        lastContinueWatchingSyncAt = Date.now();
+        void fetch("/api/continue-watching", {
+          method: "POST", credentials: "same-origin", cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "progress", animeId, title: progressEntry.title,
+            posterUrl: progressEntry.posterUrl ?? null, seasonNumber: kodikSeason,
+            episodeNumber: kodikEpisode, positionSeconds, durationSeconds,
+            completed, translationId: kodikTranslationId,
+            translationTitle: selectedKodikSource?.title ?? "",
+            nextSeason: nextVoiceoverEpisode?.seasonNumber ?? null,
+            nextEpisode: nextVoiceoverEpisode?.episodeNumber ?? null,
+          }),
+        }).catch(() => undefined);
       };
       if (playbackEvent.type === "ended") {
         if (lastKnownDuration !== null) void syncServerWatch(lastSavedPosition, lastKnownDuration);
@@ -363,6 +389,7 @@ function AnimeDetailPage() {
           positionSeconds: Math.max(0, lastSavedPosition),
           durationSeconds: lastKnownDuration,
         });
+        syncContinueWatching(true, Math.max(0, lastSavedPosition), lastKnownDuration);
         if (!serverCompletionSaved) {
           serverCompletionSaved = true;
           void fetch("/api/telegram/history", {
@@ -398,6 +425,7 @@ function AnimeDetailPage() {
         );
         if (!alreadyCompleted) {
           markPlaybackEpisodeCompleted({ ...progressEntry, positionSeconds: watchedSeconds, durationSeconds });
+          syncContinueWatching(true, watchedSeconds, durationSeconds);
         }
         if (!serverCompletionSaved) {
           serverCompletionSaved = true;
@@ -410,6 +438,7 @@ function AnimeDetailPage() {
               animeId,
               event: "completed",
               episodeNumber: kodikEpisode,
+              seasonNumber: kodikSeason,
               watchedSeconds,
               durationSeconds,
             }),
@@ -441,13 +470,14 @@ function AnimeDetailPage() {
           completed: false,
           updatedAt: new Date().toISOString(),
         });
+        syncContinueWatching(false, watchedSeconds, durationSeconds);
         lastSavedPosition = watchedSeconds;
         }
       }
     };
     window.addEventListener("message", onKodikMessage);
     return () => window.removeEventListener("message", onKodikMessage);
-  }, [watchMode, kodikEmbedUrl, animeId, anime, language, kodikEpisode]);
+  }, [watchMode, kodikEmbedUrl, animeId, anime, language, kodikEpisode, kodikSeason, kodikTranslationId, selectedKodikSource]);
 
   useEffect(() => {
     let cancelled = false;
