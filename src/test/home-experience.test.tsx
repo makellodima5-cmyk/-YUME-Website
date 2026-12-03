@@ -19,6 +19,8 @@ vi.mock("@/data/shikimori", () => ({
 
 vi.mock("@/data/playback-progress", () => ({
   readPlaybackProgress: () => [],
+  readContinueWatchingHiddenIds: () => [],
+  hideContinueWatchingAnime: vi.fn(),
   PLAYBACK_PROGRESS_UPDATED_EVENT: "yume-playback-progress-updated",
 }));
 
