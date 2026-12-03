@@ -231,10 +231,10 @@ function AnimeDetailPage() {
         const requestedResume = Number(params.get("resume"));
         const requestedTranslation = params.get("translation");
         const matchingSource = sources.find((source) => source.id === requestedTranslation && (!Number.isInteger(requestedEpisode) || requestedEpisode <= 0 || (source.seasons ?? [{ number: 1, episodes: source.episodes }]).some(season => season.number === (requestedSeason > 0 ? requestedSeason : 1) && season.episodes.some(episode => episode.number === requestedEpisode))))
-          ?? (Number.isInteger(requestedEpisode) && requestedEpisode > 0
+          ?? (requestedTranslation ? undefined : (Number.isInteger(requestedEpisode) && requestedEpisode > 0
             ? sources.find((source) => (source.seasons ?? [{ number: 1, episodes: source.episodes }]).some(season => season.number === (requestedSeason > 0 ? requestedSeason : 1) && season.episodes.some(episode => episode.number === requestedEpisode)))
             : undefined)
-          ?? sources[0];
+          ?? sources[0]);
         const availableSeasons = matchingSource?.seasons ?? [{ number: 1, episodes: matchingSource?.episodes ?? [] }];
         const matchingSeason = availableSeasons.find(season => season.number === requestedSeason) ?? availableSeasons[0];
         const matchingEpisode = matchingSeason?.episodes.find((episode) => episode.number === requestedEpisode);

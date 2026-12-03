@@ -908,11 +908,10 @@ export async function handleContinueWatching(request: Request): Promise<Response
   if (!db || !secret) return jsonResponse({ error: "continue_watching_unavailable" }, 503);
   try {
     await ensureSchema(db);
-    await db.prepare("CREATE TABLE IF NOT EXISTS yume_continue_watching (user_id TEXT NOT NULL REFERENCES yume_users(id) ON DELETE CASCADE, anime_id TEXT NOT NULL, payload_json TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0 CHECK(hidden IN (0,1)), updated_at_epoch_ms INTEGER NOT NULL, PRIMARY KEY(user_id, anime_id))").run();
     const userId = await authenticatedTelegramUserId(request, db, secret);
     if (!userId) return jsonResponse({ authenticated: false, error: "authentication_required" }, 401);
     if (request.method === "GET") {
-      const rows = await db.prepare("SELECT anime_id AS animeId, payload_json AS payloadJson, updated_at_epoch_ms AS updatedAtEpochMillis FROM yume_continue_watching WHERE user_id = ? AND hidden = 0 ORDER BY updated_at_epoch_ms DESC LIMIT 100")
+      const rows = await db.prepare("SELECT anime_id AS animeId, payload_json AS payloadJson, updated_at_epoch_ms AS updatedAtEpochMillis FROM yume_continue_watching WHERE user_id = ? AND hidden = 0 ORDER BY updated_at_epoch_ms DESC")
         .bind(userId).all<{ animeId: string; payloadJson: string; updatedAtEpochMillis: number }>();
       const items = rows.results.flatMap((row) => {
         try {
@@ -945,7 +944,7 @@ export async function handleContinueWatching(request: Request): Promise<Response
     if (typeof input.title !== "string" || !input.title.trim() || input.title.length > 240 ||
         typeof episodeNumber !== "number" || !Number.isInteger(episodeNumber) || episodeNumber < 1 || episodeNumber > 10_000 ||
         typeof seasonNumber !== "number" || !Number.isInteger(seasonNumber) || seasonNumber < 1 || seasonNumber > 100 ||
-        typeof positionSeconds !== "number" || !Number.isFinite(positionSeconds) || positionSeconds < 5 || positionSeconds > 86_400 ||
+        typeof positionSeconds !== "number" || !Number.isFinite(positionSeconds) || (input.completed !== true && positionSeconds < 5) || positionSeconds < 0 || positionSeconds > 86_400 ||
         (durationSeconds !== null && durationSeconds !== undefined && (typeof durationSeconds !== "number" || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 86_400)) ||
         typeof input.completed !== "boolean") return jsonResponse({ error: "invalid_progress" }, 400);
     const nextEpisode = input.nextEpisode === null || input.nextEpisode === undefined ? null : input.nextEpisode;
