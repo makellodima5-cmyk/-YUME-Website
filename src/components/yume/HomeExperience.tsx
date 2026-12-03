@@ -76,6 +76,7 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
         if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latestLocalByAnime.set(entry.animeId, entry);
       }
       return entries.map((entry) => {
+        const anime = animeList.find((candidate) => candidate.id === entry.animeId);
         const latestLocal = latestLocalByAnime.get(entry.animeId);
         const localIsCurrent = Boolean(latestLocal && Date.parse(latestLocal.updatedAt) >= Date.parse(entry.updatedAt) - 60_000);
         const local = localIsCurrent ? latestLocal : localByEpisode.get(entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode)?.sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
@@ -93,7 +94,8 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
           translationTitle: entry.translationTitle || local?.translationTitle || "",
           posterUrl: entry.posterUrl || local?.posterUrl,
           completed: entry.completed || Boolean(duration && duration > 0 && position / duration >= 0.95),
-          nextEpisode: localIsCurrent ? latestLocal?.nextEpisode ?? entry.nextEpisode : entry.nextEpisode ?? local?.nextEpisode,
+          nextEpisode: (localIsCurrent ? latestLocal?.nextEpisode ?? entry.nextEpisode : entry.nextEpisode ?? local?.nextEpisode)
+            ?? (entry.completed && anime && anime.episodes > (localIsCurrent ? latestLocal?.episode ?? entry.episode : entry.episode) ? (localIsCurrent ? latestLocal?.episode ?? entry.episode : entry.episode) + 1 : undefined),
           nextSeason: localIsCurrent ? latestLocal?.nextSeason ?? entry.nextSeason : entry.nextSeason ?? local?.nextSeason,
         };
       }).filter((entry) => !entry.completed || Boolean(entry.nextEpisode))
