@@ -267,7 +267,9 @@ export default {
       let rateLimitBinding: unknown;
       try {
         const cloudflareBindings = cloudflareEnv as unknown as Record<string, unknown>;
-        rateLimitBinding = cloudflareBindings.KODIK_RATE_LIMITER;
+        rateLimitBinding = isProtectedTelegramOidcCallback
+          ? cloudflareBindings.TELEGRAM_OIDC_RATE_LIMITER
+          : cloudflareBindings.KODIK_RATE_LIMITER;
       } catch {
         rateLimitBinding = undefined;
       }
