@@ -328,8 +328,11 @@ export class CatalogCoordinator extends DurableObject<CoordinatorEnv>{
 
 export default {
   async fetch(request:Request,env:Env):Promise<Response>{
-    if(request.method==="POST"&&new URL(request.url).pathname==="/internal/v1/featured")return env.CATALOG_COORDINATOR.getByName("yume-catalog").fetch(request);
-    if(request.method!=="POST"||new URL(request.url).pathname!=="/internal/v1/mutate")return new Response("Not Found",{status:404});
-    return env.CATALOG_COORDINATOR.getByName("yume-catalog").fetch(request);
+    const pathname = new URL(request.url).pathname;
+    if(request.method==="POST"&&pathname==="/internal/v1/featured")return env.CATALOG_COORDINATOR.getByName("yume-catalog").fetch(request);
+    if(request.method==="POST"&&pathname==="/internal/v1/mutate")return env.CATALOG_COORDINATOR.getByName("yume-catalog").fetch(request);
+    if(request.method==="GET"&&pathname==="/internal/v1/manga-state")return env.CATALOG_COORDINATOR.getByName("yume-catalog").fetch(request);
+    if(request.method==="POST"&&pathname==="/internal/v1/manga-mutate")return env.CATALOG_COORDINATOR.getByName("yume-catalog").fetch(request);
+    return new Response("Not Found",{status:404});
   },
 } satisfies ExportedHandler<Env>;
