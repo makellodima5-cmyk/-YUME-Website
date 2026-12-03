@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Heart, Star } from "lucide-react";
+import type { Anime } from "@/data/anime";
+import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
+import { telegramHapticImpact } from "@/lib/telegram-mini-app";
+import { PosterArt } from "./Poster";
+
+type Props = {
+  items: Anime[];
+  onSelect: (anime: Anime) => void;
+  onRemove: (anime: Anime) => void;
+  loading?: boolean;
+  loadError?: boolean;
+  unresolvedCount?: number;
+};
+
+const ANGLE_STEP = 0.58;
+const RING_RADIUS = 248;
+const TRANSITION_MS = 480;
+
+function wrapIndex(index: number, length: number): number {
+  return ((index % length) + length) % length;
+}
+
+function visibleOffsets(length: number): number[] {
+  if (length <= 1) return [0];
+  if (length === 2) return [-1, 0, 1];
+  if (length <= 4) return [-1, 0, 1];
+  if (length <= 6) return [-2, -1, 0, 1, 2];
+  return [-3, -2, -1, 0, 1, 2, 3];
+}
+
+export function FavoritesCarousel3D({
+  items,
+  onSelect,
+  onRemove,
+  loading = false,
+  loadError = false,
+  unresolvedCount = 0,
+}: Props) {
+  const { language } = useYumePreferences();
+  const [activeId, setActiveId] = useState(items[0]?.id ?? "");
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const pointer = useRef<{ id: number; x: number; y: number; lastX: number; startedAt: number; horizontal: boolean } | null>(null);
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    reduceMotion.current = media.matches;
+    const update = () => { reduceMotion.current = media.matches; };
+    media.addEventListener?.("change", update);
+    return () => media.removeEventListener?.("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (items.length === 0) {
+      setActiveId("");
+      return;
+    }
+    if (!items.some((item) => item.id === activeId)) setActiveId(items[0].id);
+  }, [activeId, items]);
+
+  useEffect(() => () => {
+    if (openTimer.current) clearTimeout(openTimer.current);
+  }, []);
+
+  const activeIndex = Math.max(0, items.findIndex((item) => item.id === activeId));
+  const offsets = useMemo(() => visibleOffsets(items.length), [items.length]);
+
+  const moveBy = useCallback((steps: number) => {
+    if (items.length < 2) return;
+    const next = items[wrapIndex(activeIndex + steps, items.length)];
+    if (next) setActiveId(next.id);
+  }, [activeIndex, items]);
+
+  const selectCard = (anime: Anime, slot: number) => {
+    if (slot === 0) {
+      telegramHapticImpact("light");
+      onSelect(anime);
+      return;
+    }
+    if (openTimer.current) clearTimeout(openTimer.current);
+    const targetIndex = items.findIndex((item) => item.id === anime.id);
+    if (targetIndex < 0) return;
+    setActiveId(anime.id);
+    telegramHapticImpact("light");
+    openTimer.current = setTimeout(() => {
+      openTimer.current = null;
+      onSelect(anime);
+    }, reduceMotion.current ? 40 : TRANSITION_MS);
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("button[data-favorite-remove]")) return;
+    pointer.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      lastX: event.clientX,
+      startedAt: performance.now(),
+      horizontal: false,
+    };
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const current = pointer.current;
+    if (!current || current.id !== event.pointerId) return;
+    const dx = event.clientX - current.x;
+    const dy = event.clientY - current.y;
+    if (!current.horizontal && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      current.horizontal = true;
+      setIsDragging(true);
+    }
+    current.lastX = event.clientX;
+    if (current.horizontal) {
+      const width = viewportRef.current?.clientWidth || window.innerWidth || 360;
+      const stepWidth = Math.max(112, width * 0.42);
+      setDragOffset(Math.max(-1.2, Math.min(1.2, dx / stepWidth)));
+    }
+  };
+
+  const finishPointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    const current = pointer.current;
+    if (!current || current.id !== event.pointerId) return;
+    pointer.current = null;
+    if (!current.horizontal) return;
+    const dx = event.clientX - current.x;
+    const elapsed = Math.max(1, performance.now() - current.startedAt);
+    const velocity = Math.abs(dx) / elapsed;
+    const width = viewportRef.current?.clientWidth || window.innerWidth || 360;
+    const stepWidth = Math.max(112, width * 0.42);
+    const distanceSteps = Math.round(Math.abs(dx) / stepWidth);
+    const steps = Math.max(1, Math.min(3, distanceSteps || (velocity > 0.45 ? 2 : 1)));
+    setIsDragging(false);
+    setDragOffset(0);
+    if (Math.abs(dx) > 24) moveBy(dx < 0 ? steps : -steps);
+  };
+
+  const removeFavorite = (anime: Anime, slot: number) => {
+    if (openTimer.current) clearTimeout(openTimer.current);
+    const currentIndex = items.findIndex((item) => item.id === anime.id);
+    const next = items.length > 1 ? items[wrapIndex(currentIndex + 1, items.length)] : null;
+    if (anime.id === activeId && next) setActiveId(next.id);
+    telegramHapticImpact("light");
+    onRemove(anime);
+    if (slot !== 0 && anime.id !== activeId) return;
+  };
+
+  if (items.length === 0) {
+    return (
+      <section aria-label="Избранное" className="mt-5">
+        <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-white">
+          <Heart className="h-7 w-7 text-[#F47724]" aria-hidden="true" />
+          {language === "ru" ? "Избранное" : "Favorites"}
+        </h2>
+        <div className="flex min-h-[150px] flex-col items-center justify-center rounded-[22px] border border-[#35363D] bg-[#1A1B20] px-5 py-7 text-center">
+          <Heart className="h-8 w-8 text-[#F47724]/80" aria-hidden="true" />
+          <p className="mt-3 text-sm font-semibold text-white">{language === "ru" ? "Пока ничего не добавлено" : "No favorites yet"}</p>
+          <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#A7A7AD]">{language === "ru" ? "Добавляй тайтлы в избранное с помощью сердечка на странице аниме." : "Add titles using the heart on an anime page."}</p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label="Избранное" className="mt-4">
+      <h2 className="mb-1 flex items-center gap-2 px-1 text-xl font-bold text-white">
+        <Heart className="h-7 w-7 text-[#F47724]" aria-hidden="true" />
+        {language === "ru" ? "Избранное" : "Favorites"}
+      </h2>
+      <div
+        ref={viewportRef}
+        className="yubera-favorites-ring relative mx-auto h-[390px] w-full max-w-[620px] select-none overflow-hidden"
+        data-testid="favorites-3d-ring"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishPointer}
+        onPointerCancel={finishPointer}
+        style={{ touchAction: "pan-y", perspective: "1050px", perspectiveOrigin: "50% 43%" }}
+      >
+        {offsets.map((slot) => {
+          const index = wrapIndex(activeIndex + slot, items.length);
+          const anime = items[index];
+          const position = slot + dragOffset;
+          const angle = position * ANGLE_STEP;
+          const distance = Math.abs(position);
+          const x = Math.sin(angle) * RING_RADIUS;
+          const z = (Math.cos(angle) - 1) * RING_RADIUS;
+          const scale = Math.max(0.56, 1 - distance * 0.115);
+          const blur = Math.max(0, distance - 1.15) * 1.15;
+          const opacity = Math.max(0.38, 1 - Math.max(0, distance - 1) * 0.18);
+          const isCenter = Math.abs(position) < 0.01;
+          const title = displayAnimeTitle(anime, language);
+          return (
+            <button
+              key={`${slot}:${anime.id}`}
+              type="button"
+              aria-label={title}
+              aria-current={isCenter ? "true" : undefined}
+              data-carousel-slot={slot}
+              onClick={() => selectCard(anime, slot)}
+              className="yubera-favorites-card absolute left-1/2 top-[18px] block aspect-[2/3] w-[clamp(174px,57vw,270px)] overflow-hidden rounded-[24px] border border-white/25 bg-[#202126] text-left shadow-[0_16px_34px_rgba(0,0,0,.42)] outline-none focus-visible:ring-2 focus-visible:ring-[#F47724]"
+              style={{
+                zIndex: String(100 - Math.round(distance * 10)),
+                opacity,
+                filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none",
+                transform: `translate3d(calc(-50% + ${x.toFixed(1)}px), 0, ${z.toFixed(1)}px) rotateY(${(angle * 180 / Math.PI).toFixed(1)}deg) scale(${scale.toFixed(3)})`,
+                transition: isDragging ? "none" : reduceMotion.current ? "transform 80ms ease-out, filter 80ms ease-out, opacity 80ms ease-out" : `transform ${TRANSITION_MS}ms cubic-bezier(.22,.72,.22,1), filter ${TRANSITION_MS}ms ease, opacity ${TRANSITION_MS}ms ease`,
+                transformOrigin: "50% 50%",
+                pointerEvents: distance > 2.8 ? "none" : "auto",
+                backfaceVisibility: "hidden",
+                willChange: "transform, filter, opacity",
+              }}
+            >
+              <PosterArt anime={anime} showAgeRating={false} className="absolute inset-0 h-full w-full" />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-transparent via-45% to-black/90" />
+              {anime.status !== "Анонс" && typeof anime.rating === "number" && Number.isFinite(anime.rating) && (
+                <span className="absolute left-3 top-3 z-[2] inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
+                  <Star className="h-3.5 w-3.5 fill-[#F4B942] text-[#F4B942]" aria-hidden="true" />
+                  {anime.rating.toFixed(1)}
+                </span>
+              )}
+              {anime.ageRating?.trim() && (
+                <span className="absolute right-3 top-3 z-[2] rounded-full bg-black/65 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">{anime.ageRating.trim()}</span>
+              )}
+              <span className="absolute inset-x-3 bottom-4 z-[2] line-clamp-3 pr-10 text-sm font-bold leading-tight text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.95)] sm:text-base">
+                {title}
+              </span>
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-black/65 to-transparent" />
+              <span className="absolute bottom-3 right-3 z-[3]">
+                <span className="sr-only">{language === "ru" ? "Удалить из избранного" : "Remove from favorites"}</span>
+              </span>
+              <span className="absolute bottom-3 right-3 z-[4] grid h-10 w-10 place-items-center rounded-full bg-black/55 text-[#FF4355] shadow-lg backdrop-blur-sm sm:h-11 sm:w-11">
+                <Heart className="h-6 w-6 fill-current" aria-hidden="true" />
+              </span>
+            </button>
+          );
+        })}
+        {offsets.map((slot) => {
+          const anime = items[wrapIndex(activeIndex + slot, items.length)];
+          return (
+            <button
+              key={`remove:${slot}:${anime.id}`}
+              type="button"
+              data-favorite-remove
+              aria-label={language === "ru" ? `Убрать ${displayAnimeTitle(anime, language)} из избранного` : `Remove ${displayAnimeTitle(anime, language)} from favorites`}
+              onClick={(event) => {
+                event.stopPropagation();
+                removeFavorite(anime, slot);
+              }}
+              className="absolute left-1/2 top-[18px] z-[120] h-10 w-10 rounded-full opacity-0 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4355]"
+              style={{
+                transform: `translate3d(calc(-50% + ${(Math.sin(slot * ANGLE_STEP) * RING_RADIUS).toFixed(1)}px), ${slot === 0 ? 292 : 292 - Math.abs(slot) * 9}px, ${((Math.cos(slot * ANGLE_STEP) - 1) * RING_RADIUS).toFixed(1)}px) scale(${Math.max(0.56, 1 - Math.abs(slot) * 0.115)})`,
+                pointerEvents: "none",
+              }}
+            />
+          );
+        })}
+      </div>
+      {(loading || unresolvedCount > 0 || loadError) && (
+        <p role="status" className="mx-2 mt-1 rounded-xl border border-[#35363D] bg-[#1A1B20] px-3 py-2 text-xs leading-relaxed text-[#A7A7AD]">
+          {loading ? (language === "ru" ? "Загружаем остальные избранные тайтлы…" : "Loading remaining favorites…") : loadError ? (language === "ru" ? "Не все избранные тайтлы удалось загрузить." : "Some favorites could not be loaded.") : (language === "ru" ? `Не удалось загрузить тайтлов: ${unresolvedCount}.` : `Could not load ${unresolvedCount} titles.`)}
+        </p>
+      )}
+      <div className="mt-1 flex justify-center gap-1.5" aria-hidden="true">
+        {items.length <= 7 && items.map((item, index) => (
+          <span key={item.id} className={`h-2 w-2 rounded-full transition-colors ${index === activeIndex ? "bg-[#F47724]" : "bg-white/25"}`} />
+        ))}
+      </div>
+    </section>
+  );
+}
