@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronRight, Star, Megaphone, Radio, Layers, Send, Dices } from "lucide-react";
+import { ChevronRight, Star, Megaphone, Radio, Layers, Send, Dices, Play, MoreVertical, Clock } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { COLLECTIONS } from "@/data/anime";
 import { displayAnimeTitle, displayAnimeKind, useYumePreferences, type TranslationKey } from "@/data/preferences";
 import { PosterArt } from "./Poster";
 import type { View } from "./Header";
 import { matchesCollectionGenres } from "@/data/catalog-utils";
-import { readPlaybackProgress, PLAYBACK_PROGRESS_UPDATED_EVENT } from "@/data/playback-progress";
+import { readPlaybackProgress, readContinueWatchingHiddenIds, hideContinueWatchingAnime, PLAYBACK_PROGRESS_UPDATED_EVENT, type PlaybackProgressEntry } from "@/data/playback-progress";
 import { getHomeRecommendations } from "@/data/home-recommendations";
 import { HomeRecommendationCarousel } from "./HomeRecommendationCarousel";
 
@@ -42,6 +42,94 @@ function HomeSection({ title, action, icon, className, children }: {
       </div>
       {children}
     </section>
+  );
+}
+
+
+function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; language: "ru" | "en" }) {
+  const [items, setItems] = useState<PlaybackProgressEntry[]>([]);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [remote, setRemote] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const localItems = () => {
+      const hidden = new Set(readContinueWatchingHiddenIds());
+      const latest = new Map<string, PlaybackProgressEntry>();
+      for (const entry of readPlaybackProgress()) {
+        const previous = latest.get(entry.animeId);
+        if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latest.set(entry.animeId, entry);
+      }
+      setItems([...latest.values()].filter((entry) => !hidden.has(entry.animeId) && (!entry.completed || Boolean(entry.nextEpisode))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
+    };
+    localItems();
+    fetch("/api/continue-watching", { credentials: "same-origin", cache: "no-store" }).then(async (response) => {
+      if (!response.ok) return;
+      const payload = await response.json().catch(() => ({})) as { authenticated?: boolean; items?: PlaybackProgressEntry[] };
+      if (cancelled || payload.authenticated !== true || !Array.isArray(payload.items)) return;
+      setRemote(true);
+      setItems(payload.items.filter((entry) => !entry.completed || Boolean(entry.nextEpisode)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [animeList]);
+  useEffect(() => {
+    const refresh = () => {
+      if (remote) return;
+      const hidden = new Set(readContinueWatchingHiddenIds());
+      const latest = new Map<string, PlaybackProgressEntry>();
+      for (const entry of readPlaybackProgress()) {
+        const previous = latest.get(entry.animeId);
+        if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latest.set(entry.animeId, entry);
+      }
+      setItems([...latest.values()].filter((entry) => !hidden.has(entry.animeId) && (!entry.completed || Boolean(entry.nextEpisode))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
+    };
+    window.addEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => { window.removeEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refresh); window.removeEventListener("storage", refresh); };
+  }, [remote]);
+  const hide = (animeId: string) => {
+    if (remote) {
+      void fetch("/api/continue-watching", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "hide", animeId }) }).then((response) => {
+        if (response.ok) setItems((current) => current.filter((entry) => entry.animeId !== animeId));
+      }).catch(() => undefined);
+    } else {
+      hideContinueWatchingAnime(animeId);
+      setItems((current) => current.filter((entry) => entry.animeId !== animeId));
+    }
+    setMenuId(null);
+  };
+  if (!items.length) return null;
+  return (
+    <HomeSection title={language === "ru" ? "Продолжить просмотр" : "Continue watching"} action={<span />}>
+      <div className="yubera-home-continue-row">
+        {items.map((item) => {
+          const anime = animeList.find((candidate) => candidate.id === item.animeId);
+          const completed = item.completed;
+          const season = completed ? item.nextSeason ?? item.seasonNumber ?? 1 : item.seasonNumber ?? 1;
+          const episode = completed ? item.nextEpisode ?? item.episode : item.episode;
+          const progress = item.durationSeconds && item.durationSeconds > 0 ? Math.min(100, Math.round(item.positionSeconds / item.durationSeconds * 100)) : 0;
+          const href = "/anime/" + encodeURIComponent(item.animeId) + "?watch=1&season=" + season + "&episode=" + episode + (item.translationId ? "&translation=" + encodeURIComponent(item.translationId) : "");
+          return (
+            <article key={item.animeId} className="yubera-home-continue-card">
+              <a href={href} className="yubera-home-continue-poster">
+                {item.posterUrl ? <img src={item.posterUrl} alt="" loading="lazy" /> : anime ? <PosterArt anime={anime} className="h-full w-full" /> : null}
+                <span className="yubera-home-continue-play"><Play aria-hidden="true" fill="currentColor" /></span>
+              </a>
+              <div className="yubera-home-continue-copy">
+                <div className="flex min-w-0 items-start gap-2">
+                  <a href={href} className="min-w-0 flex-1 line-clamp-2 text-[13px] font-bold leading-snug">{item.title || anime?.title}</a>
+                  <button type="button" className="shrink-0 rounded-full p-1 text-muted-foreground" aria-label={language === "ru" ? "Действия" : "Actions"} onClick={() => setMenuId(menuId === item.animeId ? null : item.animeId)}><MoreVertical className="h-4 w-4" /></button>
+                </div>
+                {menuId === item.animeId ? <div className="yubera-home-continue-menu"><button type="button" onClick={() => hide(item.animeId)}>{language === "ru" ? "Убрать из продолжения просмотра" : "Remove from Continue Watching"}</button></div> : null}
+                <span className="text-[11px] text-muted-foreground">{completed ? (language === "ru" ? "Следующая серия" : "Next episode") : (language === "ru" ? "Серия" : "Episode")} · {language === "ru" ? "Сезон" : "Season"} {season}, {language === "ru" ? "серия" : "ep."} {episode}</span>
+                {item.translationTitle ? <span className="truncate text-[11px] text-muted-foreground">{item.translationTitle}</span> : null}
+                {completed ? <span className="mt-auto text-[11px] font-bold text-primary">{language === "ru" ? "Начать просмотр" : "Start watching"}</span> : <span className="mt-auto flex items-center gap-1 text-[10px] text-muted-foreground"><Clock className="h-3 w-3" />{Math.floor(item.positionSeconds / 60)} {language === "ru" ? "мин. просмотрено" : "min watched"}{progress > 0 ? " · " + progress + "%" : ""}</span>}
+                {!completed ? <span className="yubera-home-continue-progress"><span style={{ width: progress + "%" }} /></span> : null}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </HomeSection>
   );
 }
 
@@ -136,6 +224,8 @@ export function HomeExperience({
           <ChevronRight aria-hidden="true" className="h-6 w-6 shrink-0 text-[#ff6245] transition-transform group-hover:translate-x-0.5" />
         </button>
         )}
+
+        <ContinueWatchingSection animeList={animeList} language={language} />
 
         {popular.length > 0 && <HomeSection title={ru ? "Популярное" : "Popular"} action={seeAll("popular")}><div className="yubera-home-horizontal-row">{popular.slice(0, 14).map(anime => <HomeAnimeCard key={anime.id} anime={anime} onSelect={onSelect} />)}</div></HomeSection>}
 

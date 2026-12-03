@@ -2244,3 +2244,18 @@ html[data-theme="light"] .yubera-bottom-nav {
     transition: none;
   }
 }
+
+/* Continue Watching: compact announcement-like horizontal cards. */
+.yubera-home-continue-row{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px 0 8px}
+.yubera-home-continue-row::-webkit-scrollbar{display:none}
+.yubera-home-continue-card{position:relative;display:flex;flex:0 0 min(86vw,390px);min-width:0;height:104px;gap:10px;overflow:visible;border:1px solid var(--border);border-radius:18px;background:var(--card);padding:7px}
+.yubera-home-continue-poster{position:relative;display:block;flex:0 0 34%;height:100%;overflow:hidden;border-radius:13px;background:var(--secondary)}
+.yubera-home-continue-poster img{width:100%;height:100%;object-fit:cover}
+.yubera-home-continue-play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(0deg,rgba(0,0,0,.32),rgba(0,0,0,.08));color:#fff}
+.yubera-home-continue-play svg{width:25px;height:25px;filter:drop-shadow(0 1px 5px #000)}
+.yubera-home-continue-copy{position:relative;display:flex;min-width:0;flex:1;flex-direction:column;gap:4px;padding:2px 2px 1px 0}
+.yubera-home-continue-progress{display:block;height:4px;overflow:hidden;border-radius:99px;background:var(--secondary)}
+.yubera-home-continue-progress>span{display:block;height:100%;border-radius:inherit;background:#ff704f}
+.yubera-home-continue-menu{position:absolute;z-index:5;right:4px;top:27px;min-width:190px;border:1px solid var(--border);border-radius:12px;background:var(--popover);padding:5px;box-shadow:0 8px 25px rgba(0,0,0,.28)}
+.yubera-home-continue-menu button{width:100%;padding:9px;text-align:left;font-size:11px;line-height:1.35}
+@media(min-width:768px){.yubera-home-continue-card{flex-basis:360px}}

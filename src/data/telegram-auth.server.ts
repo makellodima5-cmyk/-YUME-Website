@@ -896,3 +896,76 @@ export async function getAuthenticatedYumeUserId(request: Request): Promise<stri
     return null;
   }
 }
+
+
+/** Account-owned Continue Watching state; kept separate from viewing history. */
+export async function handleContinueWatching(request: Request): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  if (request.method === "POST" && !isSameOriginOrBearer(request)) return jsonResponse({ error: "cross_origin_request" }, 403);
+  const env = environment();
+  const db = database(env);
+  const secret = sessionSecret(env);
+  if (!db || !secret) return jsonResponse({ error: "continue_watching_unavailable" }, 503);
+  try {
+    await ensureSchema(db);
+    await db.prepare("CREATE TABLE IF NOT EXISTS yume_continue_watching (user_id TEXT NOT NULL REFERENCES yume_users(id) ON DELETE CASCADE, anime_id TEXT NOT NULL, payload_json TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0 CHECK(hidden IN (0,1)), updated_at_epoch_ms INTEGER NOT NULL, PRIMARY KEY(user_id, anime_id))").run();
+    const userId = await authenticatedTelegramUserId(request, db, secret);
+    if (!userId) return jsonResponse({ authenticated: false, error: "authentication_required" }, 401);
+    if (request.method === "GET") {
+      const rows = await db.prepare("SELECT anime_id AS animeId, payload_json AS payloadJson, updated_at_epoch_ms AS updatedAtEpochMillis FROM yume_continue_watching WHERE user_id = ? AND hidden = 0 ORDER BY updated_at_epoch_ms DESC LIMIT 100")
+        .bind(userId).all<{ animeId: string; payloadJson: string; updatedAtEpochMillis: number }>();
+      const items = rows.results.flatMap((row) => {
+        try {
+          const payload = JSON.parse(row.payloadJson) as Record<string, unknown>;
+          return [{ ...payload, animeId: row.animeId, updatedAt: new Date(row.updatedAtEpochMillis).toISOString() }];
+        } catch { return []; }
+      });
+      return jsonResponse({ authenticated: true, items });
+    }
+    let input: Record<string, unknown>;
+    try {
+      const raw = await request.text();
+      if (raw.length > 8_192) return jsonResponse({ error: "request_too_large" }, 413);
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return jsonResponse({ error: "invalid_request" }, 400);
+      input = parsed as Record<string, unknown>;
+    } catch { return jsonResponse({ error: "invalid_request" }, 400); }
+    const animeId = input.animeId;
+    if (typeof animeId !== "string" || !/^\d{1,12}$/.test(animeId)) return jsonResponse({ error: "invalid_anime_id" }, 400);
+    if (input.action === "hide") {
+      await db.prepare("INSERT INTO yume_continue_watching (user_id, anime_id, payload_json, hidden, updated_at_epoch_ms) VALUES (?, ?, '{}', 1, ?) ON CONFLICT(user_id, anime_id) DO UPDATE SET hidden = 1, updated_at_epoch_ms = excluded.updated_at_epoch_ms")
+        .bind(userId, animeId, Date.now()).run();
+      return jsonResponse({ hidden: true });
+    }
+    if (input.action !== "progress") return jsonResponse({ error: "invalid_action" }, 400);
+    const episodeNumber = input.episodeNumber;
+    const seasonNumber = input.seasonNumber;
+    const positionSeconds = input.positionSeconds;
+    const durationSeconds = input.durationSeconds;
+    if (typeof input.title !== "string" || !input.title.trim() || input.title.length > 240 ||
+        typeof episodeNumber !== "number" || !Number.isInteger(episodeNumber) || episodeNumber < 1 || episodeNumber > 10_000 ||
+        typeof seasonNumber !== "number" || !Number.isInteger(seasonNumber) || seasonNumber < 1 || seasonNumber > 100 ||
+        typeof positionSeconds !== "number" || !Number.isFinite(positionSeconds) || positionSeconds < 5 || positionSeconds > 86_400 ||
+        (durationSeconds !== null && durationSeconds !== undefined && (typeof durationSeconds !== "number" || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 86_400)) ||
+        typeof input.completed !== "boolean") return jsonResponse({ error: "invalid_progress" }, 400);
+    const nextEpisode = input.nextEpisode === null || input.nextEpisode === undefined ? null : input.nextEpisode;
+    const nextSeason = input.nextSeason === null || input.nextSeason === undefined ? null : input.nextSeason;
+    if ((nextEpisode !== null && (typeof nextEpisode !== "number" || !Number.isInteger(nextEpisode) || nextEpisode < 1 || nextEpisode > 10_000)) ||
+        (nextSeason !== null && (typeof nextSeason !== "number" || !Number.isInteger(nextSeason) || nextSeason < 1 || nextSeason > 100))) return jsonResponse({ error: "invalid_next_episode" }, 400);
+    const payload = {
+      title: input.title.trim().slice(0, 240),
+      posterUrl: typeof input.posterUrl === "string" && /^https?:\/\//i.test(input.posterUrl) ? input.posterUrl.slice(0, 2048) : null,
+      seasonNumber, episode: episodeNumber, positionSeconds, durationSeconds: durationSeconds ?? null,
+      completed: input.completed,
+      translationId: typeof input.translationId === "string" ? input.translationId.slice(0, 120) : "",
+      translationTitle: typeof input.translationTitle === "string" ? input.translationTitle.slice(0, 160) : "",
+      nextSeason, nextEpisode,
+    };
+    await db.prepare("INSERT INTO yume_continue_watching (user_id, anime_id, payload_json, hidden, updated_at_epoch_ms) VALUES (?, ?, ?, 0, ?) ON CONFLICT(user_id, anime_id) DO UPDATE SET payload_json = excluded.payload_json, hidden = 0, updated_at_epoch_ms = excluded.updated_at_epoch_ms")
+      .bind(userId, animeId, JSON.stringify(payload), Date.now()).run();
+    return jsonResponse({ saved: true });
+  } catch (error) {
+    console.error("[YUME] Continue Watching request failed:", error);
+    return jsonResponse({ error: "continue_watching_unavailable" }, 503);
+  }
+}
