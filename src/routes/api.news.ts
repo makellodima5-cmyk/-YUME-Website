@@ -120,8 +120,13 @@ function trailerFromUrl(raw: string): { url: string; embedUrl: string | null; pl
     if (["vk.com", "m.vk.com", "vkvideo.ru"].includes(host)) {
       if (url.pathname === "/video_ext.php") return { url: safe, embedUrl: safe, platform: "VK" };
       const z = url.searchParams.get("z") ?? "";
-      const match = /video(-?\d+_\d+)/.exec(z);
-      if (match) return { url: safe, embedUrl: "https://vk.com/video_ext.php?oid=" + match[1].split("_")[0] + "&id=" + match[1].split("_")[1], platform: "VK" };
+      const reference = /video(-?\d+_\d+)/.exec(z)?.[1] ?? /\/video(-?\d+_\d+)/.exec(url.pathname)?.[1];
+      if (reference) {
+        const [ownerId, videoId] = reference.split("_");
+        const hash = url.searchParams.get("hash");
+        const embedUrl = "https://vk.com/video_ext.php?oid=" + ownerId + "&id=" + videoId + (hash ? "&hash=" + encodeURIComponent(hash) : "");
+        return { url: safe, embedUrl, platform: "VK" };
+      }
     }
     if (["x.com", "twitter.com", "mobile.twitter.com"].includes(host)) {
       const id = /\/status\/(\d+)/.exec(url.pathname)?.[1];
