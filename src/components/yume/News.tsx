@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Bookmark, CalendarDays, Newspaper, RefreshCw, Search } from "lucide-react";
 import type { Anime } from "@/data/anime";
-import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
+import { useYumePreferences } from "@/data/preferences";
 import type { YuberaNewsArticle } from "@/data/news-types";
 import { NewsArticle } from "./NewsArticle";
 import { PosterArt } from "./Poster";

@@ -6,7 +6,6 @@ import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import { removeAnimePlaybackProgress } from "@/data/playback-progress";
 import { Header, type View } from "./Header";
 import { PosterArt } from "./Poster";
-import { SectionBanner } from "./Sections";
 
 type HistoryItem = {
   animeId: string;

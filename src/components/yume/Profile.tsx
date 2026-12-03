@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { getShikimoriAnimes } from "@/data/shikimori";
-import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
+import { useYumePreferences } from "@/data/preferences";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import { YuberaProfileHub } from "./YuberaProfileHub";
 import { getTelegramWebApp, telegramHapticImpact } from "@/lib/telegram-mini-app";

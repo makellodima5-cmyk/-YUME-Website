@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bell, Bookmark, ChevronRight, Clock3, Radio } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import type { View } from "./Header";
-import { useYumePreferences, displayAnimeTitle } from "@/data/preferences";
+import { useYumePreferences } from "@/data/preferences";
 import { PosterArt } from "./Poster";
 import { FavoritesCarousel3D } from "./FavoritesCarousel3D";
 import { getShikimoriAnimes } from "@/data/shikimori";
