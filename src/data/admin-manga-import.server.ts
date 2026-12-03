@@ -1,0 +1,316 @@
+import { env as cloudflareEnv } from "cloudflare:workers";
+import { deleteMangaImport, readMangaCatalogState, saveMangaImport } from "@/data/manga-catalog.server";
+import { normalizeMangaImportRecord, type MangaImportRecord, type MangaKind, type MangaProvider, type MangaSearchItem } from "@/data/manga-catalog.shared";
+import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
+import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
+import { enforceRateLimit } from "@/lib/rate-limit";
+
+type Environment = Record<string, unknown> & { ADMIN_PASSWORD_RATE_LIMITER?: unknown; KODIK_RATE_LIMITER?: unknown };
+type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
+function environment(): Environment {
+  try { return cloudflareEnv as unknown as Environment; }
+  catch { return ((globalThis as RuntimeGlobal).__YUME_RUNTIME_ENV__ ?? {}) as Environment; }
+}
+function json(value: unknown, status = 200): Response {
+  return Response.json(value, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+}
+function sameOrigin(request: Request): boolean {
+  const expected = new URL(request.url).origin;
+  const origin = request.headers.get("origin");
+  if (origin !== null) { try { return new URL(origin).origin === expected; } catch { return false; } }
+  const referer = request.headers.get("referer");
+  if (referer !== null) { try { return new URL(referer).origin === expected; } catch { return false; } }
+  return request.headers.get("sec-fetch-site") === "same-origin";
+}
+async function authorized(request: Request): Promise<boolean> {
+  const env = environment();
+  return await hasTelegramAdminIdentity(request) && isAdminPasswordConfigured(env) && await hasAdminPasswordSession(request, env);
+}
+function text(value: unknown, max = 500): string {
+  if (typeof value !== "string") return "";
+  return value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+function list(value: unknown, max = 20): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map(item => typeof item === "string" ? text(item, 200) : item && typeof item === "object" ? text((item as Record<string, unknown>).name ?? (item as Record<string, unknown>).title, 200) : "").filter(Boolean))].slice(0, max);
+}
+function safeImage(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try { const url = new URL(value); return url.protocol === "https:" ? url.toString() : null; } catch { return null; }
+}
+function number(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 99999 ? parsed : null;
+}
+function kind(value: unknown): MangaKind {
+  const normalized = String(value ?? "").toLowerCase();
+  if (normalized.includes("manhwa") || normalized.includes("манхва") || normalized === "2" || normalized === "korean" || normalized === "kr" || normalized === "ko") return "manhwa";
+  if (normalized.includes("manhua") || normalized.includes("маньхуа") || normalized === "3" || normalized === "chinese" || normalized === "cn" || normalized === "zh") return "manhua";
+  if (normalized.includes("manga") || normalized.includes("манга") || normalized === "1" || normalized === "japanese" || normalized === "jp" || normalized === "ja") return "manga";
+  if (normalized.includes("comic") || normalized.includes("комикс") || normalized === "4" || normalized === "5") return "comic";
+  return "unknown";
+}
+function pickArray(payload: unknown): unknown[] {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== "object") return [];
+  const root = payload as Record<string, unknown>;
+  if (Array.isArray(root.data)) return root.data;
+  if (root.data && typeof root.data === "object") {
+    const data = root.data as Record<string, unknown>;
+    for (const key of ["items", "list", "results", "content"]) if (Array.isArray(data[key])) return data[key] as unknown[];
+  }
+  for (const key of ["items", "results", "content", "manga"]) if (Array.isArray(root[key])) return root[key] as unknown[];
+  return [];
+}
+async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
+  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "YUBERA/1.0 (manga catalogue importer)", ...headers }, cache: "no-store", signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  const raw = await response.text();
+  if (raw.length > 2_500_000) throw new Error("Ответ источника превышает допустимый размер.");
+  try { return JSON.parse(raw) as unknown; } catch { throw new Error("Источник вернул некорректный JSON."); }
+}
+function resultItem(provider: MangaProvider, externalId: string, input: {
+  title: unknown; alternatives?: unknown; description?: unknown; cover?: unknown; year?: unknown; kind?: unknown;
+  status?: unknown; genres?: unknown; authors?: unknown; age?: unknown; chapters?: unknown; latest?: unknown; url: string; updated?: unknown;
+}): MangaSearchItem | null {
+  const title = text(input.title, 300);
+  const chapterCount = number(input.chapters) ?? 0;
+  if (title.length < 2 || !externalId || chapterCount < 1) return null;
+  const base: MangaImportRecord = {
+    id: provider + ":" + externalId, provider, externalId, title,
+    alternativeTitles: Array.isArray(input.alternatives) ? list(input.alternatives, 30) : [],
+    description: text(input.description, 12000), coverUrl: safeImage(input.cover), year: number(input.year),
+    kind: kind(input.kind), status: text(input.status, 100) || null, genres: list(input.genres, 40),
+    authors: list(input.authors, 30), ageRating: text(input.age, 50) || null, language: "ru",
+    chapterCount, latestChapter: text(input.latest, 100) || null, sourceUrl: input.url,
+    importedAt: "", sourceUpdatedAt: text(input.updated, 80) || null,
+  };
+  const validated = normalizeMangaImportRecord(base);
+  return validated ? { ...validated, imported: false } : null;
+}
+function providerError(error: unknown): string {
+  return error instanceof Error ? error.message.slice(0, 180) : "Неизвестная ошибка источника.";
+}
+
+async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
+  const payload = await getJson("https://api.cdnlibs.org/api/manga?q=" + encodeURIComponent(query) + "&limit=10", {
+    Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1",
+  });
+  const rows = pickArray(payload);
+  return (await Promise.all(rows.slice(0, 12).map(async value => {
+    if (!value || typeof value !== "object") return null;
+    const row = value as Record<string, unknown>;
+    const id = String(row.id ?? "");
+    const slug = text(row.slug_url ?? row.slug ?? row.dir, 180);
+    const externalId = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : slug.split("--")[0] ?? "";
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(externalId)) return null;
+    const cover = row.cover && typeof row.cover === "object" ? row.cover as Record<string, unknown> : {};
+    const type = row.type && typeof row.type === "object" ? (row.type as Record<string, unknown>).label : row.type;
+    const authors = list(row.authors ?? row.people ?? row.creators);
+    const sourceSlug = slug || (id + "--" + String(row.slug ?? ""));
+    let chapterCount = number(row.chapters_count ?? row.count_chapters ?? row.chapters) ?? 0;
+    let latestChapter: string | null = text(row.last_chapter ?? row.last_chapter_number, 100) || null;
+    if (!chapterCount && sourceSlug) {
+      try {
+        const chapterPayload = await getJson("https://api.cdnlibs.org/api/manga/" + encodeURIComponent(sourceSlug) + "/chapters", {
+          Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1",
+        });
+        const chapterRows = pickArray(chapterPayload);
+        chapterCount = chapterRows.length;
+        const firstChapter = chapterRows[0] && typeof chapterRows[0] === "object" ? chapterRows[0] as Record<string, unknown> : null;
+        latestChapter = latestChapter ?? (firstChapter ? text(firstChapter.chapter ?? firstChapter.number, 100) || null : null);
+      } catch { /* The search response remains usable when the chapter endpoint is temporarily unavailable. */ }
+    }
+    const mapped = resultItem("mangalib", externalId, {
+      title: row.rus_name ?? row.name ?? row.title, alternatives: [row.eng_name, row.name, row.slug],
+      description: row.description, cover: cover.default ?? cover.thumbnail ?? cover.medium ?? row.cover_url,
+      year: row.issue_year ?? row.year, kind: type, status: row.status,
+      genres: row.genres, authors, age: row.age_limit, chapters: chapterCount,
+      latest: latestChapter, url: "https://mangalib.me/" + sourceSlug,
+      updated: row.updated_at,
+    });
+    return mapped;
+  }))).filter((item): item is MangaSearchItem => Boolean(item));
+}
+
+async function searchReManga(query: string): Promise<MangaSearchItem[]> {
+  const payload = await getJson("https://api.remanga.org/api/search/?query=" + encodeURIComponent(query) + "&count=12&page=1&field=titles", {
+    Origin: "https://remanga.org", Referer: "https://remanga.org/", "Accept-Language": "ru,en;q=0.8",
+  });
+  const rows = pickArray(payload);
+  const candidates = rows.slice(0, 10);
+  return (await Promise.all(candidates.map(async value => {
+    if (!value || typeof value !== "object") return null;
+    const row = value as Record<string, unknown>;
+    const id = String(row.id ?? "");
+    const dir = text(row.dir, 180);
+    if (!/^\d{1,20}$/.test(id) || !/^[A-Za-z0-9_-]{1,180}$/.test(dir)) return null;
+    let detail: Record<string, unknown> = row;
+    try {
+      const response = await getJson("https://api.remanga.org/api/titles/" + encodeURIComponent(dir) + "/", { Origin: "https://remanga.org", Referer: "https://remanga.org/" });
+      if (response && typeof response === "object") {
+        const content = (response as Record<string, unknown>).content;
+        if (content && typeof content === "object") detail = content as Record<string, unknown>;
+      }
+    } catch { /* Search result still provides a useful count and title. */ }
+    const branches = Array.isArray(detail.branches) ? detail.branches as Record<string, unknown>[] : [];
+    const chapterCount = branches.reduce((sum, branch) => sum + (number(branch.count_chapters) ?? 0), 0) || number(detail.count_chapters) || 0;
+    const cover = detail.cover && typeof detail.cover === "object" ? detail.cover as Record<string, unknown> : {};
+    const type = detail.type && typeof detail.type === "object" ? (detail.type as Record<string, unknown>).id : detail.type;
+    return resultItem("remanga", id, {
+      title: detail.rus_name ?? detail.main_name ?? row.rus_name ?? row.main_name,
+      alternatives: [detail.en_name, detail.secondary_name, detail.main_name],
+      description: detail.description, cover: cover.high ?? cover.mid ?? cover.low,
+      year: detail.issue_year, kind: type, status: detail.status && typeof detail.status === "object" ? (detail.status as Record<string, unknown>).name : detail.status,
+      genres: detail.genres, authors: detail.creators && typeof detail.creators === "object" ? Object.values(detail.creators as Record<string, unknown>).flatMap(value => list(value)) : [],
+      age: detail.age_limit, chapters: chapterCount, latest: null,
+      url: "https://remanga.org/manga/" + dir, updated: detail.uploaded,
+    });
+  }))).filter((item): item is MangaSearchItem => Boolean(item));
+}
+
+async function searchMangaDex(query: string): Promise<MangaSearchItem[]> {
+  const url = new URL("https://api.mangadex.org/manga");
+  url.searchParams.set("title", query);
+  url.searchParams.set("limit", "10");
+  url.searchParams.set("order[relevance]", "desc");
+  url.searchParams.append("includes[]", "cover_art");
+  url.searchParams.append("contentRating[]", "safe");
+  url.searchParams.append("contentRating[]", "suggestive");
+  const payload = await getJson(url.toString());
+  const rows = pickArray(payload);
+  return (await Promise.all(rows.slice(0, 10).map(async value => {
+    if (!value || typeof value !== "object") return null;
+    const row = value as Record<string, unknown>;
+    const id = text(row.id, 100);
+    const attributes = row.attributes && typeof row.attributes === "object" ? row.attributes as Record<string, unknown> : {};
+    const relationships = Array.isArray(row.relationships) ? row.relationships as Record<string, unknown>[] : [];
+    const coverRel = relationships.find(rel => rel.type === "cover_art");
+    const coverAttr = coverRel?.attributes && typeof coverRel.attributes === "object" ? coverRel.attributes as Record<string, unknown> : {};
+    const fileName = text(coverAttr.fileName, 200);
+    const titles = attributes.title && typeof attributes.title === "object" ? Object.values(attributes.title as Record<string, unknown>) : [];
+    const alt = Array.isArray(attributes.altTitles) ? (attributes.altTitles as Record<string, unknown>[]).flatMap(obj => Object.values(obj)) : [];
+    const feedUrl = new URL("https://api.mangadex.org/manga/" + encodeURIComponent(id) + "/feed");
+    feedUrl.searchParams.append("translatedLanguage[]", "ru");
+    feedUrl.searchParams.set("limit", "1");
+    feedUrl.searchParams.set("order[chapter]", "desc");
+    let chapters = 0;
+    try {
+      const feed = await getJson(feedUrl.toString());
+      if (feed && typeof feed === "object") chapters = number((feed as Record<string, unknown>).total) ?? 0;
+    } catch { return null; }
+    if (!chapters) return null;
+    const cover = fileName ? "https://uploads.mangadex.org/covers/" + encodeURIComponent(id) + "/" + encodeURIComponent(fileName) + ".256.jpg" : null;
+    const attributesStatus = attributes.status;
+    return resultItem("mangadex", id, {
+      title: attributes.title && typeof attributes.title === "object" ? (attributes.title as Record<string, unknown>).ru ?? titles[0] : titles[0],
+      alternatives: alt, description: attributes.description && typeof attributes.description === "object" ? (attributes.description as Record<string, unknown>).ru : "",
+      cover, year: attributes.year, kind: attributes.originalLanguage ?? "manga", status: attributesStatus,
+      genres: Array.isArray(attributes.tags) ? (attributes.tags as Record<string, unknown>[]).flatMap(tag => {
+        const tagAttributes = tag.attributes && typeof tag.attributes === "object" ? tag.attributes as Record<string, unknown> : {};
+        return tagAttributes.name && typeof tagAttributes.name === "object" ? Object.values(tagAttributes.name as Record<string, unknown>).slice(0, 1) : [];
+      }) : [],
+      authors: relationships.filter(rel => rel.type === "author" || rel.type === "artist").flatMap(rel => {
+        const a = rel.attributes && typeof rel.attributes === "object" ? rel.attributes as Record<string, unknown> : {};
+        return [a.name];
+      }),
+      age: attributes.contentRating, chapters, latest: null, url: "https://mangadex.org/title/" + id,
+      updated: attributes.updatedAt,
+    });
+  }))).filter((item): item is MangaSearchItem => Boolean(item));
+}
+
+async function searchComick(query: string): Promise<MangaSearchItem[]> {
+  const payload = await getJson("https://api.comick.dev/v1.0/search/?q=" + encodeURIComponent(query) + "&limit=10");
+  const rows = pickArray(payload);
+  return (await Promise.all(rows.slice(0, 10).map(async value => {
+    if (!value || typeof value !== "object") return null;
+    const row = value as Record<string, unknown>;
+    const hid = text(row.hid ?? row.id, 100);
+    const slug = text(row.slug, 180);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(hid) || !/^[A-Za-z0-9_-]{1,180}$/.test(slug)) return null;
+    let chapters: unknown[] = [];
+    // The legacy public catalog endpoint exposes chapter metadata by language.
+    // Keep only records for which a Russian chapter list can actually be verified.
+    for (const path of ["/comic/" + encodeURIComponent(slug) + "/?lang=ru&limit=1000", "/comic/" + encodeURIComponent(slug) + "/chapters?lang=ru&limit=1000"]) {
+      try { chapters = pickArray(await getJson("https://api.comick.dev" + path)); if (chapters.length) break; } catch { /* Try the alternate public route. */ }
+    }
+    const ruChapters = chapters.filter(chapter => chapter && typeof chapter === "object" &&
+      String((chapter as Record<string, unknown>).lang ?? (chapter as Record<string, unknown>).language ?? "").toLowerCase() === "ru");
+    if (!ruChapters.length) return null;
+    const coverValue = row.md_covers ?? row.cover_url ?? row.thumbnail;
+    const cover = Array.isArray(coverValue) ? (() => {
+      const first = coverValue[0] as Record<string, unknown> | undefined;
+      return first ? "https://meo.comick.pictures/" + text(first.b2key ?? first.url, 300) : null;
+    })() : coverValue;
+    const latest = text(row.last_chapter ?? row.lastChapter, 100);
+    return resultItem("comick", hid, {
+      title: row.title ?? row.name, alternatives: row.alt_titles ?? row.altTitles,
+      description: row.desc ?? row.description, cover, year: row.year, kind: row.hentai ? "manga" : row.country,
+      status: row.status, genres: row.genres, authors: row.authors, age: row.content_rating,
+      chapters: ruChapters.length || row.chapter_count, latest, url: "https://comick.dev/comic/" + slug,
+      updated: row.updated_at,
+    });
+  }))).filter((item): item is MangaSearchItem => Boolean(item));
+}
+
+type SearchResponse = { provider: MangaProvider; items: MangaSearchItem[]; error: string | null };
+async function searchProvider(provider: MangaProvider, query: string): Promise<SearchResponse> {
+  try {
+    const items = provider === "mangalib" ? await searchMangaLib(query)
+      : provider === "remanga" ? await searchReManga(query)
+      : provider === "comick" ? await searchComick(query)
+      : await searchMangaDex(query);
+    return { provider, items, error: null };
+  } catch (error) {
+    return { provider, items: [], error: providerError(error) };
+  }
+}
+
+export async function handleAdminMangaImport(request: Request): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (request.method === "POST" && !sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
+  if (!await authorized(request)) return json({ isAdmin: false, error: "admin_password_required" }, 403);
+  try {
+    if (request.method === "GET") {
+      const state = await readMangaCatalogState();
+      return json({ isAdmin: true, revision: state.revision, updatedAt: state.updatedAt, items: state.items });
+    }
+    const raw = await request.text();
+    if (raw.length > 48_000) return json({ error: "request_too_large" }, 413);
+    let body: Record<string, unknown>;
+    try { body = JSON.parse(raw) as Record<string, unknown>; } catch { return json({ error: "invalid_json" }, 400); }
+    const action = typeof body.action === "string" ? body.action : "";
+    if (action === "search") {
+      const query = text(body.query, 120);
+      if (query.length < 2) return json({ error: "query_too_short" }, 400);
+      const limiter = await enforceRateLimit(environment().KODIK_RATE_LIMITER, request, "admin-manga-search");
+      if (limiter === "limited") return json({ error: "Слишком много поисковых запросов. Повтори через минуту." }, 429);
+      if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
+      const state = await readMangaCatalogState();
+      const providers: MangaProvider[] = ["mangalib", "remanga", "comick", "mangadex"];
+      const results = await Promise.all(providers.map(provider => searchProvider(provider, query)));
+      const importedIds = new Set(state.items.map(item => item.id));
+      return json({ isAdmin: true, query, providers: results.map(result => ({
+        ...result, items: result.items.map(item => ({ ...item, imported: importedIds.has(item.id) })),
+      })) });
+    }
+    if (action === "import") {
+      const candidate = normalizeMangaImportRecord({ ...(body.item as Record<string, unknown>), importedAt: new Date().toISOString() });
+      if (!candidate || candidate.language !== "ru" || candidate.chapterCount < 1) return json({ error: "invalid_manga_candidate" }, 400);
+      const state = await saveMangaImport(candidate);
+      return json({ isAdmin: true, imported: true, item: candidate, revision: state.revision, items: state.items });
+    }
+    if (action === "delete") {
+      const id = typeof body.id === "string" ? body.id : "";
+      if (!/^(mangalib|remanga|comick|mangadex):[A-Za-z0-9_-]{1,100}$/.test(id)) return json({ error: "invalid_manga_id" }, 400);
+      const state = await deleteMangaImport(id);
+      return json({ isAdmin: true, deleted: true, id, revision: state.revision, items: state.items });
+    }
+    return json({ error: "unknown_action" }, 400);
+  } catch (error) {
+    console.error("[YUME][ADMIN_MANGA_IMPORT] Request failed.", error);
+    return json({ error: error instanceof Error ? error.message.slice(0, 300) : "manga_import_failed" }, 502);
+  }
+}
