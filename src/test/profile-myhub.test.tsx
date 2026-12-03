@@ -442,20 +442,21 @@ describe("Profile and My library pages", () => {
 
 
 describe("YUBERA profile navigation and public profile", () => {
-  it("returns from Favorites to the My hub when Telegram Back is pressed", async () => {
-    const onBack = vi.fn();
+  it("redirects the legacy Favorites entry to My home instead of opening a separate list", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).includes("/api/telegram/init-data")) return jsonResponse({ authenticated: true, user: { id: "user-1", firstName: "Dima" } });
+      if (String(input).includes("/api/yubera/community?action=me")) return jsonResponse({
+        profile: { id: "user-1", displayName: "Dima", username: null, photoUrl: null, bio: "", avatarFrame: null, availableSupportFrames: [], visibility: "private", isPlus: false, followers: 0, following: 0, publicCollections: 0, publicTitles: 0, collectionLikes: 0, xp: { total: 0, level: 1, title: "Начинающий зритель" }, support: { level: 0, title: "Без статуса", asset: null }, stats: { favorites: 0, watchlist: 0, history: 0 } },
+        collections: [],
+      });
       return jsonResponse({ authenticated: true, items: [] });
     }));
     render(withPreferences(
-      <Profile initialPanel="favorites" animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} telegramMiniApp onBack={onBack} />,
+      <Profile initialPanel="favorites" animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} telegramMiniApp />,
     ));
-    expect((await screen.findAllByRole("heading", { name: /Избранное/i })).length).toBeGreaterThan(0);
-    const backEvent = new Event("yume-telegram-back", { cancelable: true });
-    await act(async () => { window.dispatchEvent(backEvent); });
-    expect(backEvent.defaultPrevented).toBe(true);
-    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("heading", { name: "Моё" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Избранное" })).toBeInTheDocument();
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
   });
 
   it("resets an open profile subpage when the active Profile tab is tapped again", async () => {
