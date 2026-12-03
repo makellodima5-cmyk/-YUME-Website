@@ -433,3 +433,149 @@ html[data-theme="light"] {
     top: 58px;
   }
 }
+
+
+/* Card refresh: stronger poster framing, clearer title hierarchy and compact metadata. */
+.yubera-anime-card {
+  min-width: 0;
+}
+.yubera-anime-card-art {
+  isolation: isolate;
+  box-shadow: 0 9px 24px rgba(0, 0, 0, .18);
+}
+.yubera-anime-card-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.yubera-anime-card button {
+  border-radius: 20px;
+}
+.yubera-anime-card button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+.yubera-franchise-trigger {
+  min-height: 72px;
+}
+.yubera-franchise-list {
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-franchise-list > button,
+.yubera-franchise-list > div {
+  min-height: 98px;
+}
+.yubera-franchise-list > button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+@media (max-width: 560px) {
+  .yubera-franchise-trigger {
+    border-radius: 18px;
+    padding: 12px;
+  }
+}
+
+
+/* Home catalogue cards use the same editorial hierarchy as detail and saved-list cards. */
+.yubera-home-anime-card {
+  position: relative;
+  flex: 0 0 clamp(132px, 16vw, 178px);
+  height: clamp(204px, 24vw, 258px);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--yubera-card-shadow);
+  isolation: isolate;
+}
+.yubera-home-anime-card button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+@media (max-width: 560px) {
+  .yubera-home-anime-card {
+    flex-basis: 138px;
+    height: 212px;
+  }
+}
+
+
+/* Component-level screen refresh: preserve the existing YUBERA palette and behavior. */
+.yubera-my-page { max-width: 980px; }
+ .yubera-my-overview {
+  display: grid; grid-template-columns: minmax(0,1fr); align-items: end; gap: 20px;
+  padding: 22px; border: 1px solid var(--border); border-radius: 24px;
+  background: linear-gradient(125deg, color-mix(in srgb,var(--card) 96%,var(--primary) 4%),var(--card));
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-my-overview-copy { min-width: 0; }
+.yubera-my-eyebrow,.yubera-profile-heading > span,.yubera-history-heading > div > span,.yubera-news-eyebrow {
+  display:block; color:var(--primary); font-size:10px; font-weight:800; letter-spacing:.14em;
+}
+.yubera-my-overview h1,.yubera-profile-heading h1,.yubera-history-heading h1,.yubera-news-toolbar h1 {
+  margin-top:5px; font-size:clamp(25px,4vw,34px); line-height:1.08; font-weight:850; letter-spacing:-.035em; color:var(--foreground);
+}
+.yubera-my-overview p,.yubera-profile-heading p,.yubera-history-heading p,.yubera-news-toolbar p {
+  margin-top:7px; max-width:560px; color:var(--muted-foreground); font-size:13px; line-height:1.5;
+}
+.yubera-my-section-heading { display:flex; align-items:center; justify-content:space-between; }
+.yubera-my-section-heading h2 { font-size:18px; font-weight:800; letter-spacing:-.02em; }
+.yubera-my-section-heading p { margin-top:3px; color:var(--muted-foreground); font-size:12px; }
+.yubera-my-quick-links > div:last-child > button { border-radius:19px; background:var(--card); box-shadow:var(--yubera-card-shadow); transition:transform .18s ease,border-color .18s ease; }
+.yubera-my-quick-links > div:last-child > button:hover { transform:translateY(-2px); }
+.yubera-profile-heading { margin:0 auto 15px; max-width:980px; padding:0 3px; }
+.yubera-history-heading { display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.yubera-history-total { display:flex; align-items:baseline; gap:7px; padding:10px 14px; border:1px solid var(--border); border-radius:14px; background:var(--card); }
+.yubera-history-total strong { font-size:22px; font-weight:850; font-variant-numeric:tabular-nums; }
+.yubera-history-total span { color:var(--muted-foreground); font-size:11px; }
+.yubera-history-toolbar { padding:10px 12px; border:1px solid var(--border); border-radius:16px; background:color-mix(in srgb,var(--card) 90%,transparent); }
+.yubera-history-item { padding:8px; border:1px solid var(--border); border-radius:19px; background:var(--card); box-shadow:var(--yubera-card-shadow); overflow:hidden; }
+.yubera-history-item.is-list { align-items:center; }
+.yubera-history-item:not(.is-list) > button:first-child { overflow:hidden; border-radius:14px; }
+.yubera-news-toolbar { display:flex; align-items:end; justify-content:space-between; gap:16px; margin:4px 0 18px; }
+.yubera-news-count { flex:none; padding:8px 11px; border:1px solid var(--border); border-radius:12px; color:var(--muted-foreground); background:var(--card); font-size:11px; font-weight:750; }
+.yubera-news-category-scroll { position:relative; }
+.yubera-news-page article { box-shadow:var(--yubera-card-shadow); }
+.yubera-news-page article:first-child { border-radius:22px; }
+.yubera-support-redesign > div { max-width:820px; }
+.yubera-support-hero { min-height:190px; border-radius:24px; box-shadow:var(--yubera-card-shadow); }
+.yubera-support-hero h1 { max-width:380px; font-size:clamp(26px,4vw,34px); letter-spacing:-.035em; }
+.yubera-support-tabs { position:sticky; top:calc(env(safe-area-inset-top) + 8px); z-index:20; backdrop-filter:blur(16px); }
+.yubera-support-redesign section:not(.yubera-support-hero) { border-radius:21px; box-shadow:var(--yubera-card-shadow); }
+@media (max-width:640px) {
+  .yubera-my-overview { grid-template-columns:1fr; gap:16px; padding:18px; border-radius:21px; }
+  .yubera-history-heading { align-items:center; }
+  .yubera-history-heading h1 { font-size:27px; }
+  .yubera-news-toolbar { align-items:start; }
+  .yubera-news-count { margin-top:17px; }
+  .yubera-support-hero { min-height:175px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yubera-my-quick-links > div:last-child > button { transition:none; }
+  .yubera-my-quick-links > div:last-child > button:hover { transform:none; }
+}
+
+
+/* Catalogue controls and result hierarchy. */
+.yubera-catalog-page .yubera-catalog-controls { width:100%; max-width:620px; }
+.yubera-catalog-search { border-color:var(--border); box-shadow:var(--yubera-card-shadow); }
+.yubera-catalog-search:focus-within { border-color:var(--primary); }
+.yubera-catalog-active-filters {
+  width:100%; max-width:620px; min-height:42px; padding:8px 11px;
+  border:1px solid var(--border); border-radius:13px; background:var(--card);
+  color:var(--muted-foreground); font-size:11px;
+}
+.yubera-catalog-active-filters strong { margin-left:4px; color:var(--foreground); font-variant-numeric:tabular-nums; }
+.yubera-catalog-active-filters button { color:var(--primary); font-weight:750; white-space:nowrap; }
+.yubera-catalog-sort select { color:var(--foreground); }
+.yubera-catalog-grid { min-width:0; }
+.yubera-catalog-grid > div { align-items:start; }
+@media (max-width:640px) {
+  .yubera-catalog-page .yubera-catalog-sort { justify-content:stretch; }
+  .yubera-catalog-page .yubera-catalog-sort label { width:100%; justify-content:space-between; }
+  .yubera-catalog-active-filters { max-width:none; }
+}

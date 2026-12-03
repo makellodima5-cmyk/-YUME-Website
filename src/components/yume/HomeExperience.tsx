@@ -183,14 +183,29 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
 }
 
 function HomeAnimeCard({ anime, onSelect }: { anime: Anime; onSelect: (anime: Anime) => void }) {
-  const { language } = useYumePreferences();
+  const { language, t } = useYumePreferences();
+  const ru = language === "ru";
   return (
-    <article className="yubera-home-anime-card">
-      <button type="button" onClick={() => onSelect(anime)} className="absolute inset-0 z-[1] rounded-[18px] text-left" aria-label={displayAnimeTitle(anime, language)}>
-        <PosterArt anime={anime} className="h-full w-full" />
-        <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/5 to-black/10" />
-        {anime.status !== "Анонс" && typeof anime.rating === "number" && Number.isFinite(anime.rating) && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[11px] font-bold text-white"><Star className="h-3.5 w-3.5 fill-[#FFC044] text-[#FFC044]" />{anime.rating.toFixed(1)}</span>}
-        <span className="absolute inset-x-2 bottom-2 line-clamp-2 text-[13px] font-bold leading-tight text-white">{displayAnimeTitle(anime, language)}</span>
+    <article className="yubera-home-anime-card group">
+      <button type="button" onClick={() => onSelect(anime)} className="absolute inset-0 z-[1] overflow-hidden rounded-[20px] text-left" aria-label={displayAnimeTitle(anime, language)}>
+        <PosterArt anime={anime} className="h-full w-full transition-transform duration-500 group-hover:scale-[1.045]" />
+        <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/10 to-black/5" />
+        {anime.status !== "Анонс" && typeof anime.rating === "number" && Number.isFinite(anime.rating) && (
+          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-black/70 px-2 py-1 text-[11px] font-extrabold text-white shadow-sm backdrop-blur-md">
+            <Star className="h-3.5 w-3.5 fill-[#FFC044] text-[#FFC044]" />{anime.rating.toFixed(1)}
+          </span>
+        )}
+        <span className="absolute right-2.5 top-2.5 rounded-lg border border-white/15 bg-black/65 px-2 py-1 text-[9px] font-bold text-white/90 backdrop-blur-md">
+          {anime.kind ? displayAnimeKind(anime.kind, language) : "TV"}
+        </span>
+        <span className="absolute inset-x-0 bottom-0 p-3">
+          <span className="block line-clamp-2 text-[13px] font-extrabold leading-snug text-white drop-shadow-md">{displayAnimeTitle(anime, language)}</span>
+          <span className="mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-white/70">
+            <span>{anime.year || t("anime.yearUnknown")}</span>
+            <span className="h-1 w-1 rounded-full bg-white/50" />
+            <span>{anime.episodes > 0 ? anime.episodes + " " + t("anime.series") : (ru ? "Скоро" : "Coming soon")}</span>
+          </span>
+        </span>
       </button>
     </article>
   );
