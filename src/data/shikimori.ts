@@ -240,7 +240,7 @@ function mapAgeRating(value: string | null | undefined): string | undefined {
   switch (value) {
     case "g":
     case "pg":
-      return "Без ограничений";
+      return "0+";
     case "pg_13":
       return "12+";
     case "r":
