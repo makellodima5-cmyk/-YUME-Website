@@ -728,6 +728,7 @@ function AnimeDetailPage() {
                   {anime.kind && <span className="yubera-chip">{displayAnimeKind(anime.kind, language)}</span>}
                   {anime.year > 0 && <span className="yubera-chip">{anime.year}</span>}
                   <span className="yubera-chip">{displayAnimeStatus(anime.status, language)}</span>
+                  {anime.status === "Анонс" && formatAnimeDate(anime.airedOn, language) && <span className="yubera-chip">{formatAnimeDate(anime.airedOn, language)}</span>}
                   {anime.episodes > 0 && <span className="yubera-chip">{anime.episodes} {t("anime.series")}</span>}
                 </div>
                 {anime.genres.length > 0 && <div className="mt-3 flex flex-wrap gap-2" aria-label={language === "en" ? "Genres" : "Жанры"}>{anime.genres.slice(0, 5).map(genre => <span key={genre} className="yubera-chip">{displayGenre(genre, language)}</span>)}</div>}
@@ -746,10 +747,12 @@ function AnimeDetailPage() {
               {authRequired && <span className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => requestAuth("login")} className="font-semibold text-primary underline underline-offset-4">{language === "ru" ? "Войти через Telegram" : "Sign in with Telegram"}</button><button type="button" onClick={() => requestAuth("register")} className="font-semibold text-primary underline underline-offset-4">{language === "ru" ? "Регистрация" : "Register"}</button></span>}
             </p>}
             {ratingEnabled && <UserAnimeRating animeId={anime.id} language={language} />}
-            <div className="mt-6">
-              <h2 className="mb-2 text-xl font-bold">{t("anime.description")}</h2>
-              {descriptionText("anime-description")}
-            </div>
+            {anime.description.trim().length > 0 && (
+              <div className="mt-6">
+                <h2 className="mb-2 text-xl font-bold">{t("anime.description")}</h2>
+                {descriptionText("anime-description")}
+              </div>
+            )}
           </section>
 
           {displayableScreenshots.length > 0 && (
@@ -968,7 +971,6 @@ function AnimeDetailPage() {
           <section id="similar" className="mt-7 scroll-mt-24">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-xl font-bold md:text-2xl">{t("anime.similar")}</h2>
-              <button type="button" onClick={() => navigate({ to: "/anime/$animeId/similar", params: { animeId } })} className="inline-flex items-center gap-1 text-sm font-bold text-primary">{language === "ru" ? "Все" : "See all"} <ChevronRight className="h-4 w-4" /></button>
             </div>
             <div className="yubera-detail-related-row">
               {relatedAnime.map(item => <button key={item.id} type="button" onClick={() => navigate({ to: "/anime/$animeId", params: { animeId: item.id } })} className="yubera-detail-related-card">
