@@ -1,0 +1,435 @@
+/* Yubera interface refinement — preserves the existing theme tokens and product palette. */
+:root {
+  --yubera-surface-radius: 22px;
+  --yubera-card-shadow: 0 12px 32px rgba(0, 0, 0, .13);
+}
+html[data-theme="light"] {
+  --yubera-card-shadow: 0 12px 32px rgba(36, 28, 44, .08);
+}
+#main-content {
+  scroll-margin-top: 88px;
+}
+.yubera-home-page,
+.yubera-with-bottom-nav {
+  scroll-padding-bottom: 7rem;
+}
+.yubera-home-page > div {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.2vw, 28px);
+}
+.yubera-home-section {
+  min-width: 0;
+  margin-block: 0;
+}
+.yubera-home-section-heading {
+  min-height: 34px;
+  margin-bottom: 12px;
+  align-items: center;
+}
+.yubera-home-section-heading h2 {
+  font-size: clamp(1.05rem, 2vw, 1.28rem);
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.yubera-home-section-mark {
+  width: 5px;
+  height: 23px;
+  border-radius: 999px;
+  background: var(--primary);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+.yubera-home-horizontal-row {
+  gap: 12px;
+  padding: 2px 2px 10px;
+  scroll-padding-inline: 12px;
+  overscroll-behavior-inline: contain;
+}
+.yubera-home-anime-card {
+  border-radius: 18px;
+  box-shadow: 0 8px 22px rgba(0,0,0,.12);
+}
+.yubera-home-anime-card:focus-visible,
+.yubera-home-recommendation-card:focus-visible,
+.yubera-home-collection:focus-visible,
+.yubera-home-random-banner:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.yubera-home-continue-row {
+  gap: 12px;
+  padding-bottom: 10px;
+}
+.yubera-home-continue-card {
+  height: 116px;
+  flex-basis: min(84vw, 410px);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--card) 92%, var(--background));
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-home-continue-poster {
+  flex-basis: 31%;
+}
+.yubera-home-continue-copy {
+  gap: 6px;
+  padding: 4px 5px 3px 0;
+}
+.yubera-home-continue-progress {
+  margin-top: 2px;
+}
+.yubera-home-recommendations-track {
+  gap: 12px;
+  padding: 2px 2px 8px;
+  scroll-padding-inline: 12px;
+}
+.yubera-home-recommendation-card {
+  border-radius: 24px;
+  box-shadow: 0 14px 36px rgba(0,0,0,.2);
+}
+.yubera-home-recommendation-image img {
+  transition: transform 650ms cubic-bezier(.2,.7,.2,1);
+}
+.yubera-home-recommendation-card.is-active .yubera-home-recommendation-image img {
+  transform: scale(1.025);
+}
+.yubera-home-recommendation-copy {
+  max-width: min(82%, 620px);
+}
+.yubera-home-recommendation-title {
+  text-wrap: balance;
+}
+.yubera-home-recommendation-dots {
+  margin-top: 3px;
+}
+.yubera-home-recommendation-dots button {
+  min-width: 18px;
+  min-height: 14px;
+}
+.yubera-home-announcements {
+  gap: 10px;
+}
+.yubera-home-announcement {
+  min-height: 104px;
+  border-radius: 18px;
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-home-collections {
+  gap: 12px;
+}
+.yubera-home-collection {
+  border-radius: 20px;
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-home-random-banner {
+  min-height: 82px;
+  border-radius: 20px;
+}
+.yubera-topbar {
+  background: color-mix(in srgb, var(--background) 84%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--border) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+.yubera-topbar-inner {
+  min-height: 64px;
+}
+.yubera-topbar-action {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 15px;
+}
+.yubera-anime-overview {
+  align-items: start;
+  gap: clamp(18px, 3vw, 34px);
+}
+.yubera-anime-poster {
+  width: clamp(116px, 22vw, 250px);
+  flex: 0 0 clamp(116px, 22vw, 250px);
+}
+.yubera-anime-overview h1 {
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.yubera-chip {
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.yubera-primary-button {
+  min-height: 54px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.yubera-anime-actions {
+  gap: 9px;
+}
+.yubera-player-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 12px;
+  align-items: end;
+}
+.yubera-player-voice,
+.yubera-player-episodes {
+  min-width: 0;
+}
+.yubera-player-episodes-heading {
+  align-items: center;
+}
+.yubera-episode-progress-list {
+  gap: 8px;
+}
+.yubera-episode-progress-list button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 13px;
+}
+[data-catalog-filter-panel] {
+  border-radius: 22px;
+  box-shadow: 0 22px 70px rgba(0,0,0,.32);
+}
+[data-catalog-filter-panel] select,
+[data-catalog-filter-panel] input {
+  min-height: 44px;
+  border-radius: 13px;
+}
+.yubera-profile-row,
+.yubera-profile-collection-card {
+  border-radius: 20px;
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-profile-row {
+  min-height: 76px;
+}
+.yubera-profile-row-icon {
+  width: 48px;
+  height: 48px;
+}
+.yubera-with-bottom-nav main > div > section,
+.yubera-with-bottom-nav main > section {
+  scroll-margin-top: 88px;
+}
+.yubera-support-page > div {
+  gap: 16px;
+}
+.yubera-support-page section {
+  border-radius: 22px;
+}
+.yubera-support-page h1 {
+  text-wrap: balance;
+}
+.news-article-content {
+  overflow-wrap: anywhere;
+}
+.news-article-content img,
+.news-article-content video {
+  max-width: 100%;
+  border-radius: 16px;
+}
+.news-article-content h2,
+.news-article-content h3 {
+  margin-block: 1.25em .55em;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.news-article-content p {
+  margin-block: .8em;
+}
+.news-article-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (min-width: 768px) {
+  .yubera-home-page > div {
+    gap: 30px;
+  }
+  .yubera-home-section-heading {
+    margin-bottom: 15px;
+  }
+  .yubera-home-horizontal-row {
+    gap: 15px;
+  }
+  .yubera-anime-overview {
+    gap: 34px;
+  }
+}
+@media (max-width: 767px) {
+  .yubera-home-page {
+    padding-inline: 12px;
+  }
+  .yubera-home-page > div {
+    gap: 21px;
+  }
+  .yubera-home-section-heading h2 {
+    font-size: 1.08rem;
+  }
+  .yubera-anime-overview {
+    display: grid;
+    grid-template-columns: minmax(104px, 34%) minmax(0, 1fr);
+    gap: 13px;
+  }
+  .yubera-anime-poster {
+    width: 100%;
+    min-width: 0;
+  }
+  .yubera-anime-overview h1 {
+    font-size: clamp(1.1rem, 5vw, 1.5rem);
+  }
+  .yubera-player-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .yubera-episode-progress-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+  .yubera-support-page > div {
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yubera-home-recommendation-image img,
+  .yubera-home-anime-card,
+  .yubera-home-collection,
+  .yubera-home-random-banner {
+    transition: none !important;
+    animation: none !important;
+  }
+  .yubera-home-recommendation-card.is-active .yubera-home-recommendation-image img {
+    transform: none;
+  }
+}
+
+/* Detail pages and secondary screens share one responsive content rhythm. */
+.yubera-section-banner {
+  position: relative;
+  min-height: 148px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-section-banner > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .24;
+}
+.yubera-section-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--background) 94%, transparent), color-mix(in srgb, var(--background) 72%, transparent) 58%, transparent);
+  pointer-events: none;
+}
+.yubera-section-banner-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: inherit;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(20px, 4vw, 34px);
+}
+.yubera-section-banner-content h1 {
+  max-width: 760px;
+  font-size: clamp(1.45rem, 3.8vw, 2.2rem);
+  font-weight: 850;
+  line-height: 1.08;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.yubera-section-banner-content p {
+  max-width: 680px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: clamp(.78rem, 1.5vw, .92rem);
+  line-height: 1.5;
+}
+.yubera-anime-grid {
+  gap: clamp(10px, 1.4vw, 20px);
+}
+.yubera-anime-grid > * {
+  min-width: 0;
+}
+.yubera-anime-grid article,
+.yubera-anime-grid > div {
+  min-width: 0;
+}
+.yubera-collections-list .yubera-collection-list-card {
+  min-height: 126px;
+}
+.yubera-home-collection,
+.yubera-collection-list-card {
+  border-color: color-mix(in srgb, var(--border) 88%, transparent);
+  background: color-mix(in srgb, var(--card) 94%, var(--background));
+}
+.yubera-home-collection-copy {
+  min-width: 0;
+}
+.yubera-home-collection-title {
+  text-wrap: balance;
+}
+.yubera-profile-collection-card {
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-profile-collection-card-main img {
+  transition: transform 450ms cubic-bezier(.2,.7,.2,1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .yubera-profile-collection-card:hover .yubera-profile-collection-card-main img {
+    transform: scale(1.035);
+  }
+}
+.yubera-support-page .yubera-support-card,
+.yubera-support-page article {
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-history-item {
+  min-width: 0;
+}
+.yubera-history-item > button:first-child {
+  border-radius: 18px;
+}
+.yubera-history-item .yubera-history-poster {
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-news-toolbar {
+  position: sticky;
+  top: 66px;
+  z-index: 20;
+  padding-block: 8px;
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  backdrop-filter: blur(14px);
+}
+.yubera-news-featured,
+.yubera-news-card {
+  border-color: color-mix(in srgb, var(--border) 86%, transparent);
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-news-featured {
+  border-radius: 22px;
+}
+.yubera-news-card {
+  border-radius: 18px;
+}
+@media (max-width: 560px) {
+  .yubera-section-banner {
+    min-height: 126px;
+    border-radius: 20px;
+  }
+  .yubera-section-banner-content {
+    padding: 18px;
+  }
+  .yubera-home-recommendation-card {
+    border-radius: 20px;
+  }
+  .yubera-news-toolbar {
+    top: 58px;
+  }
+}
