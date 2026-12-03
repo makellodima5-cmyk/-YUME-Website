@@ -15,9 +15,9 @@ type Props = {
   unresolvedCount?: number;
 };
 
-const ANGLE_STEP = 0.58;
-const RING_RADIUS = 248;
-const TRANSITION_MS = 480;
+const ANGLE_STEP = 0.62;
+const RING_RADIUS = 240;
+const TRANSITION_MS = 540;
 
 function wrapIndex(index: number, length: number): number {
   return ((index % length) + length) % length;
@@ -180,13 +180,13 @@ export function FavoritesCarousel3D({
       </h2>
       <div
         ref={viewportRef}
-        className="yubera-favorites-ring relative mx-auto h-[430px] w-full sm:h-[440px] max-w-[620px] select-none overflow-hidden"
+        className="yubera-favorites-ring relative mx-auto h-[278px] w-full max-w-[500px] select-none overflow-hidden"
         data-testid="favorites-3d-ring"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishPointer}
         onPointerCancel={finishPointer}
-        style={{ touchAction: "pan-y", perspective: "1050px", perspectiveOrigin: "50% 43%" }}
+        style={{ touchAction: "pan-y", perspective: "900px", perspectiveOrigin: "50% 42%" }}
       >
         {offsets.map((slot) => {
           const index = wrapIndex(activeIndex + slot, items.length);
@@ -197,7 +197,7 @@ export function FavoritesCarousel3D({
           const distance = Math.abs(position);
           const x = Math.sin(angle) * RING_RADIUS;
           const z = (Math.cos(angle) - 1) * RING_RADIUS;
-          const scale = Math.max(0.56, 1 - distance * 0.115);
+          const scale = Math.max(0.42, 1 - distance * 0.18);
           const blur = Math.max(0, distance - 1.15) * 1.15;
           const opacity = Math.max(0.38, 1 - Math.max(0, distance - 1) * 0.18);
           const isCenter = Math.abs(position) < 0.01;
@@ -205,13 +205,13 @@ export function FavoritesCarousel3D({
           return (
             <div
               key={`${slot}:${anime.id}`}
-              className="yubera-favorites-card absolute left-1/2 top-[18px] block aspect-[2/3] w-[clamp(174px,57vw,270px)] overflow-hidden rounded-[24px] border border-white/25 bg-[#202126] text-left shadow-[0_16px_34px_rgba(0,0,0,.42)]"
+              className="yubera-favorites-card absolute left-1/2 top-[8px] block aspect-[2/3] w-[clamp(136px,36vw,158px)] overflow-hidden rounded-[19px] border border-white/25 bg-[#202126] text-left shadow-[0_12px_28px_rgba(0,0,0,.38)]"
               style={{
                 zIndex: 100 - Math.round(distance * 10),
                 opacity,
                 filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none",
                 transform: `translate3d(calc(-50% + ${x.toFixed(1)}px), 0, ${z.toFixed(1)}px) rotateY(${(visualAngle * 180 / Math.PI).toFixed(1)}deg) scale(${scale.toFixed(3)})`,
-                transition: isDragging ? "none" : reduceMotion.current ? "transform 80ms ease-out, filter 80ms ease-out, opacity 80ms ease-out" : `transform ${TRANSITION_MS}ms cubic-bezier(.22,.72,.22,1), filter ${TRANSITION_MS}ms ease, opacity ${TRANSITION_MS}ms ease`,
+                transition: isDragging ? "none" : reduceMotion.current ? "transform 80ms ease-out, filter 80ms ease-out, opacity 80ms ease-out" : `transform ${TRANSITION_MS}ms cubic-bezier(.2,.72,.22,1), filter ${TRANSITION_MS}ms ease, opacity ${TRANSITION_MS}ms ease`,
                 transformOrigin: "50% 50%",
                 pointerEvents: distance > 2.8 ? "none" : "auto",
                 backfaceVisibility: "hidden",
