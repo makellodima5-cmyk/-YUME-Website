@@ -51,6 +51,7 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
   const [menuId, setMenuId] = useState<string | null>(null);
   const [remote, setRemote] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const animeById = useMemo(() => new Map(animeList.map((anime) => [anime.id, anime])), [animeList]);
   useEffect(() => {
     let cancelled = false;
     const localItems = (): PlaybackProgressEntry[] => {
@@ -63,23 +64,21 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
       return [...latest.values()].filter((entry) => !hidden.has(entry.animeId) && (!entry.completed || Boolean(entry.nextEpisode))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
     };
     const normalizeRemoteItems = (entries: PlaybackProgressEntry[]): PlaybackProgressEntry[] => {
-      const localByEpisode = new Map<string, PlaybackProgressEntry[]>();
-      for (const entry of readPlaybackProgress()) {
-        const key = entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode;
-        const previous = localByEpisode.get(key) ?? [];
-        previous.push(entry);
-        localByEpisode.set(key, previous);
-      }
+      const localProgress = readPlaybackProgress();
+      const localByEpisode = new Map<string, PlaybackProgressEntry>();
       const latestLocalByAnime = new Map<string, PlaybackProgressEntry>();
-      for (const entry of readPlaybackProgress()) {
+      for (const entry of localProgress) {
+        const episodeKey = entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode;
+        const episodePrevious = localByEpisode.get(episodeKey);
+        if (!episodePrevious || Date.parse(entry.updatedAt) > Date.parse(episodePrevious.updatedAt)) localByEpisode.set(episodeKey, entry);
         const previous = latestLocalByAnime.get(entry.animeId);
         if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latestLocalByAnime.set(entry.animeId, entry);
       }
       return entries.map((entry) => {
-        const anime = animeList.find((candidate) => candidate.id === entry.animeId);
+        const anime = animeById.get(entry.animeId);
         const latestLocal = latestLocalByAnime.get(entry.animeId);
         const localIsCurrent = Boolean(latestLocal && Date.parse(latestLocal.updatedAt) >= Date.parse(entry.updatedAt) - 60_000);
-        const local = localIsCurrent ? latestLocal : localByEpisode.get(entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode)?.sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+        const local = localIsCurrent ? latestLocal : localByEpisode.get(entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode);
         const seasonNumber = localIsCurrent ? latestLocal?.seasonNumber : entry.seasonNumber;
         const episodeNumber = localIsCurrent ? latestLocal?.episode : entry.episode;
         const duration = localIsCurrent ? latestLocal?.durationSeconds ?? entry.durationSeconds ?? null : entry.durationSeconds ?? local?.durationSeconds ?? null;
@@ -93,7 +92,8 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
           translationId: entry.translationId || local?.translationId || "",
           translationTitle: entry.translationTitle || local?.translationTitle || "",
           posterUrl: entry.posterUrl || local?.posterUrl,
-          completed: entry.completed || Boolean(duration && duration > 0 && position / duration >= 0.95),
+          // Completion is an explicit player "ended" event, never a transient timeupdate ratio.
+          completed: entry.completed,
           nextEpisode: (localIsCurrent ? latestLocal?.nextEpisode ?? entry.nextEpisode : entry.nextEpisode ?? local?.nextEpisode)
             ?? (entry.completed && anime && anime.episodes > (localIsCurrent ? latestLocal?.episode ?? entry.episode : entry.episode) ? (localIsCurrent ? latestLocal?.episode ?? entry.episode : entry.episode) + 1 : undefined),
           nextSeason: localIsCurrent ? latestLocal?.nextSeason ?? entry.nextSeason : entry.nextSeason ?? local?.nextSeason,
@@ -152,7 +152,7 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
         {items.map((item) => {
           const anime = animeList.find((candidate) => candidate.id === item.animeId);
           const durationForProgress = item.durationSeconds && item.durationSeconds > 0 ? item.durationSeconds : (anime && anime.episodes > 1 ? 24 * 60 : null);
-          const completed = item.completed || Boolean(durationForProgress && item.positionSeconds / durationForProgress >= 0.95);
+          const completed = item.completed;
           const season = completed ? item.nextSeason ?? item.seasonNumber ?? 1 : item.seasonNumber ?? 1;
           const episode = completed ? item.nextEpisode ?? item.episode : item.episode;
           const progress = durationForProgress ? Math.min(100, Math.round(item.positionSeconds / durationForProgress * 100)) : 0;
@@ -160,7 +160,7 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
           return (
             <article key={item.animeId} className="yubera-home-continue-card">
               <a href={href} className="yubera-home-continue-poster">
-                {item.posterUrl ? <img src={item.posterUrl} alt="" loading="lazy" /> : anime ? <PosterArt anime={anime} className="h-full w-full" /> : null}
+                {anime ? <PosterArt anime={anime} className="h-full w-full" /> : item.posterUrl ? <img src={item.posterUrl} alt="" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : null}
                 <span className="yubera-home-continue-play"><Play aria-hidden="true" fill="currentColor" /></span>
               </a>
               <div className="yubera-home-continue-copy">

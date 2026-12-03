@@ -32,7 +32,6 @@ function normalizeEntry(value: unknown): PlaybackProgressEntry | null {
 
   const duration = item.durationSeconds ?? null;
   const position = item.positionSeconds ?? 0;
-  const inferredCompleted = duration !== null && position / duration >= 0.95;
   return {
     animeId: item.animeId,
     title: item.title.trim().slice(0, 240),
@@ -42,7 +41,8 @@ function normalizeEntry(value: unknown): PlaybackProgressEntry | null {
     seasonNumber: Number.isInteger(item.seasonNumber) && (item.seasonNumber ?? 0) > 0 ? item.seasonNumber : 1,
     positionSeconds: duration === null ? position : Math.min(position, duration),
     durationSeconds: duration,
-    completed: item.completed === true || inferredCompleted,
+    // Do not infer completion from duration ratios: startup timeupdate messages can be bogus.
+    completed: item.completed === true,
     ...(typeof item.translationId === "string" && item.translationId ? { translationId: item.translationId.slice(0, 120) } : {}),
     ...(typeof item.translationTitle === "string" && item.translationTitle ? { translationTitle: item.translationTitle.slice(0, 160) } : {}),
     ...(Number.isInteger(item.nextSeason) && (item.nextSeason ?? 0) > 0 ? { nextSeason: item.nextSeason } : {}),

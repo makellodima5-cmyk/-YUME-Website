@@ -315,6 +315,9 @@ function AnimeDetailPage() {
     if (watchMode !== "episodes" || !kodikEmbedUrl || !anime) return;
     let lastSavedPosition = -1;
     let lastServerSavedPosition = -1;
+    // Some Kodik embeds emit a terminal-looking timeupdate while initializing.
+    // Require at least one credible non-terminal playback update before accepting 95%.
+    let playbackProgressObserved = false;
     let lastKnownDuration: number | null = null;
     let serverCompletionSaved = false;
     let serverWatchSessionId: string | null = null;
@@ -374,7 +377,7 @@ function AnimeDetailPage() {
         translationId: kodikTranslationId,
         translationTitle: selectedKodikSource?.title ?? "",
         ...(anime.englishTitle ? { englishTitle: anime.englishTitle } : {}),
-        ...((anime.bannerUrl || anime.posterUrl) ? { posterUrl: anime.bannerUrl || anime.posterUrl } : {}),
+        ...((anime.posterUrl || anime.bannerUrl) ? { posterUrl: anime.posterUrl || anime.bannerUrl } : {}),
         episode: kodikEpisode,
         ...(nextVoiceoverEpisode ? { nextSeason: nextVoiceoverEpisode.seasonNumber, nextEpisode: nextVoiceoverEpisode.episodeNumber } : {}),
       };
@@ -433,7 +436,12 @@ function AnimeDetailPage() {
       // the completion indicator; the saved duration remains unknown.
       const estimatedTvEpisodeDuration = durationSeconds === null && anime.episodes > 1 ? 24 * 60 : null;
       const completionDuration = durationSeconds ?? estimatedTvEpisodeDuration;
-      const completed = completionDuration !== null && watchedSeconds / completionDuration >= 0.95;
+      const reachedCompletionThreshold = completionDuration !== null && watchedSeconds / completionDuration >= 0.95;
+      // Ignore a bogus full-duration update emitted during iframe startup. The explicit
+      // "ended" event above remains authoritative and can complete even a short final update.
+      if (reachedCompletionThreshold && !playbackProgressObserved) return;
+      const completed = reachedCompletionThreshold && playbackProgressObserved;
+      if (!reachedCompletionThreshold && watchedSeconds >= 5) playbackProgressObserved = true;
       if (completed) {
         const alreadyCompleted = readPlaybackProgress().some((entry) =>
           entry.animeId === animeId && entry.episode === kodikEpisode && (entry.seasonNumber ?? 1) === kodikSeason && entry.completed,
