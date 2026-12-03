@@ -53,6 +53,8 @@ describe("FavoritesCarousel3D", () => {
     expect(ring.querySelector("[data-favorite-remove]")).toHaveClass("h-7", "w-7", "bottom-[48px]");
     expect(container.querySelectorAll('[data-testid="poster-art"]')).toHaveLength(5);
     expect(screen.getAllByText("16+")).toHaveLength(5);
+    const firstCard = ring.querySelector('.yubera-favorites-card[data-anime-id="1"]');
+    expect(firstCard).toBeInTheDocument();
   });
 
   it("wraps around when the user swipes quickly and moves the whole ring", () => {
