@@ -249,11 +249,11 @@ export async function handleTelegramLibrary(request: Request): Promise<Response>
   if (!db) return jsonResponse({ error: "library_database_unavailable" }, 503);
 
   try {
-    await ensureSchema(db);
     const secret = sessionSecret(env);
     if (!secret) return jsonResponse({ error: "telegram_auth_not_configured" }, 503);
     const userId = await authenticatedTelegramUserId(request, db, secret);
     if (!userId) return jsonResponse({ authenticated: false, error: "authentication_required" }, 401);
+    await ensureSchema(db);
 
     if (request.method === "GET") {
       return jsonResponse({ authenticated: true, ...(await readSavedLibrary(db, userId)) });
@@ -352,7 +352,6 @@ export async function completeTelegramBrowserAuth(
   const secret = sessionSecret(env);
   if (!db || !secret) return "unavailable";
   try {
-    await ensureSchema(db);
     await ensureBrowserAuthSchema(db);
     const tokenHash = await sessionTokenHash(token, secret);
     const pending = await db.prepare("SELECT token_hash, flow, privacy_consent, terms_consent, confirmation_code_hash, telegram_user_id, status, user_id, error_code, expires_at FROM yume_browser_auth WHERE token_hash = ?")
@@ -397,7 +396,6 @@ export async function confirmTelegramBrowserAuth(
   const secret = sessionSecret(env);
   if (!db || !secret) return "unavailable";
   try {
-    await ensureSchema(db);
     await ensureBrowserAuthSchema(db);
     const codeHash = await sessionTokenHash(code, secret);
     const telegramId = String(telegramUser.id);
@@ -461,7 +459,6 @@ export async function handleTelegramBrowserAuth(request: Request): Promise<Respo
   if (!db || !secret || !botToken) return jsonResponse({ error: "telegram_auth_not_configured" }, 503);
 
   try {
-    await ensureSchema(db);
     await ensureBrowserAuthSchema(db);
 
     if (request.method === "POST") {
@@ -544,9 +541,9 @@ export async function handleTelegramHistory(request: Request): Promise<Response>
   if (!db || !secret) return jsonResponse({ error: "telegram_auth_not_configured" }, 503);
 
   try {
-    await ensureSchema(db);
     const userId = await authenticatedTelegramUserId(request, db, secret);
     if (!userId) return jsonResponse({ error: "authentication_required" }, 401);
+    await ensureSchema(db);
     if (request.method === "GET") {
       const rows = await db.prepare("SELECT anime_id AS animeId, viewed_at AS viewedAt, view_count AS viewCount, season_number AS seasonNumber, episode_number AS episodeNumber, position_millis AS positionMillis, duration_millis AS durationMillis, progress_updated_at_epoch_ms AS progressUpdatedAtEpochMillis FROM yume_view_history WHERE user_id = ? AND (progress_updated_at_epoch_ms IS NOT NULL OR episode_number IS NULL) ORDER BY viewed_at DESC LIMIT 100")
         .bind(userId).all<{ animeId: string; viewedAt: string; viewCount: number; seasonNumber: number | null; episodeNumber: number | null; positionMillis: number; durationMillis: number; progressUpdatedAtEpochMillis: number | null }>();
@@ -640,7 +637,6 @@ export async function handleTelegramAccountDelete(request: Request): Promise<Res
   if (!db || !secret) return jsonResponse({ error: "telegram_auth_not_configured" }, 503);
   if (!token) return jsonResponse({ error: "authentication_required" }, 401);
   try {
-    await ensureSchema(db);
     await ensureBrowserAuthSchema(db);
     const tokenHash = await sessionTokenHash(token, secret);
     const session = await db.prepare("SELECT user_id, expires_at FROM yume_sessions WHERE token_hash = ?")
@@ -709,7 +705,6 @@ export async function handleTelegramMobileAuth(request: Request): Promise<Respon
   }
 
   try {
-    await ensureSchema(db);
     await ensureBrowserAuthSchema(db);
     const codeHash = await sessionTokenHash(code, secret);
     const challenge = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(verifier))), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -774,7 +769,6 @@ export async function handleTelegramSession(request: Request): Promise<Response>
     if (!db || !token) return jsonResponse({ authenticated: false }, 200);
     if (!secret) return jsonResponse({ error: "telegram_auth_not_configured" }, 503);
     try {
-      await ensureSchema(db);
       const row = await db.prepare("SELECT u.id, u.telegram_user_id, u.telegram_first_name, u.telegram_last_name, u.telegram_username, u.telegram_language_code, u.telegram_photo_url, u.created_at, s.expires_at FROM yume_sessions s JOIN yume_users u ON u.id = s.user_id WHERE s.token_hash = ?")
         .bind(await sessionTokenHash(token, secret)).first<SessionRow>();
       if (!row || row.expires_at <= Date.now()) {
@@ -907,7 +901,6 @@ export async function handleContinueWatching(request: Request): Promise<Response
   const secret = sessionSecret(env);
   if (!db || !secret) return jsonResponse({ error: "continue_watching_unavailable" }, 503);
   try {
-    await ensureSchema(db);
     const userId = await authenticatedTelegramUserId(request, db, secret);
     if (!userId) return jsonResponse({ authenticated: false, error: "authentication_required" }, 401);
     if (request.method === "GET") {
