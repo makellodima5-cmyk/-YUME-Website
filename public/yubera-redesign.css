@@ -478,3 +478,27 @@ html[data-theme="light"] {
     padding: 12px;
   }
 }
+
+
+/* Home catalogue cards use the same editorial hierarchy as detail and saved-list cards. */
+.yubera-home-anime-card {
+  position: relative;
+  flex: 0 0 clamp(132px, 16vw, 178px);
+  height: clamp(204px, 24vw, 258px);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--yubera-card-shadow);
+  isolation: isolate;
+}
+.yubera-home-anime-card button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+@media (max-width: 560px) {
+  .yubera-home-anime-card {
+    flex-basis: 138px;
+    height: 212px;
+  }
+}
