@@ -37,7 +37,7 @@ export type Anime = {
   kodikId?: string;
 };
 
-/** Normalize legacy provider labels while preserving all other age-rating values. */
+/** Normalize only unrestricted age labels; keep 12+, 16+, 18+ and other explicit ratings unchanged. */
 export function normalizeAnimeAgeRating(anime: Anime): Anime {
   const ageRating = anime.ageRating?.trim();
   if (!ageRating) return anime.ageRating === undefined ? anime : { ...anime, ageRating: undefined };
