@@ -178,8 +178,11 @@ export function ViewingHistoryPage({ onNavigate, onSelect }: Props) {
   return (
     <div className="relative isolate min-h-screen pb-8 yubera-with-bottom-nav">
       <Header setView={onNavigate} />
-      <main id="main-content" className="mx-auto w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
-        <SectionBanner title={ru ? "История просмотра" : "Viewing history"} subtitle={ru ? "Тайтлы, воспроизведение которых действительно началось" : "Titles whose playback has actually started"} />
+      <main id="main-content" className="yubera-history-page mx-auto w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
+        <div className="yubera-history-heading">
+          <div><span>{ru ? "ВАША АКТИВНОСТЬ" : "YOUR ACTIVITY"}</span><h1>{ru ? "История просмотра" : "Viewing history"}</h1><p>{ru ? "Все тайтлы, воспроизведение которых действительно начиналось." : "Every title whose playback has actually started."}</p></div>
+          {authenticated && !loading && <div className="yubera-history-total"><strong>{items.length}</strong><span>{ru ? "тайтлов" : "titles"}</span></div>}
+        </div>
         <ViewingHistoryBoundary language={language} onRetry={retry}>
           {loading ? (
             <p className="rounded-2xl border border-border bg-card/40 px-5 py-8 text-sm text-muted-foreground" role="status">{ru ? "Загружаем историю…" : "Loading history…"}</p>
@@ -207,7 +210,7 @@ export function ViewingHistoryPage({ onNavigate, onSelect }: Props) {
             <>
               {deleteFailed && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{ru ? "Не удалось удалить тайтл из истории. Повтори попытку." : "Could not remove this title from history. Try again."}</p>}
               {metadataFailed && <p className="mb-4 rounded-xl border border-border bg-card/40 px-4 py-3 text-sm text-muted-foreground">{ru ? "Некоторые постеры временно недоступны, но история сохранена." : "Some posters are temporarily unavailable, but your history is saved."}</p>}
-              <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="yubera-history-toolbar mb-4 flex items-center justify-between gap-3">
                 <p className="text-xs font-medium text-muted-foreground">{items.length} {ru ? "тайтлов в истории" : "titles in history"}</p>
                 <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-card p-1" role="group" aria-label={ru ? "Вид истории" : "History view"}>
                   <button type="button" aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")} aria-label={ru ? "Сетка" : "Grid"} className={`grid h-9 w-9 place-items-center rounded-lg transition ${viewMode === "grid" ? "bg-primary/12 text-primary" : "text-muted-foreground hover:bg-accent"}`}><LayoutGrid className="h-4 w-4" /></button>

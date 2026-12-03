@@ -152,9 +152,9 @@ export function SupportPage({ targetLevel, targetStars }: { targetLevel?: string
   };
 
   return (
-    <main id="main-content" className="yubera-support-page yubera-with-bottom-nav min-h-[var(--yume-tg-viewport-height,100dvh)] px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-4">
+    <main id="main-content" className="yubera-support-page yubera-support-redesign yubera-with-bottom-nav min-h-[var(--yume-tg-viewport-height,100dvh)] px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-4">
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3">
-        <section className="relative isolate min-h-[166px] overflow-hidden rounded-[22px] border border-[#3a3b43] bg-[#171820]">
+        <section className="yubera-support-hero relative isolate min-h-[166px] overflow-hidden rounded-[22px] border border-[#3a3b43] bg-[#171820]">
           <img src="/images/yubera/yubera_banner.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[center_34%]" />
           <div className="absolute inset-0 bg-gradient-to-r from-[#101116]/95 via-[#101116]/78 to-[#101116]/10" />
           <div className="relative z-10 max-w-[64%] px-4 py-5 sm:px-6 sm:py-6">
@@ -164,11 +164,11 @@ export function SupportPage({ targetLevel, targetStars }: { targetLevel?: string
           </div>
         </section>
 
-        <div className="grid grid-cols-2 gap-1 rounded-full border border-[#393a43] bg-[#1c1d24] p-1">
-          <button type="button" aria-pressed={activeTab === "support"} onClick={() => setActiveTab("support")} className={"flex min-h-11 items-center justify-center gap-2 rounded-full border text-sm font-bold transition " + (activeTab === "support" ? "border-[#ff704b] bg-gradient-to-r from-[#ff593e] to-[#ff8053] text-white shadow-[0_0_14px_rgba(255,93,62,.4)]" : "border-transparent text-white/70")}>
+        <div className="yubera-support-tabs grid grid-cols-2 gap-1 rounded-full border border-[#393a43] bg-[#1c1d24] p-1" role="tablist" aria-label="YUBERA support">
+          <button type="button" role="tab" aria-selected={activeTab === "support"} aria-pressed={activeTab === "support"} onClick={() => setActiveTab("support")} className={"flex min-h-11 items-center justify-center gap-2 rounded-full border text-sm font-bold transition " + (activeTab === "support" ? "border-[#ff704b] bg-gradient-to-r from-[#ff593e] to-[#ff8053] text-white shadow-[0_0_14px_rgba(255,93,62,.4)]" : "border-transparent text-white/70")}>
             <Star className="h-5 w-5" />Поддержка
           </button>
-          <button type="button" aria-pressed={activeTab === "plus"} onClick={() => setActiveTab("plus")} className={"flex min-h-11 items-center justify-center gap-2 rounded-full border text-sm font-bold transition " + (activeTab === "plus" ? "border-[#ff704b] bg-gradient-to-r from-[#ff593e] to-[#ff8053] text-white shadow-[0_0_14px_rgba(255,93,62,.4)]" : "border-transparent text-white/70")}>
+          <button type="button" role="tab" aria-selected={activeTab === "plus"} aria-pressed={activeTab === "plus"} onClick={() => setActiveTab("plus")} className={"flex min-h-11 items-center justify-center gap-2 rounded-full border text-sm font-bold transition " + (activeTab === "plus" ? "border-[#ff704b] bg-gradient-to-r from-[#ff593e] to-[#ff8053] text-white shadow-[0_0_14px_rgba(255,93,62,.4)]" : "border-transparent text-white/70")}>
             <Crown className="h-5 w-5" />YUBERA Plus
           </button>
         </div>

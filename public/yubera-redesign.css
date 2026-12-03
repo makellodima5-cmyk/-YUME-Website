@@ -502,3 +502,67 @@ html[data-theme="light"] {
     height: 212px;
   }
 }
+
+
+/* Component-level screen refresh: preserve the existing YUBERA palette and behavior. */
+.yubera-my-page { max-width: 980px; }
+.yubera-my-overview {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 20px;
+  padding: 22px; border: 1px solid var(--border); border-radius: 24px;
+  background: linear-gradient(125deg, color-mix(in srgb,var(--card) 96%,var(--primary) 4%),var(--card));
+  box-shadow: var(--yubera-card-shadow);
+}
+.yubera-my-overview-copy { min-width: 0; }
+.yubera-my-eyebrow,.yubera-profile-heading > span,.yubera-history-heading > div > span,.yubera-news-eyebrow {
+  display:block; color:var(--primary); font-size:10px; font-weight:800; letter-spacing:.14em;
+}
+.yubera-my-overview h1,.yubera-profile-heading h1,.yubera-history-heading h1,.yubera-news-toolbar h1 {
+  margin-top:5px; font-size:clamp(25px,4vw,34px); line-height:1.08; font-weight:850; letter-spacing:-.035em; color:var(--foreground);
+}
+.yubera-my-overview p,.yubera-profile-heading p,.yubera-history-heading p,.yubera-news-toolbar p {
+  margin-top:7px; max-width:560px; color:var(--muted-foreground); font-size:13px; line-height:1.5;
+}
+.yubera-my-stats { display:grid; grid-template-columns:repeat(3,minmax(78px,1fr)); gap:8px; }
+.yubera-my-stats > div { min-width:0; display:flex; flex-direction:column; gap:4px; padding:11px 13px; border:1px solid var(--border); border-radius:15px; background:var(--background); }
+.yubera-my-stats strong { font-size:22px; line-height:1; font-weight:850; font-variant-numeric:tabular-nums; }
+.yubera-my-stats span { color:var(--muted-foreground); font-size:10px; font-weight:650; white-space:nowrap; }
+.yubera-my-section-heading { display:flex; align-items:center; justify-content:space-between; }
+.yubera-my-section-heading h2 { font-size:18px; font-weight:800; letter-spacing:-.02em; }
+.yubera-my-section-heading p { margin-top:3px; color:var(--muted-foreground); font-size:12px; }
+.yubera-my-quick-links > div:last-child > button { border-radius:19px; background:var(--card); box-shadow:var(--yubera-card-shadow); transition:transform .18s ease,border-color .18s ease; }
+.yubera-my-quick-links > div:last-child > button:hover { transform:translateY(-2px); }
+.yubera-profile-heading { margin:0 auto 15px; max-width:980px; padding:0 3px; }
+.yubera-history-heading { display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.yubera-history-total { display:flex; align-items:baseline; gap:7px; padding:10px 14px; border:1px solid var(--border); border-radius:14px; background:var(--card); }
+.yubera-history-total strong { font-size:22px; font-weight:850; font-variant-numeric:tabular-nums; }
+.yubera-history-total span { color:var(--muted-foreground); font-size:11px; }
+.yubera-history-toolbar { padding:10px 12px; border:1px solid var(--border); border-radius:16px; background:color-mix(in srgb,var(--card) 90%,transparent); }
+.yubera-history-item { padding:8px; border:1px solid var(--border); border-radius:19px; background:var(--card); box-shadow:var(--yubera-card-shadow); overflow:hidden; }
+.yubera-history-item.is-list { align-items:center; }
+.yubera-history-item:not(.is-list) > button:first-child { overflow:hidden; border-radius:14px; }
+.yubera-news-toolbar { display:flex; align-items:end; justify-content:space-between; gap:16px; margin:4px 0 18px; }
+.yubera-news-count { flex:none; padding:8px 11px; border:1px solid var(--border); border-radius:12px; color:var(--muted-foreground); background:var(--card); font-size:11px; font-weight:750; }
+.yubera-news-category-scroll { position:relative; }
+.yubera-news-page article { box-shadow:var(--yubera-card-shadow); }
+.yubera-news-page article:first-child { border-radius:22px; }
+.yubera-support-redesign > div { max-width:820px; }
+.yubera-support-hero { min-height:190px; border-radius:24px; box-shadow:var(--yubera-card-shadow); }
+.yubera-support-hero h1 { max-width:380px; font-size:clamp(26px,4vw,34px); letter-spacing:-.035em; }
+.yubera-support-tabs { position:sticky; top:calc(env(safe-area-inset-top) + 8px); z-index:20; backdrop-filter:blur(16px); }
+.yubera-support-redesign section:not(.yubera-support-hero) { border-radius:21px; box-shadow:var(--yubera-card-shadow); }
+@media (max-width:640px) {
+  .yubera-my-overview { grid-template-columns:1fr; gap:16px; padding:18px; border-radius:21px; }
+  .yubera-my-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .yubera-my-stats > div { padding:10px 8px; }
+  .yubera-my-stats strong { font-size:20px; }
+  .yubera-my-stats span { font-size:9px; }
+  .yubera-history-heading { align-items:center; }
+  .yubera-history-heading h1 { font-size:27px; }
+  .yubera-news-toolbar { align-items:start; }
+  .yubera-news-count { margin-top:17px; }
+  .yubera-support-hero { min-height:175px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yubera-my-quick-links > div:last-child > button { transition:none; }
+  .yubera-my-quick-links > div:last-child > button:hover { transform:none; }
+}

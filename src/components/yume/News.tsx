@@ -4,7 +4,6 @@ import type { Anime } from "@/data/anime";
 import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import type { YuberaNewsArticle } from "@/data/news-types";
 import { NewsArticle } from "./NewsArticle";
-import { SectionBanner } from "./Sections";
 import { PosterArt } from "./Poster";
 
 type Category = "ALL" | YuberaNewsArticle["category"];
@@ -158,9 +157,12 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
   const featuredAnime = featured ? relatedAnime(featured, animeList) : undefined;
 
   return (
-    <main id="main-content" className="yubera-with-bottom-nav px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
+    <main id="main-content" className="yubera-with-bottom-nav yubera-news-page px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
       <div className="mx-auto max-w-[1600px]">
-        <SectionBanner title={text.title} subtitle={text.subtitle} />
+        <div className="yubera-news-toolbar">
+          <div><span className="yubera-news-eyebrow">{ru ? "РЕДАКЦИЯ YUBERA" : "YUBERA EDITORIAL"}</span><h1>{ru ? "Новости и события" : "News & updates"}</h1><p>{ru ? "Главное из мира аниме и обновления проекта." : "Anime industry stories and project updates."}</p></div>
+          <span className="yubera-news-count">{filtered.length} {ru ? "публикаций" : "stories"}</span>
+        </div>
         <p className="mb-4 rounded-xl border border-border bg-card/65 px-4 py-3 text-[11px] leading-relaxed text-muted-foreground sm:text-xs">{text.source}</p>
 
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -176,7 +178,7 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
           </button>
         </div>
 
-        <div className="scrollbar-none mb-5 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={ru ? "Категории новостей" : "News categories"}>
+        <div className="yubera-news-category-scroll scrollbar-none mb-5 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={ru ? "Категории новостей" : "News categories"}>
           {CATEGORIES.map((item) => (
             <button key={item.id} type="button" aria-pressed={category === item.id} onClick={() => setCategory(item.id)} className={`shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition ${category === item.id ? "border-primary bg-primary text-white" : "border-border bg-card text-muted-foreground hover:border-primary/45"}`}>
               {item[language]}
