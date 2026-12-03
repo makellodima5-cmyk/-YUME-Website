@@ -180,7 +180,7 @@ export function FavoritesCarousel3D({
       </h2>
       <div
         ref={viewportRef}
-        className="yubera-favorites-ring relative mx-auto h-[390px] w-full max-w-[620px] select-none overflow-hidden"
+        className="yubera-favorites-ring relative mx-auto h-[430px] w-full sm:h-[440px] max-w-[620px] select-none overflow-hidden"
         data-testid="favorites-3d-ring"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -193,6 +193,7 @@ export function FavoritesCarousel3D({
           const anime = items[index];
           const position = slot + dragOffset;
           const angle = position * ANGLE_STEP;
+          const visualAngle = angle * (reduceMotion.current ? 0.55 : 1);
           const distance = Math.abs(position);
           const x = Math.sin(angle) * RING_RADIUS;
           const z = (Math.cos(angle) - 1) * RING_RADIUS;
@@ -209,7 +210,7 @@ export function FavoritesCarousel3D({
                 zIndex: 100 - Math.round(distance * 10),
                 opacity,
                 filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none",
-                transform: `translate3d(calc(-50% + ${x.toFixed(1)}px), 0, ${z.toFixed(1)}px) rotateY(${(angle * 180 / Math.PI).toFixed(1)}deg) scale(${scale.toFixed(3)})`,
+                transform: `translate3d(calc(-50% + ${x.toFixed(1)}px), 0, ${z.toFixed(1)}px) rotateY(${(visualAngle * 180 / Math.PI).toFixed(1)}deg) scale(${scale.toFixed(3)})`,
                 transition: isDragging ? "none" : reduceMotion.current ? "transform 80ms ease-out, filter 80ms ease-out, opacity 80ms ease-out" : `transform ${TRANSITION_MS}ms cubic-bezier(.22,.72,.22,1), filter ${TRANSITION_MS}ms ease, opacity ${TRANSITION_MS}ms ease`,
                 transformOrigin: "50% 50%",
                 pointerEvents: distance > 2.8 ? "none" : "auto",
