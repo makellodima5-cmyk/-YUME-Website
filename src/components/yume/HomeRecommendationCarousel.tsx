@@ -29,9 +29,7 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [screenshots, setScreenshots] = useState<Record<string, Screenshot[]>>(() =>
-    Object.fromEntries(items.map((anime) => [anime.id, readCachedScreenshot(anime.id)]).filter(([, value]) => (value as Screenshot[]).length > 0)),
-  );
+  const [screenshots, setScreenshots] = useState<Record<string, Screenshot[]>>({});
   const requestedIds = useRef(new Set<string>());
   const pauseAutoAdvance = useRef(false);
 
@@ -126,8 +124,10 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
               <span className="yubera-home-recommendation-image">
                 {image ? (
                   <img src={toSameOriginShikimoriImage(image)} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" />
-                ) : (
+                ) : Object.prototype.hasOwnProperty.call(screenshots, anime.id) ? (
                   <PosterArt anime={anime} showAgeRating={false} className="h-full w-full" />
+                ) : (
+                  <span aria-hidden="true" className="block h-full w-full animate-pulse bg-[#24232c]" />
                 )}
               </span>
               <span className="yubera-home-recommendation-scrim" />
