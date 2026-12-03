@@ -49,7 +49,7 @@ export class CatalogCoordinator extends DurableObject<CoordinatorEnv>{
       const operationId = typeof input.operationId === "string" ? input.operationId : "";
       const mutation = input.mutation as Record<string, unknown> | undefined;
       const isUpsert = mutation?.type === "upsert";
-      const item = isUpsert ? normalizeMangaImportRecord(mutation.item) : null;
+      const item = mutation && mutation.type === "upsert" ? normalizeMangaImportRecord(mutation.item) : null;
       const isDelete = mutation?.type === "delete" && typeof mutation.id === "string" &&
         /^(mangalib|remanga|comick|mangadex):[A-Za-z0-9_-]{1,100}$/.test(mutation.id);
       if (!/^[A-Za-z0-9_-]{12,80}$/.test(operationId) ||

@@ -45,10 +45,10 @@ function number(value: unknown): number | null {
 }
 function kind(value: unknown): MangaKind {
   const normalized = String(value ?? "").toLowerCase();
-  if (normalized.includes("manhwa") || normalized === "2" || normalized === "korean") return "manhwa";
-  if (normalized.includes("manhua") || normalized === "3" || normalized === "chinese") return "manhua";
-  if (normalized.includes("manga") || normalized === "1" || normalized === "japanese") return "manga";
-  if (normalized.includes("comic") || normalized === "4" || normalized === "5") return "comic";
+  if (normalized.includes("manhwa") || normalized.includes("манхва") || normalized === "2" || normalized === "korean" || normalized === "kr" || normalized === "ko") return "manhwa";
+  if (normalized.includes("manhua") || normalized.includes("маньхуа") || normalized === "3" || normalized === "chinese" || normalized === "cn" || normalized === "zh") return "manhua";
+  if (normalized.includes("manga") || normalized.includes("манга") || normalized === "1" || normalized === "japanese" || normalized === "jp" || normalized === "ja") return "manga";
+  if (normalized.includes("comic") || normalized.includes("комикс") || normalized === "4" || normalized === "5") return "comic";
   return "unknown";
 }
 function pickArray(payload: unknown): unknown[] {
@@ -109,12 +109,25 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
     const type = row.type && typeof row.type === "object" ? (row.type as Record<string, unknown>).label : row.type;
     const authors = list(row.authors ?? row.people ?? row.creators);
     const sourceSlug = slug || (id + "--" + String(row.slug ?? ""));
+    let chapterCount = number(row.chapters_count ?? row.count_chapters ?? row.chapters) ?? 0;
+    let latestChapter: string | null = text(row.last_chapter ?? row.last_chapter_number, 100) || null;
+    if (!chapterCount && sourceSlug) {
+      try {
+        const chapterPayload = await getJson("https://api.cdnlibs.org/api/manga/" + encodeURIComponent(sourceSlug) + "/chapters", {
+          Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1",
+        });
+        const chapterRows = pickArray(chapterPayload);
+        chapterCount = chapterRows.length;
+        const firstChapter = chapterRows[0] && typeof chapterRows[0] === "object" ? chapterRows[0] as Record<string, unknown> : null;
+        latestChapter = latestChapter ?? (firstChapter ? text(firstChapter.chapter ?? firstChapter.number, 100) || null : null);
+      } catch { /* The search response remains usable when the chapter endpoint is temporarily unavailable. */ }
+    }
     const mapped = resultItem("mangalib", externalId, {
       title: row.rus_name ?? row.name ?? row.title, alternatives: [row.eng_name, row.name, row.slug],
       description: row.description, cover: cover.default ?? cover.thumbnail ?? cover.medium ?? row.cover_url,
       year: row.issue_year ?? row.year, kind: type, status: row.status,
-      genres: row.genres, authors, age: row.age_limit, chapters: row.chapters_count ?? row.count_chapters ?? row.chapters,
-      latest: row.last_chapter ?? row.last_chapter_number, url: "https://mangalib.me/" + sourceSlug,
+      genres: row.genres, authors, age: row.age_limit, chapters: chapterCount,
+      latest: latestChapter, url: "https://mangalib.me/" + sourceSlug,
       updated: row.updated_at,
     });
     return mapped ? [mapped] : [];
@@ -151,7 +164,7 @@ async function searchReManga(query: string): Promise<MangaSearchItem[]> {
       description: detail.description, cover: cover.high ?? cover.mid ?? cover.low,
       year: detail.issue_year, kind: type, status: detail.status && typeof detail.status === "object" ? (detail.status as Record<string, unknown>).name : detail.status,
       genres: detail.genres, authors: detail.creators && typeof detail.creators === "object" ? Object.values(detail.creators as Record<string, unknown>).flatMap(value => list(value)) : [],
-      age: detail.age_limit, chapters: chapterCount, latest: branches.map(branch => branch.count_chapters).map(number).filter((v): v is number => v !== null).reduce((a,b)=>Math.max(a,b),0) || null,
+      age: detail.age_limit, chapters: chapterCount, latest: null,
       url: "https://remanga.org/manga/" + dir, updated: detail.uploaded,
     });
   }))).filter((item): item is MangaSearchItem => Boolean(item));
@@ -193,7 +206,7 @@ async function searchMangaDex(query: string): Promise<MangaSearchItem[]> {
     return resultItem("mangadex", id, {
       title: attributes.title && typeof attributes.title === "object" ? (attributes.title as Record<string, unknown>).ru ?? titles[0] : titles[0],
       alternatives: alt, description: attributes.description && typeof attributes.description === "object" ? (attributes.description as Record<string, unknown>).ru : "",
-      cover, year: attributes.year, kind: "manga", status: attributesStatus,
+      cover, year: attributes.year, kind: attributes.originalLanguage ?? "manga", status: attributesStatus,
       genres: Array.isArray(attributes.tags) ? (attributes.tags as Record<string, unknown>[]).flatMap(tag => {
         const tagAttributes = tag.attributes && typeof tag.attributes === "object" ? tag.attributes as Record<string, unknown> : {};
         return tagAttributes.name && typeof tagAttributes.name === "object" ? Object.values(tagAttributes.name as Record<string, unknown>).slice(0, 1) : [];
@@ -220,7 +233,7 @@ async function searchComick(query: string): Promise<MangaSearchItem[]> {
     let chapters: unknown[] = [];
     // The legacy public catalog endpoint exposes chapter metadata by language.
     // Keep only records for which a Russian chapter list can actually be verified.
-    for (const path of ["/comic/" + encodeURIComponent(slug) + "/?lang=ru", "/comic/" + encodeURIComponent(slug) + "/chapters?lang=ru&limit=1"]) {
+    for (const path of ["/comic/" + encodeURIComponent(slug) + "/?lang=ru&limit=1000", "/comic/" + encodeURIComponent(slug) + "/chapters?lang=ru&limit=1000"]) {
       try { chapters = pickArray(await getJson("https://api.comick.dev" + path)); if (chapters.length) break; } catch { /* Try the alternate public route. */ }
     }
     const ruChapters = chapters.filter(chapter => chapter && typeof chapter === "object" &&

@@ -56,7 +56,7 @@ export function normalizeMangaImportRecord(value: unknown): MangaImportRecord | 
       typeof item.title !== "string" || item.title.trim().length < 2 || item.title.length > 300 ||
       typeof item.description !== "string" || item.description.length > 12000 ||
       !isMangaKind(item.kind) || item.language !== "ru" ||
-      !Number.isSafeInteger(item.chapterCount) || (item.chapterCount ?? -1) < 0 ||
+      !Number.isSafeInteger(item.chapterCount) || (item.chapterCount ?? 0) < 1 ||
       !Array.isArray(item.alternativeTitles) || item.alternativeTitles.length > 30 ||
       !Array.isArray(item.genres) || item.genres.length > 40 ||
       !Array.isArray(item.authors) || item.authors.length > 30 ||
