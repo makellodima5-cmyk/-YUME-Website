@@ -47,6 +47,16 @@ beforeEach(() => {
 });
 
 describe("News article navigation", () => {
+  it("refreshes the news feed in place without reloading the document", async () => {
+    const fetchMock = vi.mocked(fetch);
+    render(<YumePreferencesProvider><News animeList={[]} /></YumePreferencesProvider>);
+    expect(await screen.findByRole("button", { name: /Тестовая публикация/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Обновить" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("button", { name: /Тестовая публикация/ })).toBeInTheDocument();
+  });
+
+
   it("opens a Telegram article at the top and leaves back navigation to Telegram", async () => {
     const scrollTo = vi.fn();
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {

@@ -261,18 +261,7 @@ export function HomeExperience({
       <div className="mx-auto w-full max-w-[1120px]">
         <HomeRecommendationCarousel items={recommendations} onSelect={onSelect} />
 
-        {showSupport && (
-        <button type="button" onClick={onSupport} className="group my-3 flex min-h-[78px] w-full items-center gap-3 rounded-[20px] border border-[#744532] bg-gradient-to-r from-[#1d1b21] via-[#28202a] to-[#33201f] px-3.5 py-2.5 text-left shadow-[0_0_18px_rgba(255,100,61,.12)] transition hover:border-[#ff765c]/80 sm:my-4 sm:px-5">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-[#805036]/60 bg-[#33231e] shadow-[0_0_14px_rgba(255,174,73,.22)]">
-            <img src="/images/yubera/YUBERA_Plus_Crown_Simple.webp" alt="" className="h-9 w-9 object-contain" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[16px] font-bold text-white">{ru ? "Поддержка и YUBERA Plus" : "Support and YUBERA Plus"}</span>
-            <span className="mt-0.5 block text-[13px] leading-snug text-white/65">{ru ? "Поддержи проект, оформи подписку и получи эксклюзивные бонусы" : "Support the project, subscribe and get exclusive benefits"}</span>
-          </span>
-          <ChevronRight aria-hidden="true" className="h-6 w-6 shrink-0 text-[#ff6245] transition-transform group-hover:translate-x-0.5" />
-        </button>
-        )}
+
 
         <ContinueWatchingSection animeList={animeList} language={language} />
 
@@ -314,6 +303,19 @@ export function HomeExperience({
           <span className="yubera-home-random-copy"><strong>{ru ? "Случайное аниме" : "Random anime"}</strong><span>{ru ? "Подобрать тайтл" : "Pick a title"}</span></span>
           <ChevronRight className="yubera-home-random-arrow" aria-hidden="true" />
         </button>
+
+        {showSupport && (
+        <button type="button" onClick={onSupport} className="group my-3 flex min-h-[78px] w-full items-center gap-3 rounded-[20px] border border-[#744532] bg-gradient-to-r from-[#1d1b21] via-[#28202a] to-[#33201f] px-3.5 py-2.5 text-left shadow-[0_0_18px_rgba(255,100,61,.12)] transition hover:border-[#ff765c]/80 sm:my-4 sm:px-5">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-[#805036]/60 bg-[#33231e] shadow-[0_0_14px_rgba(255,174,73,.22)]">
+            <img src="/images/yubera/YUBERA_Plus_Crown_Simple.webp" alt="" className="h-9 w-9 object-contain" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-bold text-white">{ru ? "Поддержка и YUBERA Plus" : "Support and YUBERA Plus"}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-white/65">{ru ? "Поддержи проект, оформи подписку и получи эксклюзивные бонусы" : "Support the project, subscribe and get exclusive benefits"}</span>
+          </span>
+          <ChevronRight aria-hidden="true" className="h-6 w-6 shrink-0 text-[#ff6245] transition-transform group-hover:translate-x-0.5" />
+        </button>
+        )}
       </div>
     </main>
   );

@@ -549,7 +549,7 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
           </section>
         ) : panel === "overview" ? (
           <>
-            <h1 className="mb-2 px-1 text-3xl font-bold tracking-tight text-white">{language === "ru" ? "Моё" : "My"}</h1>
+            <h1 className="mb-2 px-1 text-3xl font-bold tracking-tight text-white">{language === "ru" ? "Профиль" : "Profile"}</h1>
             <YuberaProfileHub
               adminUserId={adminUserId}
               animeList={animeList}
