@@ -359,7 +359,7 @@ function Index() {
   const [notificationSearchResults, setNotificationSearchResults] = useState<Array<{id:string;username:string|null;displayName:string}>>([]);
   const [notificationSelectedRecipient, setNotificationSelectedRecipient] = useState<{id:string;username:string|null;displayName:string}|null>(null);
   const [notificationPublishBusy, setNotificationPublishBusy] = useState(false);
-  const [notificationItems, setNotificationItems] = useState<Array<{id:string;publishedAt:string;title:{ru:string;en:string};description:{ru:string;en:string};targetUrl?:string|null;dynamic?:boolean}>>([...USER_NOTIFICATIONS]);
+  const [notificationItems, setNotificationItems] = useState<Array<{id:string;publishedAt:string;title:{ru:string;en:string};description:{ru:string;en:string};targetUrl?:string|null;posterUrl?:string|null;dynamic?:boolean}>>([...USER_NOTIFICATIONS]);
   const [notificationReadIds, setNotificationReadIds] = useState<string[]>([]);
   const [notificationDismissedIds, setNotificationDismissedIds] = useState<string[]>([]);
   const notificationPointerStart = useRef<{ id: string; x: number; y: number; pointerId: number; startOffset: number } | null>(null);
@@ -440,7 +440,7 @@ function Index() {
           ? payload.readIds.filter((id): id is string => typeof id === "string")
           : [];
         if (payload.authenticated === true) {
-          if (Array.isArray(payload.notifications)) setNotificationItems(payload.notifications.filter((item): item is {id:string;publishedAt:string;title:{ru:string;en:string};description:{ru:string;en:string};targetUrl?:string|null;dynamic?:boolean} => Boolean(item && typeof item === "object" && typeof (item as {id?:unknown}).id === "string" && typeof (item as {title?:unknown}).title === "object" && typeof (item as {description?:unknown}).description === "object")));
+          if (Array.isArray(payload.notifications)) setNotificationItems(payload.notifications.filter((item): item is {id:string;publishedAt:string;title:{ru:string;en:string};description:{ru:string;en:string};targetUrl?:string|null;posterUrl?:string|null;dynamic?:boolean} => Boolean(item && typeof item === "object" && typeof (item as {id?:unknown}).id === "string" && typeof (item as {title?:unknown}).title === "object" && typeof (item as {description?:unknown}).description === "object")));
           setNotificationReadIds(ids);
           setNotificationDismissedIds(Array.isArray(payload.dismissedIds) ? payload.dismissedIds.filter((id): id is string => typeof id === "string") : []);
           setNotificationRemoteAccount(true);
@@ -1859,7 +1859,11 @@ function Index() {
                         className="relative z-10 bg-background p-4 sm:p-5"
                       >
                         <button type="button" onClick={() => toggleNotificationExpanded(item.id)} aria-expanded={expanded} className="flex w-full items-start gap-3 text-left">
-                          <div className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Sparkles className="h-5 w-5" /></div>
+                          {item.posterUrl ? (
+                            <img src={item.posterUrl} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} className="aspect-[2/3] w-16 shrink-0 rounded-xl border border-border object-cover sm:w-[76px]" />
+                          ) : (
+                            <div className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Sparkles className="h-5 w-5" /></div>
+                          )}
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <h2 className="font-semibold leading-snug text-foreground">{item.title[language]}</h2>
@@ -1872,8 +1876,8 @@ function Index() {
                         </button>
                         <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
                           <div className="overflow-hidden">
-                            <p className="whitespace-pre-line pl-[52px] pt-3 text-sm leading-relaxed text-foreground/85">{item.description[language]}</p>
-                            {item.targetUrl && <div className="pl-[52px] pt-3"><button type="button" onClick={() => { const target = item.targetUrl; const safeTarget = normalizeNotificationTarget(target); if (safeTarget) window.location.assign(safeTarget); }} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90">{language === "ru" ? "Открыть" : "Open"}</button></div>}
+                            <p className={`whitespace-pre-line pt-3 text-sm leading-relaxed text-foreground/85 ${item.posterUrl ? "pl-[92px] sm:pl-[104px]" : "pl-[52px]"}`}>{item.description[language]}</p>
+                            {item.targetUrl && <div className={`pt-3 ${item.posterUrl ? "pl-[92px] sm:pl-[104px]" : "pl-[52px]"}`}><button type="button" onClick={() => { const target = item.targetUrl; const safeTarget = normalizeNotificationTarget(target); if (safeTarget) window.location.assign(safeTarget); }} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90">{item.id.startsWith("episode-") ? (language === "ru" ? "Перейти к тайтлу" : "Go to title") : (language === "ru" ? "Открыть" : "Open")}</button></div>}
                             <div className="flex justify-end pl-[52px] pt-3">
                               <button type="button" onClick={() => { setNotificationSwipe(null); void dismissNotification(item.id); }} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-red-500/10 hover:text-red-400">
                                 <X className="h-3.5 w-3.5" />{language === "ru" ? "Удалить уведомление" : "Delete notification"}
