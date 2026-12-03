@@ -64,10 +64,48 @@ function pickArray(payload: unknown): unknown[] {
   return [];
 }
 async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
-  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "YUBERA/1.0 (manga catalogue importer)", ...headers }, cache: "no-store", signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error("HTTP " + response.status);
-  const raw = await response.text();
-  if (raw.length > 2_500_000) throw new Error("Ответ источника превышает допустимый размер.");
+  const response = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": "YUBERA/1.0 (manga catalogue importer)", ...headers },
+    cache: "no-store",
+    redirect: "manual",
+    signal: AbortSignal.timeout(10000),
+  });
+  // Provider APIs are fixed allowlisted destinations. Do not follow redirects:
+  // a compromised provider endpoint must not turn this importer into an SSRF proxy.
+  if (!response.ok || response.status >= 300) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error("HTTP " + response.status);
+  }
+
+  const maxBytes = 2_500_000;
+  const contentLength = Number(response.headers.get("Content-Length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error("Ответ источника превышает допустимый размер.");
+  }
+  if (!response.body) throw new Error("Источник вернул пустой ответ.");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let raw = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("Ответ источника превышает допустимый размер.");
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  }
+
   try { return JSON.parse(raw) as unknown; } catch { throw new Error("Источник вернул некорректный JSON."); }
 }
 function resultItem(provider: MangaProvider, externalId: string, input: {
@@ -270,7 +308,14 @@ async function searchProvider(provider: MangaProvider, query: string): Promise<S
 
 export async function handleAdminMangaImport(request: Request): Promise<Response> {
   if (request.method !== "GET" && request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (request.method === "POST" && !sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
+  if (request.method === "POST") {
+    // Apply the limit before authentication as well: otherwise anonymous POSTs
+    // can repeatedly trigger the administrator-session D1 lookup.
+    const limiter = await enforceRateLimit(environment().KODIK_RATE_LIMITER, request, "admin-manga-import");
+    if (limiter === "limited") return json({ error: "Слишком много запросов. Повтори через минуту." }, 429);
+    if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
+    if (!sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
+  }
   if (!await authorized(request)) return json({ isAdmin: false, error: "admin_password_required" }, 403);
   try {
     if (request.method === "GET") {
@@ -285,9 +330,6 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
     if (action === "search") {
       const query = text(body.query, 120);
       if (query.length < 2) return json({ error: "query_too_short" }, 400);
-      const limiter = await enforceRateLimit(environment().KODIK_RATE_LIMITER, request, "admin-manga-search");
-      if (limiter === "limited") return json({ error: "Слишком много поисковых запросов. Повтори через минуту." }, 429);
-      if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
       const state = await readMangaCatalogState();
       const providers: MangaProvider[] = ["mangalib", "remanga", "comick", "mangadex"];
       const results = await Promise.all(providers.map(provider => searchProvider(provider, query)));
