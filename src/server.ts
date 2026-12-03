@@ -259,7 +259,9 @@ export default {
       requestUrl.pathname === "/api/notifications" ||
       requestUrl.pathname === "/api/admin-notifications"
     );
-    if (isProtectedApiMutation) {
+    const isProtectedTelegramOidcCallback =
+      request.method === "GET" && requestUrl.pathname === "/api/telegram/oidc/callback";
+    if (isProtectedApiMutation || isProtectedTelegramOidcCallback) {
       let rateLimitBinding: unknown;
       try {
         const cloudflareBindings = cloudflareEnv as unknown as Record<string, unknown>;
