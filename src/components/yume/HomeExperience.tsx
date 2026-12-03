@@ -81,7 +81,7 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
         const local = localIsCurrent ? latestLocal : localByEpisode.get(entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode)?.sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
         const seasonNumber = localIsCurrent ? latestLocal?.seasonNumber : entry.seasonNumber;
         const episodeNumber = localIsCurrent ? latestLocal?.episode : entry.episode;
-        const duration = entry.durationSeconds ?? local?.durationSeconds ?? null;
+        const duration = localIsCurrent ? latestLocal?.durationSeconds ?? entry.durationSeconds ?? null : entry.durationSeconds ?? local?.durationSeconds ?? null;
         const position = localIsCurrent ? latestLocal?.positionSeconds ?? entry.positionSeconds : entry.positionSeconds || local?.positionSeconds || 0;
         return {
           ...entry,
