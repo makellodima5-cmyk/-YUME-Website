@@ -1759,7 +1759,25 @@ function Index() {
           onSelect={select}
           onSeeAll={setView}
           onOpenCollection={openCollection}
-          onSupport={() => setView("support")}
+          onSupport={() => {
+            if (getTelegramWebApp()?.initData) {
+              setView("support");
+              return;
+            }
+            void fetch("/api/telegram/bot-link", { credentials: "same-origin", cache: "force-cache" })
+              .then(async (response) => {
+                const payload = await response.json().catch(() => ({})) as { url?: string };
+                if (!response.ok || !payload.url || !/^https:\/\/t\.me\/[A-Za-z0-9_]+\?start=support$/.test(payload.url)) {
+                  throw new Error("Telegram link unavailable");
+                }
+                window.location.assign(payload.url);
+              })
+              .catch(() => {
+                window.alert(language === "ru"
+                  ? "Не удалось открыть Telegram. Попробуйте ещё раз позже."
+                  : "Could not open Telegram. Please try again later.");
+              });
+          }}
           onRandomAnime={openRandomAnime}
           showSupport={true}
         />
