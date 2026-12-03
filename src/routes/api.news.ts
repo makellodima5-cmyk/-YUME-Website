@@ -88,14 +88,19 @@ function youtubeVideoId(value: string | null | undefined): string | null {
 function extractNewsImages(html: string): Array<{ url: string; alt: string }> {
   const images: Array<{ url: string; alt: string }> = [];
   const seen = new Set<string>();
-  const add = (rawUrl: string | undefined, alt = "") => {
+  const add = (rawUrl: string | undefined, alt = "", requireImagePath = false) => {
     const url = safeHttpUrl(rawUrl);
     if (!url || seen.has(url)) return;
+    try {
+      const parsed = new URL(url);
+      if (parsed.hostname === "img.youtube.com" || parsed.hostname === "i.ytimg.com") return;
+      if (requireImagePath && !/\.(?:avif|gif|jpe?g|png|webp)$/i.test(parsed.pathname)) return;
+    } catch { return; }
     seen.add(url);
     images.push({ url, alt: alt.slice(0, 240) });
   };
-  // Shikimori's full-size image is the anchor URL; the nested IMG is often only a preview.
-  for (const match of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>[\s\S]{0,1200}?<img\b[^>]*src\s*=\s*["']([^"']+)["'][^>]*>/gi)) add(match[1]);
+  // Shikimori's full-size image is the anchor URL; video preview links are deliberately excluded.
+  for (const match of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>[\s\S]{0,1200}?<img\b[^>]*src\s*=\s*["']([^"']+)["'][^>]*>/gi)) add(match[1], "", true);
   for (const match of html.matchAll(/<img\b[^>]*src\s*=\s*["']([^"']+)["'][^>]*>/gi)) add(match[1]);
   return images.slice(0, 20);
 }
