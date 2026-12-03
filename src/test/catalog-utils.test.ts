@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANIME, COLLECTIONS } from "@/data/anime";
+import { ANIME, COLLECTIONS, normalizeAnimeAgeRating } from "@/data/anime";
 import { EMPTY_CATALOG_FILTERS, type CatalogFiltersValue } from "@/components/yume/CatalogFilters";
 import { filterAndSortCatalog, getCatalogPageCount, getCollectionAnime, matchesCollectionGenres, paginateCatalog } from "@/data/catalog-utils";
 import type { Language } from "@/data/preferences";
@@ -129,8 +129,9 @@ describe("collection catalogue pages", () => {
 
 describe("catalog age rating normalization", () => {
   it("treats legacy unrestricted labels as 0+ for filtering", () => {
-    const unrestricted = { ...anime("legacy"), ageRating: "Без ограничений" };
+    const unrestricted = { ...ANIME[0]!, id: "legacy", ageRating: "Без ограничений" };
     const filters = { ...EMPTY_CATALOG_FILTERS, ageRating: "0+" };
-    expect(filterAndSortCatalog([unrestricted], "", filters, "rating", "ru", (genre) => genre)).toEqual([unrestricted]);
+    expect(normalizeAnimeAgeRating(unrestricted).ageRating).toBe("0+");
+    expect(filterAndSortCatalog([unrestricted], "", filters, "rating", "ru", translateGenre)).toEqual([unrestricted]);
   });
 });
