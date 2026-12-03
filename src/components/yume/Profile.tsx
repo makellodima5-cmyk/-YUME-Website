@@ -34,6 +34,7 @@ import { getShikimoriAnimes } from "@/data/shikimori";
 import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import { YuberaProfileHub } from "./YuberaProfileHub";
+import { FavoritesCarousel3D } from "./FavoritesCarousel3D";
 import { getTelegramWebApp, telegramHapticImpact } from "@/lib/telegram-mini-app";
 import { Grid } from "./Sections";
 import { PLAYBACK_PROGRESS_UPDATED_EVENT, readPlaybackProgress } from "@/data/playback-progress";
@@ -80,7 +81,7 @@ type Props = {
 
 export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overview", isAdmin = false, onAdmin, telegramMiniApp = false, onBack, adminUserId = null }: Props) {
   const { t, language, theme, setTheme, setLanguage } = useYumePreferences();
-  const [panel, setPanel] = useState<ProfilePanel>(initialPanel);
+  const [panel, setPanel] = useState<ProfilePanel>(initialPanel === "favorites" || initialPanel === "yubera" ? "overview" : initialPanel);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
 
   useEffect(() => {
@@ -121,7 +122,7 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
       window.removeEventListener("storage", syncLocalHistory);
     };
   }, []);
-  useEffect(() => setPanel(initialPanel === "yubera" ? "overview" : initialPanel), [initialPanel]);
+  useEffect(() => setPanel(initialPanel === "favorites" || initialPanel === "yubera" ? "overview" : initialPanel), [initialPanel]);
   useEffect(() => {
     if (panel !== "support") return;
 
@@ -554,6 +555,17 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
           </section>
         ) : panel === "overview" ? (
           <>
+            <h1 className="mb-2 px-1 text-3xl font-bold tracking-tight text-white">{language === "ru" ? "Моё" : "My"}</h1>
+            {profileHubScreen === "home" && (
+              <FavoritesCarousel3D
+                items={favorites}
+                onSelect={onSelect}
+                onRemove={(anime) => toggleSavedAnimeId(FAVORITES_STORAGE_KEY, anime.id)}
+                loading={savedAnimeLoading}
+                loadError={savedAnimeLoadError}
+                unresolvedCount={unresolvedFavoriteCount}
+              />
+            )}
             <YuberaProfileHub
               adminUserId={adminUserId}
               animeList={animeList}
@@ -644,21 +656,14 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
             </div>
 
             {panel === "favorites" && (
-              <>
-                {favorites.length
-                  ? <Grid items={favorites} onSelect={onSelect} empty={t("profile.emptyFavoritesTitle")} onRemove={(anime) => toggleSavedAnimeId(FAVORITES_STORAGE_KEY, anime.id)} removeLabel={language === "ru" ? "Убрать из избранного" : "Remove from favorites"} />
-                  : favoriteIds.length > 0
-                    ? <div className="rounded-2xl border border-dashed border-border bg-card/40 px-5 py-8 text-center">
-                        <p className="text-sm leading-relaxed text-muted-foreground">
-                          {savedAnimeLoading ? t("profile.savedItemsLoading") : savedAnimeLoadError ? t("profile.savedItemsError") : t("profile.savedItemsUnavailable")}
-                        </p>
-                        <button type="button" onClick={onCatalog} className="mt-4 rounded-full bg-neon px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-neon transition hover:brightness-110">
-                          {t("profile.goCatalog")}
-                        </button>
-                      </div>
-                    : emptyLibrary(t("profile.emptyFavoritesTitle"), t("profile.emptyFavoritesDescription"))}
-                {savedItemsNotice(unresolvedFavoriteCount)}
-              </>
+              <FavoritesCarousel3D
+                items={favorites}
+                onSelect={onSelect}
+                onRemove={(anime) => toggleSavedAnimeId(FAVORITES_STORAGE_KEY, anime.id)}
+                loading={savedAnimeLoading}
+                loadError={savedAnimeLoadError}
+                unresolvedCount={unresolvedFavoriteCount}
+              />
             )}
 
             {panel === "watchlist" && (
