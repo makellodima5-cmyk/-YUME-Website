@@ -42,7 +42,9 @@ const BEARER_PATTERN = /^Bearer ([A-Za-z0-9_-]{30,60})$/;
 
 
 const PUBLIC_RATING_MIN_VOTES = 25;
-const PUBLIC_RATING_CACHE_TTL_MS = 30_000;
+const PUBLIC_RATING_CACHE_TTL_MS = 5 * 60 * 1000;
+const PUBLIC_RATING_QUERY_BATCH_SIZE = 80;
+const PUBLIC_RATING_QUERY_CONCURRENCY = 6;
 const publicRatingCache = new Map<string, { rating: number | null; expiresAt: number }>();
 
 /**
@@ -71,42 +73,46 @@ export async function applyPublicAnimeRatings(items: readonly Anime[]): Promise<
     const db = database(environment());
     if (db) {
       try {
-        for (let offset = 0; offset < missingIds.length; offset += 80) {
-          // Keep the IN-list plus its vote-threshold binding comfortably below
-          // the effective D1 bind-variable ceiling in production.
-          const batch = missingIds.slice(offset, offset + 80);
-          const placeholders = batch.map(() => "?").join(", ");
-          const query = await db.prepare(
-            "SELECT anime_id, rating_sum, vote_count FROM yume_anime_rating_summary " +
-            "WHERE vote_count >= ? AND anime_id IN (" + placeholders + ")",
-          ).bind(PUBLIC_RATING_MIN_VOTES, ...batch).all<{
-            anime_id: string;
-            rating_sum: number;
-            vote_count: number;
-          }>();
-          const found = new Map<string, number>();
-          for (const row of query.results) {
-            const voteCount = Number(row.vote_count);
-            const ratingSum = Number(row.rating_sum);
-            if (Number.isSafeInteger(voteCount) && voteCount >= PUBLIC_RATING_MIN_VOTES &&
-                Number.isSafeInteger(ratingSum) && ratingSum >= voteCount && ratingSum <= voteCount * 10) {
-              found.set(row.anime_id, Math.round((ratingSum / voteCount) * 10) / 10);
+        const batches: string[][] = [];
+        for (let offset = 0; offset < missingIds.length; offset += PUBLIC_RATING_QUERY_BATCH_SIZE) {
+          batches.push(missingIds.slice(offset, offset + PUBLIC_RATING_QUERY_BATCH_SIZE));
+        }
+        // Keep D1 requests bounded, but do not await every batch serially:
+        // a large catalogue otherwise incurs dozens of network round-trips in sequence.
+        for (let offset = 0; offset < batches.length; offset += PUBLIC_RATING_QUERY_CONCURRENCY) {
+          const group = batches.slice(offset, offset + PUBLIC_RATING_QUERY_CONCURRENCY);
+          await Promise.all(group.map(async (batch) => {
+            const placeholders = batch.map(() => "?").join(", ");
+            const query = await db.prepare(
+              "SELECT anime_id, rating_sum, vote_count FROM yume_anime_rating_summary " +
+              "WHERE vote_count >= ? AND anime_id IN (" + placeholders + ")",
+            ).bind(PUBLIC_RATING_MIN_VOTES, ...batch).all<{
+              anime_id: string;
+              rating_sum: number;
+              vote_count: number;
+            }>();
+            const found = new Map<string, number>();
+            for (const row of query.results) {
+              const voteCount = Number(row.vote_count);
+              const ratingSum = Number(row.rating_sum);
+              if (Number.isSafeInteger(voteCount) && voteCount >= PUBLIC_RATING_MIN_VOTES &&
+                  Number.isSafeInteger(ratingSum) && ratingSum >= voteCount && ratingSum <= voteCount * 10) {
+                found.set(row.anime_id, Math.round((ratingSum / voteCount) * 10) / 10);
+              }
             }
-          }
-          for (const animeId of batch) {
-            publicRatingCache.set(animeId, {
-              rating: found.get(animeId) ?? null,
-              expiresAt: Date.now() + PUBLIC_RATING_CACHE_TTL_MS,
-            });
-          }
-          if (query.meta) {
-            console.debug("[YUBERA][ANIME_RATINGS][D1]", {
-              operation: "read_public_rating_batch",
-              requested: batch.length,
-              rowsRead: query.meta.rows_read ?? null,
-              rowsWritten: query.meta.rows_written ?? 0,
-            });
-          }
+            const expiresAt = Date.now() + PUBLIC_RATING_CACHE_TTL_MS;
+            for (const animeId of batch) {
+              publicRatingCache.set(animeId, { rating: found.get(animeId) ?? null, expiresAt });
+            }
+            if (query.meta) {
+              console.debug("[YUBERA][ANIME_RATINGS][D1]", {
+                operation: "read_public_rating_batch",
+                requested: batch.length,
+                rowsRead: query.meta.rows_read ?? null,
+                rowsWritten: query.meta.rows_written ?? 0,
+              });
+            }
+          }));
         }
       } catch (error) {
         console.error("[YUBERA][ANIME_RATINGS] Public rating overlay unavailable; retaining catalogue scores.", error);
