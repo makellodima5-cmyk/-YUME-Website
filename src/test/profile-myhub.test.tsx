@@ -483,7 +483,7 @@ describe("YUBERA profile navigation and public profile", () => {
       <Profile initialPanel="favorites" animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} telegramMiniApp />,
     ));
     expect(await screen.findByRole("heading", { name: "Моё" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Избранное" })).toBeInTheDocument();
+    expect(screen.queryByTestId("favorites-3d-ring")).not.toBeInTheDocument();
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
   });
 
