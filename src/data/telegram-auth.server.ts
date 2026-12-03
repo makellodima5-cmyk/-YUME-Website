@@ -984,12 +984,13 @@ export async function handleContinueWatching(request: Request): Promise<Response
     const nextSeason = input.nextSeason === null || input.nextSeason === undefined ? null : input.nextSeason;
     if ((nextEpisode !== null && (typeof nextEpisode !== "number" || !Number.isInteger(nextEpisode) || nextEpisode < 1 || nextEpisode > 10_000)) ||
         (nextSeason !== null && (typeof nextSeason !== "number" || !Number.isInteger(nextSeason) || nextSeason < 1 || nextSeason > 100))) return jsonResponse({ error: "invalid_next_episode" }, 400);
-    const effectiveCompleted = input.completed === true || (typeof durationSeconds === "number" && positionSeconds / durationSeconds >= 0.95);
+    // Completion is accepted only from the player's explicit ended event.
+    // A timeupdate near the duration is not reliable during iframe initialization.
     const payload = {
       title: input.title.trim().slice(0, 240),
       posterUrl: typeof input.posterUrl === "string" && /^https?:\/\//i.test(input.posterUrl) ? input.posterUrl.slice(0, 2048) : null,
       seasonNumber, episode: episodeNumber, positionSeconds, durationSeconds: durationSeconds ?? null,
-      completed: effectiveCompleted,
+      completed: input.completed === true,
       translationId: typeof input.translationId === "string" ? input.translationId.slice(0, 120) : "",
       translationTitle: typeof input.translationTitle === "string" ? input.translationTitle.slice(0, 160) : "",
       nextSeason, nextEpisode,
