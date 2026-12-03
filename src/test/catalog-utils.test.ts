@@ -125,3 +125,12 @@ describe("collection catalogue pages", () => {
     },
   );
 });
+
+
+describe("catalog age rating normalization", () => {
+  it("treats legacy unrestricted labels as 0+ for filtering", () => {
+    const unrestricted = { ...anime("legacy"), ageRating: "Без ограничений" };
+    const filters = { ...EMPTY_CATALOG_FILTERS, ageRating: "0+" };
+    expect(filterAndSortCatalog([unrestricted], "", filters, "rating", "ru", (genre) => genre)).toEqual([unrestricted]);
+  });
+});
