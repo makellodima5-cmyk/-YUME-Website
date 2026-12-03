@@ -247,7 +247,7 @@ export default {
     const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method);
     const isProtectedApiMutation = isMutation && (
       (requestUrl.pathname.startsWith("/api/telegram/") && requestUrl.pathname !== "/api/telegram/webhook") ||
-      requestUrl.pathname.startsWith("/api/admin/") ||
+      (requestUrl.pathname.startsWith("/api/admin/") && requestUrl.pathname !== "/api/admin/catalog-import") ||
       requestUrl.pathname === "/api/anime-subscriptions" ||
       requestUrl.pathname === "/api/anime-comments" ||
       requestUrl.pathname === "/api/notifications" ||
