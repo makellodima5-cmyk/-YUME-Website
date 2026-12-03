@@ -49,6 +49,12 @@ describe("Kodik iframe playback messages", () => {
     expect(source).toContain("event.source !== playerFrame.contentWindow");
   });
   
+  it("does not infer completion from an iframe's startup timeupdate", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/routes/anime.$animeId.tsx"), "utf8");
+    expect(source).toContain("let playbackProgressObserved = false");
+    expect(source).toContain("if (reachedCompletionThreshold && !playbackProgressObserved) return;");
+    expect(source).toContain("const completed = reachedCompletionThreshold && playbackProgressObserved");
+  });
   it("restores the player from Continue Watching links and persists the actual season in history", () => {
     const source = readFileSync(resolve(process.cwd(), "src/routes/anime.$animeId.tsx"), "utf8");
     expect(source).toContain('params.get("watch") === "1"');
