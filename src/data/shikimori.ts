@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { readShikimoriSharedCache, writeShikimoriSharedCache } from "@/data/shikimori-kv-cache.server";
-import type { Anime } from "@/data/anime";
+import { normalizeAnimeAgeRating, type Anime } from "@/data/anime";
 import { isNewRelease } from "@/data/anime-sections";
 import { getR2Catalog, readCatalogState, getR2Screenshots } from "@/data/catalog-r2.server";
 import { selectRelatedAnime, mergeLiveAnimeDetails, isUpcomingEpisodeDate } from "@/data/catalog-details";
@@ -645,9 +645,10 @@ export const getShikimoriAnimeDetails = createServerFn({ method: "GET" })
       console.error("[YUME] Failed to load anime details from R2:", error);
       return { ...empty, apiError: "Каталог временно недоступен." };
     }
-    const stored = state.items.find((item) => item.id === data.animeId);
-    if (!stored) return empty;
-    const related = selectRelatedAnime(stored, state.items);
+    const storedRecord = state.items.find((item) => item.id === data.animeId);
+    if (!storedRecord) return empty;
+    const stored = normalizeAnimeAgeRating(storedRecord);
+    const related = selectRelatedAnime(stored, state.items.map(normalizeAnimeAgeRating));
     let anime = stored;
     let apiError: string | null = null;
     try {
