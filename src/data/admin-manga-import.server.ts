@@ -308,15 +308,15 @@ async function searchProvider(provider: MangaProvider, query: string): Promise<S
 
 export async function handleAdminMangaImport(request: Request): Promise<Response> {
   if (request.method !== "GET" && request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (request.method === "POST" && !sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
-  if (!await authorized(request)) return json({ isAdmin: false, error: "admin_password_required" }, 403);
   if (request.method === "POST") {
-    // Protect every admin mutation, not only provider search. Import and delete
-    // also write to R2/DO and must not be available as an unbounded operation.
+    // Apply the limit before authentication as well: otherwise anonymous POSTs
+    // can repeatedly trigger the administrator-session D1 lookup.
     const limiter = await enforceRateLimit(environment().KODIK_RATE_LIMITER, request, "admin-manga-import");
     if (limiter === "limited") return json({ error: "Слишком много запросов. Повтори через минуту." }, 429);
     if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
+    if (!sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
   }
+  if (!await authorized(request)) return json({ isAdmin: false, error: "admin_password_required" }, 403);
   try {
     if (request.method === "GET") {
       const state = await readMangaCatalogState();
