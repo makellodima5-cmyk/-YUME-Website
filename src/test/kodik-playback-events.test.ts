@@ -48,4 +48,12 @@ describe("Kodik iframe playback messages", () => {
     const source = readFileSync(resolve(process.cwd(), "src/routes/anime.$animeId.tsx"), "utf8");
     expect(source).toContain("event.source !== playerFrame.contentWindow");
   });
+  
+  it("restores the player from Continue Watching links and persists the actual season in history", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/routes/anime.$animeId.tsx"), "utf8");
+    expect(source).toContain('params.get("watch") === "1"');
+    expect(source).toContain('playerSectionRef.current?.scrollIntoView');
+    expect(source).toContain('seasonNumber: kodikSeason');
+  });
+
 });
