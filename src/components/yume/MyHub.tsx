@@ -5,8 +5,9 @@ import type { View } from "./Header";
 import { useYumePreferences, displayAnimeTitle } from "@/data/preferences";
 import { SectionBanner } from "./Sections";
 import { PosterArt } from "./Poster";
+import { FavoritesCarousel3D } from "./FavoritesCarousel3D";
 import { getShikimoriAnimes } from "@/data/shikimori";
-import { FAVORITES_STORAGE_KEY, PROFILE_UPDATED_EVENT, readSavedAnimeIds, WATCHLIST_STORAGE_KEY } from "@/data/profile-storage";
+import { FAVORITES_STORAGE_KEY, PROFILE_UPDATED_EVENT, readSavedAnimeIds, toggleSavedAnimeId, WATCHLIST_STORAGE_KEY } from "@/data/profile-storage";
 
 type Props = { animeList: Anime[]; onNavigate: (view: View) => void; onSelect: (anime: Anime) => void; showNotifications?: boolean; unreadNotificationCount?: number };
 const PREVIEW_KEY = "yubera-my-preview-v1";
@@ -53,6 +54,8 @@ export function MyHub({ animeList, onNavigate, onSelect, showNotifications = fal
   const [watchPreviewIds, setWatchPreviewIds] = useState<string[]>([]);
   const [historyPreviewIds, setHistoryPreviewIds] = useState<string[]>([]);
   const [resolvedAnime, setResolvedAnime] = useState<Anime[]>([]);
+  const [savedAnimeLoading, setSavedAnimeLoading] = useState(false);
+  const [savedAnimeLoadError, setSavedAnimeLoadError] = useState(false);
   
   useEffect(() => {
     const sync = () => {
@@ -104,8 +107,13 @@ export function MyHub({ animeList, onNavigate, onSelect, showNotifications = fal
   const missingIds = useMemo(() => previewUnion.filter(id => !byId.has(id)), [previewUnion, byId]);
 
   useEffect(() => {
-    if (!missingIds.length) return;
+    if (!missingIds.length) {
+      setSavedAnimeLoading(false);
+      return;
+    }
     let cancelled = false;
+    setSavedAnimeLoading(true);
+    setSavedAnimeLoadError(false);
     const chunks: string[][] = [];
     for (let index = 0; index < missingIds.length; index += 35) chunks.push(missingIds.slice(index, index + 35));
     Promise.all(chunks.map(ids => getShikimoriAnimes({ data: { ids: ids.join(","), limit: ids.length, order: "ranked" } })))
@@ -117,8 +125,14 @@ export function MyHub({ animeList, onNavigate, onSelect, showNotifications = fal
           for (const anime of fetched) merged.set(anime.id, anime);
           return Array.from(merged.values());
         });
+        setSavedAnimeLoadError(results.some(result => Boolean(result.error)));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setSavedAnimeLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setSavedAnimeLoading(false);
+      });
     return () => { cancelled = true; };
   }, [missingIds]);
 
@@ -137,11 +151,14 @@ export function MyHub({ animeList, onNavigate, onSelect, showNotifications = fal
 
   return <main id="main-content" className="yubera-with-bottom-nav mx-auto w-full max-w-[820px] px-3 pb-8 pt-[78px] sm:px-4">
     <SectionBanner title={ru ? "Моё" : "My library"} subtitle={ru ? "Ваше персональное пространство" : "Your personal anime space"} />
-    <section className="mt-7">
-      <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-3 text-xl font-extrabold"><span className="h-9 w-1.5 rounded-full bg-primary" />{ru ? "Избранное" : "Favorites"}</h2><button type="button" onClick={() => onNavigate("favorites")} className="inline-flex items-center gap-1 text-sm font-semibold text-primary">{ru ? "Все" : "All"} <ChevronRight className="h-4 w-4" /></button></div>
-      {uniqueFavoriteIds.length === 0 ? <div className="rounded-2xl border border-dashed border-border bg-card/40 px-4 py-5 text-sm text-muted-foreground">{ru ? "Здесь пока пусто. Добавьте аниме в избранное из каталога." : "Nothing here yet. Add anime to Favorites from the catalog."}</div> :
-        <div className="scrollbar-none flex gap-3 overflow-x-auto pb-2">{favorites.slice(0, 8).map(anime => <button key={anime.id} type="button" onClick={() => onSelect(anime)} className="w-[104px] shrink-0 text-left"><PosterArt anime={anime} className="aspect-[2/3] w-full rounded-[16px] border border-border" /><span className="mt-2 block line-clamp-2 min-h-8 text-[12px] leading-snug">{displayAnimeTitle(anime, language)}</span></button>)}</div>}
-    </section>
+    <FavoritesCarousel3D
+      items={favorites}
+      onSelect={onSelect}
+      onRemove={(anime) => toggleSavedAnimeId(FAVORITES_STORAGE_KEY, anime.id)}
+      loading={savedAnimeLoading}
+      loadError={savedAnimeLoadError}
+      unresolvedCount={Math.max(0, uniqueFavoriteIds.length - favorites.length)}
+    />
     <div className="mt-5 grid gap-3">
       {showNotifications && (
         <button type="button" onClick={() => onNavigate("notifications")} className="flex min-h-[88px] w-full items-center gap-3 rounded-[22px] border border-border bg-card/90 px-4 py-4 text-left shadow-sm transition hover:border-primary/40">
