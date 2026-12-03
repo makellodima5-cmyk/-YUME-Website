@@ -911,6 +911,31 @@ export async function handleContinueWatching(request: Request): Promise<Response
     const userId = await authenticatedTelegramUserId(request, db, secret);
     if (!userId) return jsonResponse({ authenticated: false, error: "authentication_required" }, 401);
     if (request.method === "GET") {
+      // Existing viewing history predates Continue Watching. Recover only confirmed,
+      // unfinished episode progress; legacy history does not contain a voiceover ID.
+      // INSERT OR IGNORE preserves explicit hidden states and all newer progress rows.
+      await db.prepare(`
+        INSERT OR IGNORE INTO yume_continue_watching
+          (user_id, anime_id, payload_json, hidden, updated_at_epoch_ms)
+        SELECT user_id, anime_id,
+          json_object(
+            'title', '',
+            'seasonNumber', COALESCE(season_number, 1),
+            'episode', episode_number,
+            'positionSeconds', MAX(0, position_millis / 1000.0),
+            'durationSeconds', CASE WHEN duration_millis > 0 THEN duration_millis / 1000.0 ELSE NULL END,
+            'completed', 0,
+            'translationId', '',
+            'translationTitle', ''
+          ),
+          0,
+          COALESCE(progress_updated_at_epoch_ms, CAST(strftime('%s', viewed_at) AS INTEGER) * 1000)
+        FROM yume_view_history
+        WHERE user_id = ?
+          AND episode_number IS NOT NULL
+          AND position_millis >= 5000
+          AND (duration_millis <= 0 OR position_millis < duration_millis * 0.95)
+      `).bind(userId).run();
       const rows = await db.prepare("SELECT anime_id AS animeId, payload_json AS payloadJson, updated_at_epoch_ms AS updatedAtEpochMillis FROM yume_continue_watching WHERE user_id = ? AND hidden = 0 ORDER BY updated_at_epoch_ms DESC")
         .bind(userId).all<{ animeId: string; payloadJson: string; updatedAtEpochMillis: number }>();
       const items = rows.results.flatMap((row) => {

@@ -50,30 +50,39 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
   const [items, setItems] = useState<PlaybackProgressEntry[]>([]);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [remote, setRemote] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    const localItems = () => {
+    const localItems = (): PlaybackProgressEntry[] => {
       const hidden = new Set(readContinueWatchingHiddenIds());
       const latest = new Map<string, PlaybackProgressEntry>();
       for (const entry of readPlaybackProgress()) {
         const previous = latest.get(entry.animeId);
         if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latest.set(entry.animeId, entry);
       }
-      setItems([...latest.values()].filter((entry) => !hidden.has(entry.animeId) && (!entry.completed || Boolean(entry.nextEpisode))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
+      return [...latest.values()].filter((entry) => !hidden.has(entry.animeId) && (!entry.completed || Boolean(entry.nextEpisode))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
     };
-    localItems();
+    setLoaded(false);
+    setRemote(false);
     fetch("/api/continue-watching", { credentials: "same-origin", cache: "no-store" }).then(async (response) => {
-      if (!response.ok) return;
       const payload = await response.json().catch(() => ({})) as { authenticated?: boolean; items?: PlaybackProgressEntry[] };
-      if (cancelled || payload.authenticated !== true || !Array.isArray(payload.items)) return;
-      setRemote(true);
-      setItems(payload.items.filter((entry) => !entry.completed || Boolean(entry.nextEpisode)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
-    }).catch(() => undefined);
+      if (cancelled) return;
+      if (response.ok && payload.authenticated === true && Array.isArray(payload.items)) {
+        setRemote(true);
+        setItems(payload.items.filter((entry) => !entry.completed || Boolean(entry.nextEpisode)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
+      } else {
+        setItems(localItems());
+      }
+    }).catch(() => {
+      if (!cancelled) setItems(localItems());
+    }).finally(() => {
+      if (!cancelled) setLoaded(true);
+    });
     return () => { cancelled = true; };
   }, [animeList]);
   useEffect(() => {
     const refresh = () => {
-      if (remote) return;
+      if (remote || !loaded) return;
       const hidden = new Set(readContinueWatchingHiddenIds());
       const latest = new Map<string, PlaybackProgressEntry>();
       for (const entry of readPlaybackProgress()) {
@@ -85,7 +94,7 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
     window.addEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refresh);
     window.addEventListener("storage", refresh);
     return () => { window.removeEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refresh); window.removeEventListener("storage", refresh); };
-  }, [remote]);
+  }, [remote, loaded]);
   const hide = (animeId: string) => {
     if (remote) {
       void fetch("/api/continue-watching", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "hide", animeId }) }).then((response) => {
