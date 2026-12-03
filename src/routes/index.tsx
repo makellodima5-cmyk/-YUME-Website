@@ -10,6 +10,7 @@ import { RandomAnimeScreen } from "@/components/yume/RandomAnimeScreen";
 import { SupportPage } from "@/components/yume/SupportPage";
 import { YuberaPlusAdminPanel } from "@/components/yume/YuberaPlusAdminPanel";
 import { CatalogPosterRefreshPanel } from "@/components/yume/CatalogPosterRefreshPanel";
+import { MangaImportAdminPanel } from "@/components/yume/MangaImportAdminPanel";
 import { AuthPage } from "@/components/yume/AuthPage";
 import { CollectionsGrid, Grid, SectionBanner } from "@/components/yume/Sections";
 import { CatalogFilters, EMPTY_CATALOG_FILTERS, type CatalogFiltersValue } from "@/components/yume/CatalogFilters";
@@ -2294,6 +2295,7 @@ function Index() {
                   </button>
                 </form>
               </details>
+              <MangaImportAdminPanel language={language} />
               <details open={expandedAdminSections.import} onToggle={event => { const isOpen = event.currentTarget.open; setExpandedAdminSections(current => current.import === isOpen ? current : {...current, import: isOpen}); }} className="group mb-3 overflow-hidden rounded-2xl border border-[#FF5A3D] bg-[#101116] shadow-[0_0_18px_rgba(157,64,245,0.10)]" aria-label={language === "ru" ? "Пополнение каталога" : "Catalog import"} id="admin-import">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 hover:bg-card/80 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-2.5"><Download className="h-5 w-5 shrink-0 text-[#FF764F]" /><span className="min-w-0"><span className="block font-semibold text-[#F6F4F5]">{language === "ru" ? "Пополнение каталога из Shikimori и Kodik" : "Import catalogue from Shikimori and Kodik"}</span><span className="mt-0.5 block text-xs text-muted-foreground">{language === "ru" ? "Добавлено " : "Added "}{adminImport.added} / {adminImport.target} · {language === "ru" ? "страница " : "page "}{adminImport.cursor}</span></span></span>

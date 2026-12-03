@@ -3,6 +3,7 @@ import { applyCatalogMutation, CATALOG_CURRENT_KEY, CATALOG_REVISION_PREFIX, emp
 import { deleteCatalogSnapshotCacheRevision, pruneCatalogSnapshotCache, publishCatalogSnapshotCachePointer, readCatalogAdminCachePointer, readCatalogCachePointer, writeCatalogAdminSnapshotCache } from "@/data/catalog-kv-cache.shared";
 import type { Anime } from "@/data/anime";
 import { isHomeFeaturedEligible } from "@/data/home-featured.shared";
+import { MANGA_CATALOG_KEY, emptyMangaCatalogState, normalizeMangaImportRecord, type MangaCatalogState } from "@/data/manga-catalog.shared";
 
 type CoordinatorEnv = { CATALOG_BUCKET:R2Bucket; YUME_DB:D1Database; YUME_CATALOG_CACHE:KVNamespace };
 type Env = { CATALOG_COORDINATOR:DurableObjectNamespace<CatalogCoordinator> };
@@ -28,6 +29,70 @@ export class CatalogCoordinator extends DurableObject<CoordinatorEnv>{
   constructor(ctx:DurableObjectState,env:CoordinatorEnv){super(ctx,env);}
 
   async fetch(request:Request):Promise<Response>{
+    const pathname = new URL(request.url).pathname;
+    if (request.method === "GET" && pathname === "/internal/v1/manga-state") {
+      const object = await this.env.CATALOG_BUCKET.get(MANGA_CATALOG_KEY);
+      if (!object) return Response.json(emptyMangaCatalogState());
+      try {
+        const state = await object.json<MangaCatalogState>();
+        if (state.schemaVersion !== 1 || !Number.isSafeInteger(state.revision) || !Array.isArray(state.items)) {
+          return Response.json({ error: "invalid_manga_catalog_state" }, { status: 503 });
+        }
+        return Response.json(state, { headers: { "Cache-Control": "private, no-store" } });
+      } catch {
+        return Response.json({ error: "invalid_manga_catalog_state" }, { status: 503 });
+      }
+    }
+    if (request.method === "POST" && pathname === "/internal/v1/manga-mutate") {
+      let input: { operationId?: unknown; mutation?: unknown };
+      try { input = await request.json() as typeof input; } catch { return Response.json({ error: "invalid_json" }, { status: 400 }); }
+      const operationId = typeof input.operationId === "string" ? input.operationId : "";
+      const mutation = input.mutation as Record<string, unknown> | undefined;
+      const isUpsert = mutation?.type === "upsert";
+      const item = isUpsert ? normalizeMangaImportRecord(mutation.item) : null;
+      const isDelete = mutation?.type === "delete" && typeof mutation.id === "string" &&
+        /^(mangalib|remanga|comick|mangadex):[A-Za-z0-9_-]{1,100}$/.test(mutation.id);
+      if (!/^[A-Za-z0-9_-]{12,80}$/.test(operationId) ||
+          !(isUpsert && item && item.language === "ru" && item.chapterCount > 0) && !isDelete) {
+        return Response.json({ error: "invalid_manga_mutation" }, { status: 400 });
+      }
+      return this.ctx.blockConcurrencyWhile(async () => {
+        const operationKey = "manga-operation:" + operationId;
+        const previous = await this.ctx.storage.get<{ fingerprint: string; revision: number }>(operationKey);
+        const fingerprint = JSON.stringify(mutation);
+        if (previous) {
+          if (previous.fingerprint !== fingerprint) return Response.json({ error: "manga_operation_id_reused" }, { status: 409 });
+          const current = await this.env.CATALOG_BUCKET.get(MANGA_CATALOG_KEY);
+          const state = current ? await current.json<MangaCatalogState>() : emptyMangaCatalogState();
+          return Response.json({ ok: true, duplicate: true, state });
+        }
+        const currentObject = await this.env.CATALOG_BUCKET.get(MANGA_CATALOG_KEY);
+        let state: MangaCatalogState;
+        try { state = currentObject ? await currentObject.json<MangaCatalogState>() : emptyMangaCatalogState(); }
+        catch { return Response.json({ error: "invalid_manga_catalog_state" }, { status: 503 }); }
+        if (state.schemaVersion !== 1 || !Number.isSafeInteger(state.revision) || !Array.isArray(state.items)) {
+          return Response.json({ error: "invalid_manga_catalog_state" }, { status: 503 });
+        }
+        const items = state.items.slice();
+        if (isUpsert && item) {
+          const index = items.findIndex(entry => entry.id === item.id);
+          if (index >= 0) items[index] = item;
+          else items.unshift(item);
+        } else if (isDelete) {
+          const index = items.findIndex(entry => entry.id === mutation!.id);
+          if (index < 0) return Response.json({ error: "manga_source_not_found" }, { status: 404 });
+          items.splice(index, 1);
+        }
+        const next: MangaCatalogState = { schemaVersion: 1, revision: state.revision + 1, updatedAt: new Date().toISOString(), items };
+        const written = await this.env.CATALOG_BUCKET.put(MANGA_CATALOG_KEY, JSON.stringify(next), {
+          httpMetadata: { contentType: "application/json", cacheControl: "private, no-store" },
+          onlyIf: currentObject ? { etagMatches: currentObject.etag } : { etagDoesNotMatch: "*" },
+        });
+        if (!written) return Response.json({ error: "manga_catalog_write_conflict" }, { status: 409 });
+        await this.ctx.storage.put(operationKey, { fingerprint, revision: next.revision });
+        return Response.json({ ok: true, state: next }, { headers: { "Cache-Control": "private, no-store" } });
+      });
+    }
     if(request.method==="POST"&&new URL(request.url).pathname==="/internal/v1/featured"){
       let input:{candidates?:unknown};
       try{input=await request.json() as typeof input;}catch{return Response.json({error:"invalid_json"},{status:400});}
