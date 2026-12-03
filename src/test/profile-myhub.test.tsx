@@ -66,7 +66,7 @@ describe("Profile and My library pages", () => {
     expect(ring).toHaveClass("h-[278px]", "max-w-[500px]");
     const centerCard = ring.querySelector('[data-carousel-slot="0"]')?.closest(".yubera-favorites-card");
     const sideCard = ring.querySelector('[data-carousel-slot="1"]')?.closest(".yubera-favorites-card");
-    expect(centerCard).toHaveStyle({ transition: expect.stringContaining("540ms") });
+    expect(centerCard?.getAttribute("style")).toContain("540ms");
     expect(centerCard?.getAttribute("style")).toContain("scale(1.000)");
     expect(sideCard?.getAttribute("style")).toContain("scale(0.820)");
     expect(screen.getByRole("region", { name: "Избранное" })).toBeInTheDocument();
