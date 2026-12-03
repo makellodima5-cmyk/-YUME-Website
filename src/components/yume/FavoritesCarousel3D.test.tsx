@@ -41,16 +41,18 @@ describe("FavoritesCarousel3D", () => {
 
     const ring = getByTestId("favorites-3d-ring");
     expect((ring as HTMLElement).style.perspective).toBe("900px");
-    expect(ring.querySelectorAll(".yubera-favorites-card")).toHaveLength(7);
+    expect(ring.querySelectorAll(".yubera-favorites-card")).toHaveLength(5);
     const center = ring.querySelector('[aria-current="true"]')?.parentElement as HTMLElement;
     const side = ring.querySelector('[data-carousel-slot="1"]')?.parentElement as HTMLElement;
-    const far = ring.querySelector('[data-carousel-slot="3"]')?.parentElement as HTMLElement;
+    const far = ring.querySelector('[data-carousel-slot="2"]')?.parentElement as HTMLElement;
     expect(center.style.transform).toContain("rotateY(0.0deg)");
     expect(side.style.transform).toContain("translate3d");
-    expect(side.style.transform).toContain("rotateY(35.5deg)");
+    expect(side.style.transform).toContain("rotateY(37.8deg)");
     expect(far.style.filter).toContain("blur(");
-    expect(container.querySelectorAll('[data-testid="poster-art"]')).toHaveLength(7);
-    expect(screen.getAllByText("16+")).toHaveLength(7);
+    expect(ring.querySelectorAll("[data-favorite-remove]")).toHaveLength(5);
+    expect(ring.querySelector("[data-favorite-remove]")).toHaveClass("h-7", "w-7", "bottom-[48px]");
+    expect(container.querySelectorAll('[data-testid="poster-art"]')).toHaveLength(5);
+    expect(screen.getAllByText("16+")).toHaveLength(5);
   });
 
   it("wraps around when the user swipes quickly and moves the whole ring", () => {
