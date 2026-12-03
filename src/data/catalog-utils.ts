@@ -1,4 +1,4 @@
-import type { Anime } from "@/data/anime";
+import { normalizeAnimeAgeRating, type Anime } from "@/data/anime";
 import type { Language } from "@/data/preferences";
 import type { CatalogFiltersValue } from "@/components/yume/CatalogFilters";
 import { getSearchMatchScore, normalizeSearchText } from "@/data/search-text";
@@ -45,7 +45,8 @@ export function filterAndSortCatalog(
     const matchesRating = filters.minRating === 0 || (anime.rating !== null && anime.rating >= filters.minRating);
     const animeType = anime.kind || (anime.episodes === 1 ? "Фильм" : "TV");
     const matchesType = filters.type === "Любой" || animeType === filters.type;
-    const matchesAge = filters.ageRating === "Любой" || anime.ageRating === filters.ageRating;
+    const normalizedAgeRating = normalizeAnimeAgeRating(anime).ageRating;
+    const matchesAge = filters.ageRating === "Любой" || normalizedAgeRating === normalizeAnimeAgeRating({ ...anime, ageRating: filters.ageRating }).ageRating;
     if (!matchesGenres || !matchesStatus || !matchesFrom || !matchesTo || !matchesRating || !matchesType || !matchesAge) {
       return false;
     }
