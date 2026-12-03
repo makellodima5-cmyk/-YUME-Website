@@ -98,13 +98,13 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
     Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1",
   });
   const rows = pickArray(payload);
-  return rows.slice(0, 12).flatMap(value => {
-    if (!value || typeof value !== "object") return [];
+  return (await Promise.all(rows.slice(0, 12).map(async value => {
+    if (!value || typeof value !== "object") return null;
     const row = value as Record<string, unknown>;
     const id = String(row.id ?? "");
     const slug = text(row.slug_url ?? row.slug ?? row.dir, 180);
     const externalId = /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : slug.split("--")[0] ?? "";
-    if (!/^[A-Za-z0-9_-]{1,100}$/.test(externalId)) return [];
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(externalId)) return null;
     const cover = row.cover && typeof row.cover === "object" ? row.cover as Record<string, unknown> : {};
     const type = row.type && typeof row.type === "object" ? (row.type as Record<string, unknown>).label : row.type;
     const authors = list(row.authors ?? row.people ?? row.creators);
@@ -130,8 +130,8 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
       latest: latestChapter, url: "https://mangalib.me/" + sourceSlug,
       updated: row.updated_at,
     });
-    return mapped ? [mapped] : [];
-  });
+    return mapped;
+  }))).filter((item): item is MangaSearchItem => Boolean(item));
 }
 
 async function searchReManga(query: string): Promise<MangaSearchItem[]> {
