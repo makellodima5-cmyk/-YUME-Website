@@ -62,6 +62,32 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
       }
       return [...latest.values()].filter((entry) => !hidden.has(entry.animeId) && (!entry.completed || Boolean(entry.nextEpisode))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
     };
+    const normalizeRemoteItems = (entries: PlaybackProgressEntry[]): PlaybackProgressEntry[] => {
+      const localByEpisode = new Map<string, PlaybackProgressEntry>();
+      for (const entry of readPlaybackProgress()) {
+        const key = entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode;
+        const previous = localByEpisode.get(key);
+        if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) localByEpisode.set(key, entry);
+      }
+      return entries.map((entry) => {
+        const key = entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode;
+        const local = localByEpisode.get(key);
+        const duration = entry.durationSeconds ?? local?.durationSeconds ?? null;
+        const position = entry.positionSeconds || local?.positionSeconds || 0;
+        return {
+          ...entry,
+          positionSeconds: position,
+          durationSeconds: duration,
+          translationId: entry.translationId || local?.translationId || "",
+          translationTitle: entry.translationTitle || local?.translationTitle || "",
+          posterUrl: entry.posterUrl || local?.posterUrl,
+          completed: entry.completed || Boolean(duration && duration > 0 && position / duration >= 0.95),
+          nextEpisode: entry.nextEpisode ?? local?.nextEpisode,
+          nextSeason: entry.nextSeason ?? local?.nextSeason,
+        };
+      }).filter((entry) => !entry.completed || Boolean(entry.nextEpisode))
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+    };
     setLoaded(false);
     setRemote(false);
     fetch("/api/continue-watching", { credentials: "same-origin", cache: "no-store" }).then(async (response) => {
@@ -69,7 +95,7 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
       if (cancelled) return;
       if (response.ok && payload.authenticated === true && Array.isArray(payload.items)) {
         setRemote(true);
-        setItems(payload.items.filter((entry) => !entry.completed || Boolean(entry.nextEpisode)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
+        setItems(normalizeRemoteItems(payload.items));
       } else {
         setItems(localItems());
       }
@@ -112,10 +138,11 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
       <div className="yubera-home-continue-row">
         {items.map((item) => {
           const anime = animeList.find((candidate) => candidate.id === item.animeId);
-          const completed = item.completed;
+          const durationForProgress = item.durationSeconds && item.durationSeconds > 0 ? item.durationSeconds : (anime && anime.episodes > 1 ? 24 * 60 : null);
+          const completed = item.completed || Boolean(durationForProgress && item.positionSeconds / durationForProgress >= 0.95);
           const season = completed ? item.nextSeason ?? item.seasonNumber ?? 1 : item.seasonNumber ?? 1;
           const episode = completed ? item.nextEpisode ?? item.episode : item.episode;
-          const progress = item.durationSeconds && item.durationSeconds > 0 ? Math.min(100, Math.round(item.positionSeconds / item.durationSeconds * 100)) : 0;
+          const progress = durationForProgress ? Math.min(100, Math.round(item.positionSeconds / durationForProgress * 100)) : 0;
           const href = "/anime/" + encodeURIComponent(item.animeId) + "?watch=1&season=" + season + "&episode=" + episode + (item.translationId ? "&translation=" + encodeURIComponent(item.translationId) : "");
           return (
             <article key={item.animeId} className="yubera-home-continue-card">
