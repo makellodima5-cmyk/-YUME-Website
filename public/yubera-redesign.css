@@ -558,3 +558,24 @@ html[data-theme="light"] {
   .yubera-my-quick-links > div:last-child > button { transition:none; }
   .yubera-my-quick-links > div:last-child > button:hover { transform:none; }
 }
+
+
+/* Catalogue controls and result hierarchy. */
+.yubera-catalog-page .yubera-catalog-controls { width:100%; max-width:620px; }
+.yubera-catalog-search { border-color:var(--border); box-shadow:var(--yubera-card-shadow); }
+.yubera-catalog-search:focus-within { border-color:var(--primary); }
+.yubera-catalog-active-filters {
+  width:100%; max-width:620px; min-height:42px; padding:8px 11px;
+  border:1px solid var(--border); border-radius:13px; background:var(--card);
+  color:var(--muted-foreground); font-size:11px;
+}
+.yubera-catalog-active-filters strong { margin-left:4px; color:var(--foreground); font-variant-numeric:tabular-nums; }
+.yubera-catalog-active-filters button { color:var(--primary); font-weight:750; white-space:nowrap; }
+.yubera-catalog-sort select { color:var(--foreground); }
+.yubera-catalog-grid { min-width:0; }
+.yubera-catalog-grid > div { align-items:start; }
+@media (max-width:640px) {
+  .yubera-catalog-page .yubera-catalog-sort { justify-content:stretch; }
+  .yubera-catalog-page .yubera-catalog-sort label { width:100%; justify-content:space-between; }
+  .yubera-catalog-active-filters { max-width:none; }
+}
