@@ -164,11 +164,11 @@ export function SupportPage({ targetLevel, targetStars }: { targetLevel?: string
           </div>
         </section>
 
-        <div className="yubera-support-tabs grid grid-cols-2 gap-1 rounded-full border border-[#393a43] bg-[#1c1d24] p-1" role="tablist" aria-label="YUBERA support">
-          <button type="button" role="tab" aria-selected={activeTab === "support"} aria-pressed={activeTab === "support"} onClick={() => setActiveTab("support")} className={"flex min-h-11 items-center justify-center gap-2 rounded-full border text-sm font-bold transition " + (activeTab === "support" ? "border-[#ff704b] bg-gradient-to-r from-[#ff593e] to-[#ff8053] text-white shadow-[0_0_14px_rgba(255,93,62,.4)]" : "border-transparent text-white/70")}>
+        <div className="yubera-support-tabs grid grid-cols-2 gap-1 rounded-full border border-[#393a43] bg-[#1c1d24] p-1">
+          <button type="button" aria-pressed={activeTab === "support"} onClick={() => setActiveTab("support")} className={"flex min-h-11 items-center justify-center gap-2 rounded-full border text-sm font-bold transition " + (activeTab === "support" ? "border-[#ff704b] bg-gradient-to-r from-[#ff593e] to-[#ff8053] text-white shadow-[0_0_14px_rgba(255,93,62,.4)]" : "border-transparent text-white/70")}>
             <Star className="h-5 w-5" />Поддержка
           </button>
-          <button type="button" role="tab" aria-selected={activeTab === "plus"} aria-pressed={activeTab === "plus"} onClick={() => setActiveTab("plus")} className={"flex min-h-11 items-center justify-center gap-2 rounded-full border text-sm font-bold transition " + (activeTab === "plus" ? "border-[#ff704b] bg-gradient-to-r from-[#ff593e] to-[#ff8053] text-white shadow-[0_0_14px_rgba(255,93,62,.4)]" : "border-transparent text-white/70")}>
+          <button type="button" aria-pressed={activeTab === "plus"} onClick={() => setActiveTab("plus")} className={"flex min-h-11 items-center justify-center gap-2 rounded-full border text-sm font-bold transition " + (activeTab === "plus" ? "border-[#ff704b] bg-gradient-to-r from-[#ff593e] to-[#ff8053] text-white shadow-[0_0_14px_rgba(255,93,62,.4)]" : "border-transparent text-white/70")}>
             <Crown className="h-5 w-5" />YUBERA Plus
           </button>
         </div>

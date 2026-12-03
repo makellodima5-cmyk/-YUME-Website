@@ -506,8 +506,8 @@ html[data-theme="light"] {
 
 /* Component-level screen refresh: preserve the existing YUBERA palette and behavior. */
 .yubera-my-page { max-width: 980px; }
-.yubera-my-overview {
-  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 20px;
+ .yubera-my-overview {
+  display: grid; grid-template-columns: minmax(0,1fr); align-items: end; gap: 20px;
   padding: 22px; border: 1px solid var(--border); border-radius: 24px;
   background: linear-gradient(125deg, color-mix(in srgb,var(--card) 96%,var(--primary) 4%),var(--card));
   box-shadow: var(--yubera-card-shadow);
@@ -522,10 +522,6 @@ html[data-theme="light"] {
 .yubera-my-overview p,.yubera-profile-heading p,.yubera-history-heading p,.yubera-news-toolbar p {
   margin-top:7px; max-width:560px; color:var(--muted-foreground); font-size:13px; line-height:1.5;
 }
-.yubera-my-stats { display:grid; grid-template-columns:repeat(3,minmax(78px,1fr)); gap:8px; }
-.yubera-my-stats > div { min-width:0; display:flex; flex-direction:column; gap:4px; padding:11px 13px; border:1px solid var(--border); border-radius:15px; background:var(--background); }
-.yubera-my-stats strong { font-size:22px; line-height:1; font-weight:850; font-variant-numeric:tabular-nums; }
-.yubera-my-stats span { color:var(--muted-foreground); font-size:10px; font-weight:650; white-space:nowrap; }
 .yubera-my-section-heading { display:flex; align-items:center; justify-content:space-between; }
 .yubera-my-section-heading h2 { font-size:18px; font-weight:800; letter-spacing:-.02em; }
 .yubera-my-section-heading p { margin-top:3px; color:var(--muted-foreground); font-size:12px; }
@@ -552,10 +548,6 @@ html[data-theme="light"] {
 .yubera-support-redesign section:not(.yubera-support-hero) { border-radius:21px; box-shadow:var(--yubera-card-shadow); }
 @media (max-width:640px) {
   .yubera-my-overview { grid-template-columns:1fr; gap:16px; padding:18px; border-radius:21px; }
-  .yubera-my-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
-  .yubera-my-stats > div { padding:10px 8px; }
-  .yubera-my-stats strong { font-size:20px; }
-  .yubera-my-stats span { font-size:9px; }
   .yubera-history-heading { align-items:center; }
   .yubera-history-heading h1 { font-size:27px; }
   .yubera-news-toolbar { align-items:start; }

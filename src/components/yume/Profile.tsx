@@ -549,7 +549,7 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
           </section>
         ) : panel === "overview" ? (
           <>
-            <div className="yubera-profile-heading"><span>{language === "ru" ? "ЛИЧНЫЙ КАБИНЕТ" : "ACCOUNT"}</span><h1>{language === "ru" ? "Профиль" : "Profile"}</h1><p>{language === "ru" ? "Аккаунт, достижения и настройки YUBERA." : "Your account, achievements and YUBERA settings."}</p></div>
+            <div className="yubera-profile-heading"><span>{language === "ru" ? "ЛИЧНЫЙ КАБИНЕТ" : "ACCOUNT"}</span><h1>{initialPanel === "favorites" || initialPanel === "watchlist" ? (language === "ru" ? "Моё" : "My") : (language === "ru" ? "Профиль" : "Profile")}</h1><p>{language === "ru" ? "Аккаунт, достижения и настройки YUBERA." : "Your account, achievements and YUBERA settings."}</p></div>
             <YuberaProfileHub
               adminUserId={adminUserId}
               animeList={animeList}

@@ -151,14 +151,9 @@ export function MyHub({ animeList, onNavigate, onSelect, showNotifications = fal
   return <main id="main-content" className="yubera-with-bottom-nav yubera-my-page mx-auto w-full max-w-[980px] px-3 pb-8 pt-[78px] sm:px-4">
     <section className="yubera-my-overview">
       <div className="yubera-my-overview-copy">
-        <span className="yubera-my-eyebrow">{ru ? "ЛИЧНОЕ ПРОСТРАНСТВО" : "YOUR SPACE"}</span>
-        <h1>{ru ? "Моя библиотека" : "My library"}</h1>
-        <p>{ru ? "Избранное, отложенные тайтлы и история — всё в одном месте." : "Favorites, saved titles and your viewing history in one place."}</p>
-      </div>
-      <div className="yubera-my-stats" aria-label={ru ? "Сводка библиотеки" : "Library summary"}>
-        <div><strong>{uniqueFavoriteIds.length}</strong><span>{ru ? "Избранное" : "Favorites"}</span></div>
-        <div><strong>{watchIds.length}</strong><span>{ru ? "Смотреть позже" : "Watch later"}</span></div>
-        <div><strong>{historyIds.length}</strong><span>{ru ? "История" : "History"}</span></div>
+        <span className="yubera-my-eyebrow">{ru ? "ВАША БИБЛИОТЕКА" : "YOUR LIBRARY"}</span>
+        <h1>{ru ? "Моё" : "My"}</h1>
+        <p>{ru ? "Избранное, отложенные тайтлы и история просмотра." : "Favorites, saved titles and your viewing history."}</p>
       </div>
     </section>
     <FavoritesCarousel3D

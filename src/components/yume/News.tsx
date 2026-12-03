@@ -160,8 +160,7 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
     <main id="main-content" className="yubera-with-bottom-nav yubera-news-page px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
       <div className="mx-auto max-w-[1600px]">
         <div className="yubera-news-toolbar">
-          <div><span className="yubera-news-eyebrow">{ru ? "РЕДАКЦИЯ YUBERA" : "YUBERA EDITORIAL"}</span><h1>{ru ? "Новости и события" : "News & updates"}</h1><p>{ru ? "Главное из мира аниме и обновления проекта." : "Anime industry stories and project updates."}</p></div>
-          <span className="yubera-news-count">{filtered.length} {ru ? "публикаций" : "stories"}</span>
+          <div><span className="yubera-news-eyebrow">{ru ? "РЕДАКЦИЯ YUBERA" : "YUBERA EDITORIAL"}</span><h1>{ru ? "Новости" : "News"}</h1><p>{ru ? "Главные события мира аниме." : "The latest stories from the anime world."}</p></div>
         </div>
         <p className="mb-4 rounded-xl border border-border bg-card/65 px-4 py-3 text-[11px] leading-relaxed text-muted-foreground sm:text-xs">{text.source}</p>
 
