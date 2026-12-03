@@ -396,13 +396,14 @@ function AnimeDetailPage() {
         }).catch(() => undefined);
       };
       if (playbackEvent.type === "ended") {
-        if (lastKnownDuration !== null) void syncServerWatch(lastSavedPosition, lastKnownDuration);
+        const completionPosition = lastSavedPosition >= 5 ? lastSavedPosition : (lastKnownDuration ?? 0);
+        if (lastKnownDuration !== null) void syncServerWatch(completionPosition, lastKnownDuration);
         markPlaybackEpisodeCompleted({
           ...progressEntry,
-          positionSeconds: Math.max(0, lastSavedPosition),
+          positionSeconds: completionPosition,
           durationSeconds: lastKnownDuration,
         });
-        syncContinueWatching(true, Math.max(0, lastSavedPosition), lastKnownDuration);
+        syncContinueWatching(true, completionPosition, lastKnownDuration);
         if (!serverCompletionSaved) {
           serverCompletionSaved = true;
           void fetch("/api/telegram/history", {
@@ -415,11 +416,12 @@ function AnimeDetailPage() {
               event: "completed",
               episodeNumber: kodikEpisode,
               seasonNumber: kodikSeason,
-              watchedSeconds: Math.max(0, lastSavedPosition),
+              watchedSeconds: completionPosition,
               durationSeconds: lastKnownDuration,
             }),
           }).catch(() => undefined);
         }
+        lastSavedPosition = completionPosition;
         return;
       }
 
