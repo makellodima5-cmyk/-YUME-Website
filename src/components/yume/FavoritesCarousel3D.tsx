@@ -146,14 +146,13 @@ export function FavoritesCarousel3D({
     }
   };
 
-  const removeFavorite = (anime: Anime, slot: number) => {
+  const removeFavorite = (anime: Anime) => {
     if (openTimer.current) clearTimeout(openTimer.current);
     const currentIndex = items.findIndex((item) => item.id === anime.id);
     const next = items.length > 1 ? items[wrapIndex(currentIndex + 1, items.length)] : null;
     if (anime.id === activeId && next) setActiveId(next.id);
     telegramHapticImpact("light");
     onRemove(anime);
-    if (slot !== 0 && anime.id !== activeId) return;
   };
 
   if (items.length === 0) {
@@ -204,19 +203,7 @@ export function FavoritesCarousel3D({
           return (
             <div
               key={`${slot}:${anime.id}`}
-              role="button"
-              tabIndex={0}
-              aria-label={title}
-              aria-current={isCenter ? "true" : undefined}
-              data-carousel-slot={slot}
-              onClick={() => { if (!suppressClick.current) selectCard(anime, slot); }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  selectCard(anime, slot);
-                }
-              }}
-              className="yubera-favorites-card absolute left-1/2 top-[18px] block aspect-[2/3] w-[clamp(174px,57vw,270px)] overflow-hidden rounded-[24px] border border-white/25 bg-[#202126] text-left shadow-[0_16px_34px_rgba(0,0,0,.42)] outline-none focus-visible:ring-2 focus-visible:ring-[#F47724]"
+              className="yubera-favorites-card absolute left-1/2 top-[18px] block aspect-[2/3] w-[clamp(174px,57vw,270px)] overflow-hidden rounded-[24px] border border-white/25 bg-[#202126] text-left shadow-[0_16px_34px_rgba(0,0,0,.42)]"
               style={{
                 zIndex: 100 - Math.round(distance * 10),
                 opacity,
@@ -229,6 +216,14 @@ export function FavoritesCarousel3D({
                 willChange: "transform, filter, opacity",
               }}
             >
+              <button
+                type="button"
+                aria-label={title}
+                aria-current={isCenter ? "true" : undefined}
+                data-carousel-slot={slot}
+                onClick={() => { if (!suppressClick.current) selectCard(anime, slot); }}
+                className="absolute inset-0 h-full w-full overflow-hidden rounded-[inherit] text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F47724]"
+              >
               <PosterArt anime={anime} showAgeRating={false} className="absolute inset-0 h-full w-full" />
               <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-transparent via-45% to-black/90" />
               {anime.status !== "Анонс" && typeof anime.rating === "number" && Number.isFinite(anime.rating) && (
@@ -244,13 +239,14 @@ export function FavoritesCarousel3D({
                 {title}
               </span>
               <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[44%] bg-gradient-to-t from-black/65 to-transparent" />
+              </button>
               <button
                 type="button"
                 data-favorite-remove
                 aria-label={language === "ru" ? `Убрать ${title} из избранного` : `Remove ${title} from favorites`}
                 onClick={(event) => {
                   event.stopPropagation();
-                  removeFavorite(anime, slot);
+                  removeFavorite(anime);
                 }}
                 className="absolute bottom-3 right-3 z-[4] grid h-10 w-10 place-items-center rounded-full bg-black/55 text-[#FF4355] shadow-lg backdrop-blur-sm transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4355] sm:h-11 sm:w-11"
               >
