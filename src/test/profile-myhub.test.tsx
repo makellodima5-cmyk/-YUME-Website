@@ -49,6 +49,25 @@ beforeEach(() => {
 });
 
 describe("Profile and My library pages", () => {
+  it("renders all saved favorites in the 3D ring on the My screen without an All link", async () => {
+    window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(["1", "2", "3", "4"]));
+    const animeList = [
+      anime("1", "Anime One"),
+      anime("2", "Anime Two"),
+      anime("3", "Anime Three"),
+      anime("4", "Anime Four"),
+    ];
+    const { container } = render(withPreferences(
+      <MyHub animeList={animeList} onNavigate={vi.fn()} onSelect={vi.fn()} />,
+    ));
+
+    expect(await screen.findByTestId("favorites-3d-ring")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Избранное" })).toBeInTheDocument();
+    expect(container.querySelectorAll('[aria-label="Избранное"] .mt-1.flex.justify-center > span')).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: "Все" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "All" })).not.toBeInTheDocument();
+  });
+
   it("renders the guest profile gate when Telegram authentication is absent", async () => {
     render(withPreferences(
       <Profile animeList={[]} onSelect={vi.fn()} onCatalog={vi.fn()} />,
