@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Bell, Bookmark, ChevronRight, Clock3, Radio } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import type { View } from "./Header";
-import { useYumePreferences } from "@/data/preferences";
+import { useYumePreferences, displayAnimeTitle } from "@/data/preferences";
+import { SectionBanner } from "./Sections";
 import { PosterArt } from "./Poster";
 import { FavoritesCarousel3D } from "./FavoritesCarousel3D";
 import { getShikimoriAnimes } from "@/data/shikimori";
@@ -148,14 +149,8 @@ export function MyHub({ animeList, onNavigate, onSelect, showNotifications = fal
     </button>;
   };
 
-  return <main id="main-content" className="yubera-with-bottom-nav yubera-my-page mx-auto w-full max-w-[980px] px-3 pb-8 pt-[78px] sm:px-4">
-    <section className="yubera-my-overview">
-      <div className="yubera-my-overview-copy">
-        <span className="yubera-my-eyebrow">{ru ? "ВАША БИБЛИОТЕКА" : "YOUR LIBRARY"}</span>
-        <h1>{ru ? "Моё" : "My"}</h1>
-        <p>{ru ? "Избранное, отложенные тайтлы и история просмотра." : "Favorites, saved titles and your viewing history."}</p>
-      </div>
-    </section>
+  return <main id="main-content" className="yubera-with-bottom-nav mx-auto w-full max-w-[820px] px-3 pb-8 pt-[78px] sm:px-4">
+    <SectionBanner title={ru ? "Моё" : "My library"} subtitle={ru ? "Ваше персональное пространство" : "Your personal anime space"} />
     <FavoritesCarousel3D
       items={favorites}
       onSelect={onSelect}
@@ -164,9 +159,7 @@ export function MyHub({ animeList, onNavigate, onSelect, showNotifications = fal
       loadError={savedAnimeLoadError}
       unresolvedCount={Math.max(0, uniqueFavoriteIds.length - favorites.length)}
     />
-    <section className="yubera-my-quick-links mt-5">
-      <div className="yubera-my-section-heading"><div><h2>{ru ? "Мои разделы" : "Your library"}</h2><p>{ru ? "Быстрый доступ к сохранённому" : "Quick access to saved titles"}</p></div></div>
-      <div className="mt-3 grid gap-3">
+    <div className="mt-5 grid gap-3">
       {showNotifications && (
         <button type="button" onClick={() => onNavigate("notifications")} className="flex min-h-[88px] w-full items-center gap-3 rounded-[22px] border border-border bg-card/90 px-4 py-4 text-left shadow-sm transition hover:border-primary/40">
           <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#292A31] text-primary">
@@ -184,7 +177,6 @@ export function MyHub({ animeList, onNavigate, onSelect, showNotifications = fal
         <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">{ru ? "Подписки на новые серии" : "New episode subscriptions"}</span><span className="mt-1 block text-sm text-muted-foreground">{ru ? "Аниме, за выходом которых ты следишь" : "Anime whose new episodes you follow"}</span></span>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
       </button>
-      </div>
-    </section>
+    </div>
   </main>;
 }

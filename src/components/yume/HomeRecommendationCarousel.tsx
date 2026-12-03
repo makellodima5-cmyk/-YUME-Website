@@ -98,26 +98,15 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   useEffect(() => {
     if (items.length < 2) return;
     const timer = window.setInterval(() => {
-      if (pauseAutoAdvance.current || document.visibilityState !== "visible" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (pauseAutoAdvance.current || document.visibilityState !== "visible") return;
       scrollToCard((activeIndex + 1) % items.length);
-    }, 6500);
+    }, 3000);
     return () => window.clearInterval(timer);
   }, [activeIndex, items.length]);
 
   if (!items.length) return null;
   return (
-    <section
-      className="yubera-home-section yubera-home-recommendations"
-      aria-label={ru ? "Рекомендуем" : "Recommendations"}
-      onPointerEnter={() => { pauseAutoAdvance.current = true; }}
-      onPointerLeave={() => { pauseAutoAdvance.current = false; }}
-      onFocusCapture={() => { pauseAutoAdvance.current = true; }}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) pauseAutoAdvance.current = false;
-      }}
-      onTouchStart={() => { pauseAutoAdvance.current = true; }}
-      onTouchEnd={() => { window.setTimeout(() => { pauseAutoAdvance.current = false; }, 2500); }}
-    >
+    <section className="yubera-home-section yubera-home-recommendations" aria-label={ru ? "Рекомендуем" : "Recommendations"}>
       <div ref={trackRef} className="yubera-home-recommendations-track" aria-label={ru ? "Карусель рекомендаций" : "Recommendation carousel"}>
         {items.map((anime, index) => {
           const image = screenshots[anime.id]?.[0]?.previewUrl || screenshots[anime.id]?.[0]?.originalUrl;
