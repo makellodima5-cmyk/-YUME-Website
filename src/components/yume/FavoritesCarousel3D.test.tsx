@@ -63,6 +63,7 @@ describe("FavoritesCarousel3D", () => {
       <FavoritesCarousel3D items={items} onSelect={vi.fn()} onRemove={vi.fn()} />,
     ));
     const ring = getByTestId("favorites-3d-ring");
+    const firstCard = ring.querySelector('.yubera-favorites-card[data-anime-id="1"]');
 
     Object.defineProperty(ring, "clientWidth", { configurable: true, value: 360 });
     const dispatchPointer = (type: string, clientX: number, clientY: number) => {
@@ -83,6 +84,7 @@ describe("FavoritesCarousel3D", () => {
     });
 
     expect(ring.querySelector('[aria-current="true"]')).toHaveAttribute("aria-label", "Anime 2");
+    expect(ring.querySelector('.yubera-favorites-card[data-anime-id="1"]')).toBe(firstCard);
   });
 
   it("opens a side poster only after it becomes the center and removes favorites independently", () => {
