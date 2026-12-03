@@ -269,7 +269,14 @@ export function NewsArticle({
         )}
 
         {(details?.trailers?.length ? details.trailers : details?.trailerEmbedUrl ? [{ url: details.trailerEmbedUrl, embedUrl: details.trailerEmbedUrl, platform: details.trailerEmbedUrl.includes("rutube.ru") ? "Rutube" : details.trailerEmbedUrl.includes("vk.com") ? "VK" : details.trailerEmbedUrl.includes("twitter.com") ? "X" : "YouTube" }] : details?.youtubeVideoId && !details.youtubeEmbedInBody ? [{ url: details.youtubeVideoId, embedUrl: "https://www.youtube-nocookie.com/embed/" + details.youtubeVideoId + "?rel=0", platform: "YouTube" }] : []).map((trailer, index) => (
-          trailer.embedUrl ? <VideoPlayer key={trailer.embedUrl + index} embedUrl={trailer.embedUrl} platform={trailer.platform} /> : (
+          trailer.embedUrl ? (
+            <div key={trailer.embedUrl + index}>
+              <VideoPlayer embedUrl={trailer.embedUrl} platform={trailer.platform} />
+              <a href={trailer.url} target="_blank" rel="noopener noreferrer" className="-mt-3 mb-5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                {ru ? "Открыть на оригинальной платформе" : "Open on original platform"} <ArrowUpRight className="h-3 w-3" />
+              </a>
+            </div>
+          ) : (
             <a key={trailer.url + index} href={trailer.url} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-primary">
               {ru ? "Открыть трейлер" : "Open trailer"} · {trailer.platform} <ArrowUpRight className="h-4 w-4" />
             </a>
