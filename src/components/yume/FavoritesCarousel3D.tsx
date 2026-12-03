@@ -69,7 +69,10 @@ export function FavoritesCarousel3D({
 
   useEffect(() => () => {
     if (openTimer.current) clearTimeout(openTimer.current);
-    if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
+    if (dragFrame.current !== null) {
+      if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(dragFrame.current);
+      else window.clearTimeout(dragFrame.current);
+    }
   }, []);
 
   const activeIndex = Math.max(0, items.findIndex((item) => item.id === activeId));
@@ -126,10 +129,13 @@ export function FavoritesCarousel3D({
       const stepWidth = Math.max(112, width * 0.42);
       pendingDragOffset.current = Math.max(-1.2, Math.min(1.2, dx / stepWidth));
       if (dragFrame.current === null) {
-        dragFrame.current = requestAnimationFrame(() => {
+        const updateDrag = () => {
           dragFrame.current = null;
           setDragOffset(pendingDragOffset.current);
-        });
+        };
+        dragFrame.current = typeof window.requestAnimationFrame === "function"
+          ? window.requestAnimationFrame(updateDrag)
+          : window.setTimeout(updateDrag, 16);
       }
     }
   };
@@ -141,7 +147,8 @@ export function FavoritesCarousel3D({
     if (!current.horizontal) return;
     const dx = event.clientX - current.x;
     if (dragFrame.current !== null) {
-      cancelAnimationFrame(dragFrame.current);
+      if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(dragFrame.current);
+      else window.clearTimeout(dragFrame.current);
       dragFrame.current = null;
     }
     pendingDragOffset.current = 0;
