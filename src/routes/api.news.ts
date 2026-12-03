@@ -25,10 +25,10 @@ type ShikimoriTopic = {
 
 type NewsResponse = { articles: YuberaNewsArticle[]; source: "Shikimori"; limited: true; updatedAt: string };
 
-const CACHE_KEY = "news:forum:page-1:limit-30";
+const CACHE_KEY = "news:forum:page-1:limit-30:v2";
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const ARTICLE_CACHE_TTL_MS = 60 * 60 * 1000;
-const ARTICLE_CACHE_VERSION = "v2";
+const ARTICLE_CACHE_VERSION = "v3";
 const UPSTREAM_TIMEOUT_MS = 8000;
 const SUMMARY_LIMIT = 520;
 
@@ -168,7 +168,7 @@ function mapTopic(topic: ShikimoriTopic): YuberaNewsArticle | null {
     createdAt: topic.created_at,
     authorName: (topic.user?.nickname ?? "").slice(0, 120),
     authorAvatarUrl: safeHttpUrl(topic.user?.image?.x80 ?? topic.user?.avatar ?? topic.user?.image?.x160 ?? topic.user?.image?.x48),
-    commentsCount: Number.isSafeInteger(topic.comments_count) && (topic.comments_count ?? 0) > 0 ? topic.comments_count! : 0,
+    commentsCount: typeof topic.comments_count === "number" && Number.isSafeInteger(topic.comments_count) && topic.comments_count > 0 ? topic.comments_count : 0,
     linkedTitle: (topic.linked?.russian || topic.linked?.name || "").trim() || null,
     linkedId: Number.isSafeInteger(linkedId) && linkedId > 0 ? linkedId : null,
     linkedType: topic.linked_type ?? null,
