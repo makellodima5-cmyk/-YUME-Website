@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildEpisodeNotificationCopy,
   enqueueEpisodeNotification,
   handleEpisodeNotificationQueue,
   isEpisodeNotificationJob,
@@ -38,6 +39,24 @@ function createDatabase(options: { failRun?: boolean } = {}) {
   };
   return { database, statements };
 }
+
+describe("episode notification copy", () => {
+  it("uses the approved Yubera copy with an optional voice-over phrase", () => {
+    expect(buildEpisodeNotificationCopy({
+      animeTitle: "Магическая битва",
+      episodeNumber: 12,
+      translationTitle: "AniLibria",
+    })).toEqual({
+      title: "Yubera — продолжение уже здесь!",
+      body: "Для аниме «Магическая битва» вышла 12-я серия. Новая серия в озвучке «AniLibria» уже доступна — история продолжается!",
+      telegramCaption: "Yubera — продолжение уже здесь!\\n\\nДля аниме «Магическая битва» вышла 12-я серия. Новая серия в озвучке «AniLibria» уже доступна — история продолжается!",
+    });
+    expect(buildEpisodeNotificationCopy({
+      animeTitle: "Магическая битва",
+      episodeNumber: 12,
+    }).body).toBe("Для аниме «Магическая битва» вышла 12-я серия. Новая серия уже доступна — история продолжается!");
+  });
+});
 
 describe("episode notification Queue", () => {
   it("validates and enqueues stable idempotency keys", async () => {
