@@ -1278,6 +1278,7 @@ function Index() {
   const [query, setQuery] = useState(urlQuery ?? "");
   const [submittedQuery, setSubmittedQuery] = useState(urlQuery ?? "");
   const [catalogQuery, setCatalogQuery] = useState(urlQuery ?? "");
+  const catalogSearchInputRef = useRef<HTMLInputElement | null>(null);
   const lastSyncedQueryRef = useRef(urlQuery ?? "");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersFromUrl: CatalogFiltersValue = {
@@ -1299,6 +1300,11 @@ function Index() {
   const [announcementsPage, setAnnouncementsPage] = useState(1);
   const [airingPage, setAiringPage] = useState(1);
   const [collection, setCollection] = useState<string | null>(urlCollection ?? null);
+  const [collectionLoading, setCollectionLoading] = useState(false);
+
+  useEffect(() => {
+    if (view === "collections" && urlCollection) setCollectionLoading(false);
+  }, [loadedAnime, initialCatalogTotal, loadedCatalogPage]);
 
   useEffect(() => {
     try { clearAnimeNavigationOrigin(window.sessionStorage); } catch { /* Storage can be unavailable in restricted browser contexts. */ }
@@ -1412,6 +1418,9 @@ function Index() {
   }, [isTelegramMiniApp, view, navigate]);
 
   const openCollection = (id: string) => {
+    setCollectionLoading(true);
+    setCatalogAnime([]);
+    catalogAnimeRef.current = [];
     setCollection(id);
     setCatalogPage(1);
     setViewRaw("collections");
@@ -1426,6 +1435,9 @@ function Index() {
   };
   const changeCollectionPage = (page: number) => {
     if (!activeCollection) return;
+    setCollectionLoading(true);
+    setCatalogAnime([]);
+    catalogAnimeRef.current = [];
     setCatalogPage(page);
     void navigate({ to: "/", replace: true, search: { section: "collections", collection: activeCollection.id, page } });
     window.requestAnimationFrame(() => document.getElementById("collection-anime-list")?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -1605,6 +1617,7 @@ function Index() {
     const nextQuery = catalogQuery.trim();
     setCatalogQuery(nextQuery);
     setCatalogPage(1);
+    catalogSearchInputRef.current?.blur();
     writeCatalogUrl({ q: nextQuery || undefined, page: 1 });
   };
   const applyCatalogFilters = () => {
@@ -1966,8 +1979,8 @@ function Index() {
           <div data-filter-anchor className="relative z-30 mt-5 max-w-xl">
             <form onSubmit={(event) => { event.preventDefault(); submitCatalogSearch(); }} role="search" className="flex h-11 items-center rounded-xl border border-white/10 bg-card shadow-lg shadow-black/10 backdrop-blur-xl focus-within:border-primary/60">
               <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground" />
-              <input value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} placeholder={t("search.placeholder")} aria-label={t("catalog.search")} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground" />
-              {catalogQuery && <button type="button" aria-label={t("search.clear")} onClick={() => setCatalogQuery("")} className="rounded-full p-1.5 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
+              <input ref={catalogSearchInputRef} value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} placeholder={t("search.placeholder")} aria-label={t("catalog.search")} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground" />
+              {catalogQuery && <button type="button" aria-label={t("search.clear")} onClick={() => { setCatalogQuery(""); setCatalogPage(1); catalogSearchInputRef.current?.blur(); writeCatalogUrl({ q: undefined, page: 1 }); }} className="rounded-full p-1.5 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
               <button type="button" disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} onClick={() => { setDraftFilters({ ...activeFilters, genres: [...activeFilters.genres] }); setFiltersOpen((open) => !open); }} aria-label={t("filters.open")} aria-expanded={filtersOpen} data-filter-trigger className={`relative mr-1.5 flex h-8 w-9 shrink-0 items-center justify-center rounded-lg transition ${filtersOpen || activeFilterCount ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
                 <SlidersHorizontal className="h-4 w-4" />
                 {activeFilterCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-neon px-1 text-[10px] font-bold text-primary-foreground">{activeFilterCount}</span>}
@@ -2033,7 +2046,9 @@ function Index() {
                 <span className="yubera-collection-detail-count"><Layers aria-hidden="true" />{totalCollectionTitles} {language === "ru" ? "тайтлов" : "titles"}</span>
               </section>
               <div id="collection-anime-list" className="yubera-collection-anime-anchor">
-                <Grid items={activeCollectionAnime} onSelect={select} empty={t("collections.empty")} />
+                {collectionLoading
+                  ? <CatalogSkeleton count={12} />
+                  : <Grid items={activeCollectionAnime} onSelect={select} empty={t("collections.empty")} />}
               </div>
               {totalCollectionTitles > 0 && <PageNavigation page={loadedCatalogPage} totalPages={totalCollectionPages} onPageChange={changeCollectionPage} ariaLabel={language === "ru" ? "Страницы подборки" : "Collection pages"} previousLabel={t("catalog.previous")} nextLabel={t("catalog.next")} />}
             </>
