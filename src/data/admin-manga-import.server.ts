@@ -51,6 +51,24 @@ function kind(value: unknown): MangaKind {
   if (normalized.includes("comic") || normalized.includes("комикс") || normalized === "4" || normalized === "5") return "comic";
   return "unknown";
 }
+async function mapWithConcurrency<T, R>(
+  values: readonly T[],
+  concurrency: number,
+  mapper: (value: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(values.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(values.length, Math.max(1, Math.floor(concurrency)));
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= values.length) return;
+      results[index] = await mapper(values[index]!);
+    }
+  }));
+  return results;
+}
+
 function pickArray(payload: unknown): unknown[] {
   if (Array.isArray(payload)) return payload;
   if (!payload || typeof payload !== "object") return [];
@@ -136,7 +154,7 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
     Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1",
   });
   const rows = pickArray(payload);
-  return (await Promise.all(rows.slice(0, 12).map(async value => {
+  return (await mapWithConcurrency(rows.slice(0, 12), 4, async value => {
     if (!value || typeof value !== "object") return null;
     const row = value as Record<string, unknown>;
     const id = String(row.id ?? "");
@@ -169,7 +187,7 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
       updated: row.updated_at,
     });
     return mapped;
-  }))).filter((item): item is MangaSearchItem => Boolean(item));
+  })).filter((item): item is MangaSearchItem => Boolean(item));
 }
 
 async function searchReManga(query: string): Promise<MangaSearchItem[]> {
@@ -178,7 +196,7 @@ async function searchReManga(query: string): Promise<MangaSearchItem[]> {
   });
   const rows = pickArray(payload);
   const candidates = rows.slice(0, 10);
-  return (await Promise.all(candidates.map(async value => {
+  return (await mapWithConcurrency(candidates, 4, async value => {
     if (!value || typeof value !== "object") return null;
     const row = value as Record<string, unknown>;
     const id = String(row.id ?? "");
@@ -205,7 +223,7 @@ async function searchReManga(query: string): Promise<MangaSearchItem[]> {
       age: detail.age_limit, chapters: chapterCount, latest: null,
       url: "https://remanga.org/manga/" + dir, updated: detail.uploaded,
     });
-  }))).filter((item): item is MangaSearchItem => Boolean(item));
+  })).filter((item): item is MangaSearchItem => Boolean(item));
 }
 
 async function searchMangaDex(query: string): Promise<MangaSearchItem[]> {
@@ -218,7 +236,7 @@ async function searchMangaDex(query: string): Promise<MangaSearchItem[]> {
   url.searchParams.append("contentRating[]", "suggestive");
   const payload = await getJson(url.toString());
   const rows = pickArray(payload);
-  return (await Promise.all(rows.slice(0, 10).map(async value => {
+  return (await mapWithConcurrency(rows.slice(0, 10), 4, async value => {
     if (!value || typeof value !== "object") return null;
     const row = value as Record<string, unknown>;
     const id = text(row.id, 100);
@@ -256,13 +274,13 @@ async function searchMangaDex(query: string): Promise<MangaSearchItem[]> {
       age: attributes.contentRating, chapters, latest: null, url: "https://mangadex.org/title/" + id,
       updated: attributes.updatedAt,
     });
-  }))).filter((item): item is MangaSearchItem => Boolean(item));
+  })).filter((item): item is MangaSearchItem => Boolean(item));
 }
 
 async function searchComick(query: string): Promise<MangaSearchItem[]> {
   const payload = await getJson("https://api.comick.dev/v1.0/search/?q=" + encodeURIComponent(query) + "&limit=10");
   const rows = pickArray(payload);
-  return (await Promise.all(rows.slice(0, 10).map(async value => {
+  return (await mapWithConcurrency(rows.slice(0, 10), 4, async value => {
     if (!value || typeof value !== "object") return null;
     const row = value as Record<string, unknown>;
     const hid = text(row.hid ?? row.id, 100);
@@ -290,7 +308,7 @@ async function searchComick(query: string): Promise<MangaSearchItem[]> {
       chapters: ruChapters.length || row.chapter_count, latest, url: "https://comick.dev/comic/" + slug,
       updated: row.updated_at,
     });
-  }))).filter((item): item is MangaSearchItem => Boolean(item));
+  })).filter((item): item is MangaSearchItem => Boolean(item));
 }
 
 type SearchResponse = { provider: MangaProvider; items: MangaSearchItem[]; error: string | null };
@@ -332,7 +350,7 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
       if (query.length < 2) return json({ error: "query_too_short" }, 400);
       const state = await readMangaCatalogState();
       const providers: MangaProvider[] = ["mangalib", "remanga", "comick", "mangadex"];
-      const results = await Promise.all(providers.map(provider => searchProvider(provider, query)));
+      const results = await mapWithConcurrency(providers, 2, provider => searchProvider(provider, query));
       const importedIds = new Set(state.items.map(item => item.id));
       return json({ isAdmin: true, query, providers: results.map(result => ({
         ...result, items: result.items.map(item => ({ ...item, imported: importedIds.has(item.id) })),
