@@ -126,7 +126,7 @@ function AnimeDetailPage() {
   const { language, t } = useYumePreferences();
   const { animeId } = Route.useParams();
   const navigate = useNavigate();
-  const { anime, relatedAnime, watchOrder, watchOrderError, apiError, ratingEnabled } = Route.useLoaderData();
+  const { anime, watchOrder, watchOrderError, apiError, ratingEnabled } = Route.useLoaderData();
   const playerSectionRef = useRef<HTMLElement | null>(null);
   const autoScrollToPlayerRef = useRef(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
