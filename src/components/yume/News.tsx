@@ -58,6 +58,7 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
   const [savedOnly, setSavedOnly] = useState(false);
   const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
   const ru = language === "ru";
 
@@ -90,17 +91,41 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
     return () => window.removeEventListener("yume-telegram-back", handleTelegramBack);
   }, [selectedArticle, onDetailChange]);
 
+  const loadArticles = async (refresh = false) => {
+    if (refresh) setRefreshing(true);
+    else setLoading(true);
+    setError(false);
+    try {
+      const response = await fetch("/api/news", { credentials: "same-origin", cache: "no-store" });
+      const payload = await response.json().catch(() => ({})) as { articles?: YuberaNewsArticle[] };
+      if (!response.ok || !Array.isArray(payload.articles)) throw new Error("news_unavailable");
+      setArticles(payload.articles);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
   useEffect(() => {
     setBookmarks(readBookmarks());
     let cancelled = false;
-    fetch("/api/news", { credentials: "same-origin", cache: "no-store" })
-      .then(async (response) => {
+    const load = async () => {
+      setLoading(true);
+      setError(false);
+      try {
+        const response = await fetch("/api/news", { credentials: "same-origin", cache: "no-store" });
         const payload = await response.json().catch(() => ({})) as { articles?: YuberaNewsArticle[] };
-        if (!response.ok) throw new Error("news_unavailable");
-        if (!cancelled && Array.isArray(payload.articles)) setArticles(payload.articles);
-      })
-      .catch(() => { if (!cancelled) setError(true); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+        if (!response.ok || !Array.isArray(payload.articles)) throw new Error("news_unavailable");
+        if (!cancelled) setArticles(payload.articles);
+      } catch {
+        if (!cancelled) setError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
     return () => { cancelled = true; };
   }, []);
 
@@ -165,8 +190,8 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
           <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border px-4 text-sm font-semibold transition ${savedOnly ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground"}`}>
             <Bookmark className={`h-4 w-4 ${savedOnly ? "fill-current" : ""}`} /> {text.saved}
           </button>
-          <button type="button" onClick={() => window.location.reload()} aria-label={text.retry} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-border bg-card text-muted-foreground hover:text-primary">
-            <RefreshCw className="h-5 w-5" />
+          <button type="button" onClick={() => void loadArticles(true)} disabled={refreshing} aria-label={text.retry} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-border bg-card text-muted-foreground hover:text-primary">
+            <RefreshCw className={`h-5 w-5 ${refreshing ? "animate-spin" : ""}`} />
           </button>
         </div>
 
@@ -187,7 +212,7 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
           <div role="alert" className="rounded-2xl border border-border bg-card p-6 text-center">
             <Newspaper className="mx-auto h-8 w-8 text-primary" />
             <p className="mt-3 text-sm text-muted-foreground">{ru ? "Не удалось загрузить новости." : "News could not be loaded."}</p>
-            <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white">{text.retry}</button>
+            <button type="button" onClick={() => void loadArticles()} className="mt-4 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white">{text.retry}</button>
           </div>
         ) : !featured ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/50 px-5 py-12 text-center text-sm text-muted-foreground">{text.empty}</div>

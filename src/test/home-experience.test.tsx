@@ -46,7 +46,7 @@ function makeAnime(id: string, title: string): Anime {
   };
 }
 
-function renderHome(animeList: Anime[], onSelect = vi.fn(), onRandomAnime = vi.fn()) {
+function renderHome(animeList: Anime[], onSelect = vi.fn(), onRandomAnime = vi.fn(), showSupport = false) {
   render(
     <HomeExperience
       animeList={animeList}
@@ -59,6 +59,7 @@ function renderHome(animeList: Anime[], onSelect = vi.fn(), onRandomAnime = vi.f
       onOpenCollection={vi.fn()}
       onSupport={vi.fn()}
       onRandomAnime={onRandomAnime}
+      showSupport={showSupport}
     />,
   );
   return onSelect;
@@ -91,6 +92,14 @@ describe("YUBERA home recommendations", () => {
     expect(screen.getAllByText("Рекомендуем")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Случайное аниме — подобрать тайтл" })).toBeInTheDocument();
 
+  });
+
+  it("places the support and YUBERA Plus banner after the random anime block", () => {
+    renderHome([makeAnime("1", "Первое аниме")], vi.fn(), vi.fn(), true);
+    const random = document.querySelector(".yubera-home-random-banner");
+    const support = screen.getByRole("button", { name: /Поддержка и YUBERA Plus/ });
+    expect(random).toBeTruthy();
+    expect(random!.compareDocumentPosition(support) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("opens a recommendation card through the existing anime navigation callback", () => {
