@@ -49,6 +49,14 @@ describe("Kodik iframe playback messages", () => {
     expect(source).toContain("event.source !== playerFrame.contentWindow");
   });
   
+  it("keeps poster and completion state resilient to transient image/player data", () => {
+    const home = readFileSync(resolve(process.cwd(), "src/components/yume/HomeExperience.tsx"), "utf8");
+    const progress = readFileSync(resolve(process.cwd(), "src/data/playback-progress.ts"), "utf8");
+    expect(home).toContain("<PosterArt anime={anime} className=\"h-full w-full\" />");
+    expect(home).toContain("const completed = item.completed;");
+    expect(progress).toContain("completed: item.completed === true");
+    expect(progress).not.toContain("inferredCompleted");
+  });
   it("does not infer completion from an iframe's startup timeupdate", () => {
     const source = readFileSync(resolve(process.cwd(), "src/routes/anime.$animeId.tsx"), "utf8");
     expect(source).toContain("let playbackProgressObserved = false");
