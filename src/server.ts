@@ -263,7 +263,9 @@ export default {
       request.method === "GET" && requestUrl.pathname === "/api/telegram/oidc/callback";
     const isProtectedNewsRead =
       request.method === "GET" && requestUrl.pathname === "/api/news";
-    if (isProtectedApiMutation || isProtectedTelegramOidcCallback || isProtectedNewsRead) {
+    const isProtectedLibrarySyncRead =
+      request.method === "GET" && requestUrl.pathname === "/api/telegram/library/sync";
+    if (isProtectedApiMutation || isProtectedTelegramOidcCallback || isProtectedNewsRead || isProtectedLibrarySyncRead) {
       let rateLimitBinding: unknown;
       try {
         const cloudflareBindings = cloudflareEnv as unknown as Record<string, unknown>;

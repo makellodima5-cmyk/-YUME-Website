@@ -234,9 +234,11 @@ export async function handleTelegramLibrarySync(request: Request): Promise<Respo
   if (!db || typeof db.prepare !== "function" || !secret) return json({ error: "sync_unavailable" }, 503);
 
   try {
-    await ensureTelegramLibrarySyncSchema(db);
     const userId = await authenticatedUserId(request, db, secret);
     if (!userId) return json({ error: "authentication_required" }, 401);
+    // Do not run schema DDL for anonymous requests. Authentication only needs
+    // the existing session table; sync tables are initialized after identity.
+    await ensureTelegramLibrarySyncSchema(db);
     if (request.method === "GET") {
       await seedLegacyItems(db, userId);
       return json({ authenticated: true, items: await readItems(db, userId) });
