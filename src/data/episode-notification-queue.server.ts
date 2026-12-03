@@ -87,7 +87,7 @@ async function processEpisodeNotificationFanout(db: Database, env: QueueEnvironm
 
   const copy = buildEpisodeNotificationCopy(job);
   await db.prepare(
-    "INSERT OR IGNORE INTO yume_notifications(id,title,body,type,target_url,poster_url,active) VALUES(?,?,?,'episode',?,?,0)",
+    "INSERT INTO yume_notifications(id,title,body,type,target_url,poster_url,active) VALUES(?,?,?,'episode',?,?,0) ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body,target_url=excluded.target_url,poster_url=excluded.poster_url",
   ).bind(job.notificationId, copy.title, copy.body, `/anime/${job.animeId}`, isSafePosterUrl(job.posterUrl) ? job.posterUrl : null).run();
 
   const notification = await db.prepare("SELECT id FROM yume_notifications WHERE id=?").bind(job.notificationId).first<{id:string}>();
