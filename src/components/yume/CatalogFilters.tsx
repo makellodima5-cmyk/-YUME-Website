@@ -55,7 +55,7 @@ export function CatalogFilters({
   genres = ALL_GENRES,
   statuses = ["Вышел", "Онгоинг", "Анонс"],
   types = ["TV", "Фильм", "OVA", "ONA"],
-  ageRatings = ["Без ограничений", "12+", "16+", "18+"],
+  ageRatings = ["0+", "12+", "16+", "18+"],
   yearMin = 1900,
   yearMax = new Date().getFullYear(),
 }: Props) {
@@ -141,7 +141,7 @@ export function CatalogFilters({
         <div className="flex justify-between text-[10px] text-muted-foreground"><span>0</span><span>10</span></div>
       </div>
 
-      <label className="mt-3 block"><span className={labelClass}>{t("filters.ageRating")}</span><span className="relative block"><select className={selectClass} value={draft.ageRating} onChange={(e) => { telegramHapticSelection(); update({ ageRating: e.target.value }); }}><option value="Любой">{t("filters.any")}</option>{ageRatings.map((rating) => <option key={rating} value={rating}>{rating === "Без ограничений" ? t("filters.unrestricted") : rating}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2.5 top-3 h-3.5 w-3.5 text-muted-foreground" /></span></label>
+      <label className="mt-3 block"><span className={labelClass}>{t("filters.ageRating")}</span><span className="relative block"><select className={selectClass} value={draft.ageRating} onChange={(e) => { telegramHapticSelection(); update({ ageRating: e.target.value }); }}><option value="Любой">{t("filters.any")}</option>{ageRatings.map((rating) => <option key={rating} value={rating}>{rating}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2.5 top-3 h-3.5 w-3.5 text-muted-foreground" /></span></label>
 
       <div className="mt-4 flex gap-2">
         <button type="button" onClick={() => { telegramHapticImpact("light"); onReset(); }} className="h-9 flex-1 rounded-lg border border-border bg-secondary text-sm transition hover:bg-accent">{t("catalog.reset")}</button>
