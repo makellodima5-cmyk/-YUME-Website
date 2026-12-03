@@ -127,6 +127,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "stylesheet", href: "/yubera-redesign.css" },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
     ],
   }),
