@@ -127,6 +127,7 @@ function AnimeDetailPage() {
   const navigate = useNavigate();
   const { anime, relatedAnime, apiError, ratingEnabled } = Route.useLoaderData();
   const playerSectionRef = useRef<HTMLElement | null>(null);
+  const autoScrollToPlayerRef = useRef(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [inList, setInList] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
@@ -201,8 +202,20 @@ function AnimeDetailPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("watch") === "1") setWatchMode("episodes");
+    if (params.get("watch") === "1") {
+      autoScrollToPlayerRef.current = true;
+      setWatchMode("episodes");
+    }
   }, []);
+
+  useEffect(() => {
+    if (watchMode !== "episodes" || !autoScrollToPlayerRef.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      playerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      autoScrollToPlayerRef.current = false;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [watchMode, animeId]);
   const displayableScreenshots = screenshots.flatMap((screenshot) => {
     const proxied = toSameOriginShikimoriScreenshot(screenshot);
     return proxied ? [proxied] : [];
@@ -383,13 +396,14 @@ function AnimeDetailPage() {
         }).catch(() => undefined);
       };
       if (playbackEvent.type === "ended") {
-        if (lastKnownDuration !== null) void syncServerWatch(lastSavedPosition, lastKnownDuration);
+        const completionPosition = lastSavedPosition >= 5 ? lastSavedPosition : (lastKnownDuration ?? 0);
+        if (lastKnownDuration !== null) void syncServerWatch(completionPosition, lastKnownDuration);
         markPlaybackEpisodeCompleted({
           ...progressEntry,
-          positionSeconds: Math.max(0, lastSavedPosition),
+          positionSeconds: completionPosition,
           durationSeconds: lastKnownDuration,
         });
-        syncContinueWatching(true, Math.max(0, lastSavedPosition), lastKnownDuration);
+        syncContinueWatching(true, completionPosition, lastKnownDuration);
         if (!serverCompletionSaved) {
           serverCompletionSaved = true;
           void fetch("/api/telegram/history", {
@@ -402,11 +416,12 @@ function AnimeDetailPage() {
               event: "completed",
               episodeNumber: kodikEpisode,
               seasonNumber: kodikSeason,
-              watchedSeconds: Math.max(0, lastSavedPosition),
+              watchedSeconds: completionPosition,
               durationSeconds: lastKnownDuration,
             }),
           }).catch(() => undefined);
         }
+        lastSavedPosition = completionPosition;
         return;
       }
 
@@ -457,6 +472,7 @@ function AnimeDetailPage() {
               animeId,
               event: "progress",
               episodeNumber: kodikEpisode,
+              seasonNumber: kodikSeason,
               watchedSeconds,
               durationSeconds,
             }),

@@ -911,11 +911,11 @@ export async function handleContinueWatching(request: Request): Promise<Response
     const userId = await authenticatedTelegramUserId(request, db, secret);
     if (!userId) return jsonResponse({ authenticated: false, error: "authentication_required" }, 401);
     if (request.method === "GET") {
-      // Existing viewing history predates Continue Watching. Recover only confirmed,
-      // unfinished episode progress; legacy history does not contain a voiceover ID.
-      // INSERT OR IGNORE preserves explicit hidden states and all newer progress rows.
+      // Viewing history predates Continue Watching and has no voiceover ID.
+      // Repair only legacy/empty voiceover rows, using the single latest history row
+      // stored per anime. Never replace a newer Continue Watching record or a hidden row.
       await db.prepare(`
-        INSERT OR IGNORE INTO yume_continue_watching
+        INSERT INTO yume_continue_watching
           (user_id, anime_id, payload_json, hidden, updated_at_epoch_ms)
         SELECT user_id, anime_id,
           json_object(
@@ -924,7 +924,7 @@ export async function handleContinueWatching(request: Request): Promise<Response
             'episode', episode_number,
             'positionSeconds', MAX(0, position_millis / 1000.0),
             'durationSeconds', CASE WHEN duration_millis > 0 THEN duration_millis / 1000.0 ELSE NULL END,
-            'completed', 0,
+            'completed', CASE WHEN duration_millis > 0 AND position_millis >= duration_millis * 0.95 THEN 1 ELSE 0 END,
             'translationId', '',
             'translationTitle', ''
           ),
@@ -934,7 +934,15 @@ export async function handleContinueWatching(request: Request): Promise<Response
         WHERE user_id = ?
           AND episode_number IS NOT NULL
           AND position_millis >= 5000
-          AND (duration_millis <= 0 OR position_millis < duration_millis * 0.95)
+        ON CONFLICT(user_id, anime_id) DO UPDATE SET
+          payload_json = excluded.payload_json,
+          updated_at_epoch_ms = excluded.updated_at_epoch_ms
+        WHERE yume_continue_watching.hidden = 0
+          AND COALESCE(json_extract(yume_continue_watching.payload_json, '$.translationId'), '') = ''
+          AND (
+            excluded.updated_at_epoch_ms >= yume_continue_watching.updated_at_epoch_ms
+            OR COALESCE(CAST(json_extract(yume_continue_watching.payload_json, '$.positionSeconds') AS REAL), 0) < 5
+          )
       `).bind(userId).run();
       const rows = await db.prepare("SELECT anime_id AS animeId, payload_json AS payloadJson, updated_at_epoch_ms AS updatedAtEpochMillis FROM yume_continue_watching WHERE user_id = ? AND hidden = 0 ORDER BY updated_at_epoch_ms DESC")
         .bind(userId).all<{ animeId: string; payloadJson: string; updatedAtEpochMillis: number }>();
@@ -976,11 +984,12 @@ export async function handleContinueWatching(request: Request): Promise<Response
     const nextSeason = input.nextSeason === null || input.nextSeason === undefined ? null : input.nextSeason;
     if ((nextEpisode !== null && (typeof nextEpisode !== "number" || !Number.isInteger(nextEpisode) || nextEpisode < 1 || nextEpisode > 10_000)) ||
         (nextSeason !== null && (typeof nextSeason !== "number" || !Number.isInteger(nextSeason) || nextSeason < 1 || nextSeason > 100))) return jsonResponse({ error: "invalid_next_episode" }, 400);
+    const effectiveCompleted = input.completed === true || (typeof durationSeconds === "number" && positionSeconds / durationSeconds >= 0.95);
     const payload = {
       title: input.title.trim().slice(0, 240),
       posterUrl: typeof input.posterUrl === "string" && /^https?:\/\//i.test(input.posterUrl) ? input.posterUrl.slice(0, 2048) : null,
       seasonNumber, episode: episodeNumber, positionSeconds, durationSeconds: durationSeconds ?? null,
-      completed: input.completed,
+      completed: effectiveCompleted,
       translationId: typeof input.translationId === "string" ? input.translationId.slice(0, 120) : "",
       translationTitle: typeof input.translationTitle === "string" ? input.translationTitle.slice(0, 160) : "",
       nextSeason, nextEpisode,

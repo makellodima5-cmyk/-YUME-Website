@@ -49,15 +49,16 @@ describe("Continue Watching legacy history recovery", () => {
     }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ authenticated: true, items: [] });
-    const backfill = db.executed.find(entry => entry.sql.includes("INSERT OR IGNORE INTO yume_continue_watching"));
+    const backfill = db.executed.find(entry => entry.sql.includes("INSERT INTO yume_continue_watching"));
     expect(backfill).toBeDefined();
     expect(backfill?.values).toEqual(["user-continue-test"]);
     expect(backfill?.sql).toContain("FROM yume_view_history");
     expect(backfill?.sql).toContain("position_millis >= 5000");
-    expect(backfill?.sql).toContain("position_millis < duration_millis * 0.95");
+    expect(backfill?.sql).toContain("duration_millis * 0.95 THEN 1 ELSE 0 END");
     expect(backfill?.sql).toContain("'translationId', ''");
-    expect(backfill?.sql).toContain("INSERT OR IGNORE");
-    expect(db.executed.findIndex(entry => entry.sql.includes("INSERT OR IGNORE INTO yume_continue_watching")))
+    expect(backfill?.sql).toContain("ON CONFLICT(user_id, anime_id) DO UPDATE");
+    expect(backfill?.sql).toContain("json_extract(yume_continue_watching.payload_json");
+    expect(db.executed.findIndex(entry => entry.sql.includes("INSERT INTO yume_continue_watching")))
       .toBeLessThan(db.executed.findIndex(entry => entry.sql.includes("SELECT anime_id AS animeId")));
   });
 });
