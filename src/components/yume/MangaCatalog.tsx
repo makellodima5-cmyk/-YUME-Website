@@ -9,7 +9,9 @@ type Tab = "all" | "popular" | "new" | "completed";
 type Sort = "recent" | "rating" | "chapters" | "title" | "year";
 function isCompleted(item:MangaItem){return item.status==="completed";}
 function timestamp(value:string|null|undefined){const n=value?Date.parse(value):NaN;return Number.isFinite(n)?n:0;}
-function MangaCard({item,ru,rating}:{item:MangaItem;ru:boolean;rating:number|null}){
+export type MangaCatalogCardItem = Pick<MangaImportRecord, "id" | "title" | "coverUrl" | "genres" | "status" | "sourceRating">;
+
+export function MangaCatalogCard({item,ru,rating}:{item:MangaCatalogCardItem;ru:boolean;rating:number|null}){
  const [failed,setFailed]=useState(false);
  const displayRating=rating??item.sourceRating;
  const genres=item.genres.filter(Boolean).slice(0,2).join(" · ");
@@ -97,6 +99,6 @@ export function MangaCatalog({language}:Props){
   </div>
   <p className="px-1 text-xs text-muted-foreground" role="status" aria-live="polite">{loading?(ru?"Загружаем каталог манги…":"Loading manga catalogue…"):(ru?`Найдено: ${visible.length}`:`Found: ${visible.length}`)}</p>
   {error&&<div role="alert" className="rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">{error}</div>}
-  {loading?<div className="grid grid-cols-2 gap-2">{Array.from({length:6},(_,i)=><div key={i} className="h-[142px] animate-pulse rounded-xl bg-white/5"/>)}</div>:visible.length===0?<div className="rounded-2xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">{ru?"По заданным условиям ничего не найдено.":"No manga match these filters."}</div>:<div className="grid grid-cols-2 gap-2">{visible.map(item=><MangaCard key={item.id} item={item} ru={ru} rating={userRatings[item.id]??null}/>)}</div>}
+  {loading?<div className="grid grid-cols-2 gap-2">{Array.from({length:6},(_,i)=><div key={i} className="h-[142px] animate-pulse rounded-xl bg-white/5"/>)}</div>:visible.length===0?<div className="rounded-2xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">{ru?"По заданным условиям ничего не найдено.":"No manga match these filters."}</div>:<div className="grid grid-cols-2 gap-2">{visible.map(item=><MangaCatalogCard key={item.id} item={item} ru={ru} rating={userRatings[item.id]??null}/>)}</div>}
  </section>;
 }

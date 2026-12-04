@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Header } from "@/components/yume/Header";
 import { UserAnimeRating } from "@/components/yume/UserAnimeRating";
+import { MangaCatalogCard } from "@/components/yume/MangaCatalog";
+import { findRelatedManga, type MangaRelatedRecord } from "@/data/manga-catalog.shared";
 import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { useYumePreferences } from "@/data/preferences";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
@@ -79,28 +81,27 @@ function MangaDetailPage() {
       .then(response => response.ok ? response.json() : null)
       .then(data => {
         if (controller.signal.aborted || !item || !Array.isArray(data?.items)) return;
-        const all = (data.items as MangaRecord[]).filter(row => row && typeof row.id === "string" && row.id !== id);
-        const normalize = (value: string) => value.toLocaleLowerCase("ru").normalize("NFKC")
-          .replace(/[「」『』【】［］()[\]{}]/g, " ").replace(/[,:;.!?]/g, " ")
-          .replace(/\b(?:том|тома|volume|vol\.?|часть|part|chapter|глава)\s*\d+(?:[.,]\d+)?\b/gi, " ")
-          .replace(/\s+(?:том|тома|volume|vol\.?|часть|part)\s*\d+\s*$/i, " ")
-          .replace(/\s+/g, " ").trim();
-        const titleKeys = [item.title, ...(Array.isArray(item.alternativeTitles) ? item.alternativeTitles : [])]
-          .filter((value): value is string => typeof value === "string" && value.trim()).map(normalize);
-        const ownGenres = new Set((item.genres ?? []).map(value => value.toLocaleLowerCase("ru").trim()).filter(Boolean));
-        const exact: MangaRecord[] = [];
-        const genreMatches: MangaRecord[] = [];
-        for (const candidate of all) {
-          const candidateKeys = [candidate.title, ...(Array.isArray(candidate.alternativeTitles) ? candidate.alternativeTitles : [])]
-            .filter((value): value is string => typeof value === "string" && value.trim()).map(normalize);
-          if (candidateKeys.some(key => titleKeys.includes(key))) exact.push(candidate);
-          else if ((candidate.genres ?? []).some(genre => ownGenres.has(genre.toLocaleLowerCase("ru").trim()))) genreMatches.push(candidate);
-        }
-        const byRating = (a: MangaRecord, b: MangaRecord) => (Number(b.sourceRating) || 0) - (Number(a.sourceRating) || 0);
-        setRelated([...exact.sort(byRating), ...genreMatches.sort((a,b) => {
-          const overlap = (row: MangaRecord) => (row.genres ?? []).filter(g => ownGenres.has(g.toLocaleLowerCase("ru").trim())).length;
-          return overlap(b) - overlap(a) || byRating(a,b);
-        })].slice(0, 12));
+        const all = (data.items as MangaRecord[]).filter(row => row && typeof row.id === "string");
+        const relatedCandidates: MangaRelatedRecord[] = all.flatMap(candidate => {
+          if (typeof candidate.kind !== "string" || !Array.isArray(candidate.genres) || !Array.isArray(candidate.alternativeTitles)) return [];
+          return [{
+            id: candidate.id,
+            title: candidate.title,
+            alternativeTitles: candidate.alternativeTitles.filter((value): value is string => typeof value === "string"),
+            kind: candidate.kind as MangaRelatedRecord["kind"],
+            genres: candidate.genres.filter((value): value is string => typeof value === "string"),
+            sourceRating: typeof candidate.sourceRating === "number" ? candidate.sourceRating : null,
+          }];
+        });
+        const currentRelated: MangaRelatedRecord = {
+          id: item.id,
+          title: item.title,
+          alternativeTitles: Array.isArray(item.alternativeTitles) ? item.alternativeTitles.filter((value): value is string => typeof value === "string") : [],
+          kind: typeof item.kind === "string" ? item.kind as MangaRelatedRecord["kind"] : "unknown",
+          genres: Array.isArray(item.genres) ? item.genres.filter((value): value is string => typeof value === "string") : [],
+          sourceRating: typeof item.sourceRating === "number" ? item.sourceRating : null,
+        };
+        setRelated(findRelatedManga(currentRelated, relatedCandidates));
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -151,11 +152,18 @@ function MangaDetailPage() {
           </section>
           {sourceRating !== null && sourceRating > 0 && <section className="space-y-1 rounded-2xl border border-border bg-card/60 p-4"><h3 className="font-semibold">{ru ? "Оценка источника" : "Source rating"}</h3><p className="text-sm text-muted-foreground">{sourceRating.toFixed(1)}{typeof item.sourceRatingCount === "number" ? " · " + String(item.sourceRatingCount) : ""}</p></section>}
           <UserAnimeRating mangaId={id} language={ru ? "ru" : "en"} />
-          {related.length > 0 && <section className="mt-7 space-y-3"><h2 className="text-xl font-bold">{ru ? "Похожие манги" : "Similar manga"}</h2>
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">{related.map(candidate => <Link key={candidate.id} to="/manga/$mangaId" params={{ mangaId: candidate.id }} className="group min-w-0">
-              <div className="aspect-[2/3] overflow-hidden rounded-xl bg-card">{candidate.coverUrl && <img src={candidate.coverUrl} alt={candidate.title} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />}</div>
-              <p className="mt-1.5 line-clamp-2 text-xs font-semibold">{candidate.title}</p>
-            </Link>)}</div>
+          {related.length > 0 && <section id="manga-related" className="mt-7 space-y-3">
+            <h2 className="text-xl font-bold">{ru ? "Похожие" : "Similar"}</h2>
+            <div className="yubera-detail-related-row">
+              {related.map(candidate => <MangaCatalogCard key={candidate.id} item={{
+                id: candidate.id,
+                title: candidate.title,
+                coverUrl: typeof candidate.coverUrl === "string" ? candidate.coverUrl : null,
+                genres: Array.isArray(candidate.genres) ? candidate.genres.filter((value): value is string => typeof value === "string") : [],
+                status: typeof candidate.status === "string" ? candidate.status : null,
+                sourceRating: typeof candidate.sourceRating === "number" ? candidate.sourceRating : null,
+              }} ru={ru} rating={null} />)}
+            </div>
           </section>}
         </> : null}
     </main>
