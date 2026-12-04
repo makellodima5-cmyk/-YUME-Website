@@ -59,6 +59,7 @@ export function YuberaAiFloatingButton() {
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 && event.pointerType !== "touch") return;
+    suppressClick.current = false;
     clearPressTimer();
     pressOrigin.current = { x: event.clientX, y: event.clientY };
     dragging.current = false;
@@ -96,10 +97,12 @@ export function YuberaAiFloatingButton() {
       const droppedOnDismiss = Boolean(target
         && event.clientX >= target.left && event.clientX <= target.right
         && event.clientY >= target.top && event.clientY <= target.bottom);
-      if (droppedOnDismiss) setHidden(true);
-      setDragMode(false);
+      if (droppedOnDismiss) {
+        setHidden(true);
+        setDragMode(false);
+        setOverDismiss(false);
+      }
       setDragOffset({ x: 0, y: 0 });
-      setOverDismiss(false);
       dragging.current = false;
       return;
     }
@@ -113,9 +116,18 @@ export function YuberaAiFloatingButton() {
       {dragMode && (
         <div
           ref={dismissRef}
-          role="img"
+          role="button"
+          tabIndex={0}
           className={`yubera-ai-dismiss-target${overDismiss ? " is-active" : ""}`}
-          aria-label={language === "ru" ? "Перетащите сюда, чтобы скрыть AI чат" : "Drop here to hide AI chat"}
+          aria-label={language === "ru" ? "Скрыть AI чат" : "Hide AI chat"}
+          onClick={() => { setHidden(true); setDragMode(false); }}
+          onKeyDown={event => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              setHidden(true);
+              setDragMode(false);
+            }
+          }}
         >
           <X className="h-7 w-7" strokeWidth={2.8} />
         </div>

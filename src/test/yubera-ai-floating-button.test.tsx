@@ -34,7 +34,7 @@ describe("YuberaAiFloatingButton hide gesture", () => {
     const button = screen.getByRole("button", { name: /Открыть YUBERA AI/ });
     fireEvent(button, new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 24, clientY: 120 }));
     act(() => { vi.advanceTimersByTime(450); });
-    const target = screen.getByRole("img", { name: "Перетащите сюда, чтобы скрыть AI чат" });
+    const target = screen.getByRole("button", { name: "Скрыть AI чат" });
     expect(target).toBeInTheDocument();
     vi.spyOn(target, "getBoundingClientRect").mockReturnValue({
       x: 0, y: 0, top: 0, left: 0, right: 56, bottom: 56, width: 56, height: 56, toJSON: () => ({}),
@@ -57,6 +57,33 @@ describe("YuberaAiFloatingButton hide gesture", () => {
     fireEvent(button, new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
     fireEvent(button, new MouseEvent("pointermove", { bubbles: true, clientX: 30, clientY: 30 }));
     fireEvent(button, new MouseEvent("pointerup", { bubbles: true, button: 0, clientX: 30, clientY: 30 }));
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("YuberaAiFloatingButton dismiss control", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    router.navigate.mockReset();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the dismiss target available after a hold so it can be tapped", async () => {
+    render(<YuberaAiFloatingButton />);
+    await act(async () => { await Promise.resolve(); });
+    const button = screen.getByRole("button", { name: /Открыть YUBERA AI/ });
+    fireEvent(button, new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 24, clientY: 120 }));
+    act(() => { vi.advanceTimersByTime(450); });
+    fireEvent(button, new MouseEvent("pointerup", { bubbles: true, button: 0, clientX: 24, clientY: 120 }));
+    const dismiss = screen.getByRole("button", { name: "Скрыть AI чат" });
+    fireEvent.click(dismiss);
+    expect(screen.queryByRole("button", { name: /Открыть YUBERA AI/ })).not.toBeInTheDocument();
     expect(router.navigate).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,7 @@ import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Play } 
 import type { Anime } from "@/data/anime";
 import { useYumePreferences } from "@/data/preferences";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
+import { getMangaReaderNavigation } from "@/data/manga-reader-navigation";
 
 type Chapter = { id: string; label: string; number: string; volume: string | null; pages?: number; publishedAt?: string | null };
 type Manga = { id: string; title: string; coverUrl: string | null; provider: string; sourceUrl: string };
@@ -204,6 +205,7 @@ function MangaReaderPage() {
   const [chapterId, setChapterId] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
   const [pages, setPages] = useState<string[]>([]);
+  const [pagesChapterId, setPagesChapterId] = useState("");
   const [loading, setLoading] = useState(true);
   const [pagesLoading, setPagesLoading] = useState(false);
   const [error, setError] = useState("");
@@ -261,17 +263,24 @@ function MangaReaderPage() {
 
   useEffect(() => {
     if (!chapterId) return;
-    let cancelled = false;
-    setPages([]); setPageError(""); setPagesLoading(true);
-    fetch("/api/admin/manga-reader?action=pages&id=" + encodeURIComponent(id) + "&chapterId=" + encodeURIComponent(chapterId), { credentials: "same-origin", cache: "no-store" })
+    const controller = new AbortController();
+    setPages([]); setPagesChapterId(""); setPageError(""); setPagesLoading(true);
+    fetch("/api/admin/manga-reader?action=pages&id=" + encodeURIComponent(id) + "&chapterId=" + encodeURIComponent(chapterId), {
+      credentials: "same-origin", cache: "no-store", signal: controller.signal,
+    })
       .then(async response => {
         const payload = await response.json().catch(() => ({})) as { pages?: string[]; error?: string };
         if (!response.ok) throw new Error(payload.error || (ru ? "Не удалось загрузить страницы." : "Could not load chapter pages."));
-        if (!cancelled) setPages(Array.isArray(payload.pages) ? payload.pages : []);
+        if (!controller.signal.aborted) {
+          setPages(Array.isArray(payload.pages) ? payload.pages : []);
+          setPagesChapterId(chapterId);
+        }
       })
-      .catch(reason => { if (!cancelled) setPageError(reason instanceof Error ? reason.message : "Reader error"); })
-      .finally(() => { if (!cancelled) setPagesLoading(false); });
-    return () => { cancelled = true; };
+      .catch(reason => {
+        if (!controller.signal.aborted) setPageError(reason instanceof Error ? reason.message : "Reader error");
+      })
+      .finally(() => { if (!controller.signal.aborted) setPagesLoading(false); });
+    return () => controller.abort();
   }, [id, chapterId, ru]);
 
   const chapterIndex = chapters.findIndex(chapter => chapter.id === chapterId);
@@ -286,7 +295,12 @@ function MangaReaderPage() {
       image.src = source;
     }
   }, [pages, pageIndex]);
-  useEffect(() => { if (pages.length && restorePageIndex !== null) { setPageIndex(Math.min(restorePageIndex, pages.length - 1)); setRestorePageIndex(null); } }, [pages.length, restorePageIndex]);
+  useEffect(() => {
+    if (pagesChapterId === chapterId && pages.length && restorePageIndex !== null) {
+      setPageIndex(Math.min(restorePageIndex, pages.length - 1));
+      setRestorePageIndex(null);
+    }
+  }, [pagesChapterId, chapterId, pages.length, restorePageIndex]);
 
   const saveProgress = (nextPage: number, nextChapterId = chapterId, nextChapterIndex = chapterIndex) => {
     if (!nextChapterId || nextChapterIndex < 0) return;
@@ -306,21 +320,52 @@ function MangaReaderPage() {
     setChapterId(target.id); setPageIndex(0); setChapterMenuOpen(false);
     saveProgress(0, target.id, nextIndex);
   };
-  const nextPage = () => {
-    if (pageIndex < pages.length - 1) { const next = pageIndex + 1; setPageIndex(next); saveProgress(next); }
-    else if (chapterIndex >= 0 && chapterIndex < chapters.length - 1) changeChapter(chapterIndex + 1);
+  const readerReady = !loading && !pagesLoading && !pageError && pagesChapterId === chapterId && pages.length > 0;
+  const navigatePage = (direction: "next" | "previous") => {
+    if (!readerReady) return;
+    const target = getMangaReaderNavigation({
+      direction, pageIndex, pageCount: pages.length, chapterIndex, chapterCount: chapters.length, ready: readerReady,
+    });
+    if (!target) return;
+    if (target.type === "page") {
+      setPageIndex(target.pageIndex);
+      saveProgress(target.pageIndex);
+      return;
+    }
+    const chapter = chapters[target.chapterIndex];
+    if (chapter) {
+      setChapterId(chapter.id);
+      setPageIndex(0);
+      setChapterMenuOpen(false);
+      saveProgress(0, chapter.id, target.chapterIndex);
+    }
   };
-  const previousPage = () => {
-    if (pageIndex > 0) { const next = pageIndex - 1; setPageIndex(next); saveProgress(next); }
-    else if (chapterIndex > 0) { const targetIndex = chapterIndex - 1; const target = chapters[targetIndex]; if (target) { setChapterId(target.id); setPageIndex(0); saveProgress(0, target.id, targetIndex); } }
-  };
+  const nextPage = () => navigatePage("next");
+  const previousPage = () => navigatePage("previous");
 
-  return <div className="fixed inset-0 z-40 flex flex-col bg-black text-white" onKeyDown={event => { if (event.key === "ArrowRight") nextPage(); if (event.key === "ArrowLeft") previousPage(); }} tabIndex={-1}>
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (chapterMenuOpen || !readerReady) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        nextPage();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        previousPage();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [chapterMenuOpen, readerReady, pageIndex, pages.length, chapterIndex, chapters.length]);
+
+  return <div className="fixed inset-0 z-40 flex flex-col bg-black text-white">
     {!telegram && <div className="shrink-0"><Header setView={() => navigate({ to: "/manga/$mangaId", params: { mangaId: id } })} variant="detail" /></div>}
     <main
       className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden touch-manipulation ${telegram ? "pt-[env(safe-area-inset-top)]" : "pt-[72px]"}`}
       onPointerUp={event => {
-        if (event.pointerType === "mouse" && event.button !== 0) return;
+        if (!readerReady || (event.pointerType === "mouse" && event.button !== 0)) return;
         const target = event.target as HTMLElement;
         if (target.closest("button")) return;
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -333,24 +378,26 @@ function MangaReaderPage() {
         : chapters.length === 0 ? <p className="p-5 text-sm text-white/70">{ru ? "Главы не найдены." : "No chapters found."}</p>
         : pagesLoading ? <div className="flex items-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем страницу…" : "Loading page…"}</div>
         : pageError ? <p role="alert" className="p-5 text-sm text-amber-200">{pageError}</p>
+        : pagesChapterId !== chapterId ? <div className="flex items-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем страницу…" : "Loading page…"}</div>
+        : pages.length === 0 ? <p className="p-5 text-sm text-white/70">{ru ? "В этой главе нет доступных страниц." : "No pages are available in this chapter."}</p>
         : pages[pageIndex] ? <>
           <img src={pages[pageIndex]} alt={ru ? "Страница " + (pageIndex + 1) : "Page " + (pageIndex + 1)} draggable={false} decoding="async" className="max-h-full max-w-full select-none object-contain" />
         </> : null}
     </main>
     {!loading && !error && chapters.length > 0 && <footer className="relative z-50 shrink-0 border-t border-white/10 bg-[#101014]/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl">
       <div className="mx-auto flex max-w-3xl items-center gap-2">
-        <button type="button" disabled={chapterIndex <= 0} onClick={() => changeChapter(chapterIndex - 1)} aria-label={ru ? "Предыдущая глава" : "Previous chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
+        <button type="button" disabled={pagesLoading || pagesChapterId !== chapterId || chapterIndex <= 0} onClick={() => changeChapter(chapterIndex - 1)} aria-label={ru ? "Предыдущая глава" : "Previous chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
         <div className="relative min-w-0 flex-1">
           <button type="button" onClick={() => setChapterMenuOpen(value => !value)} aria-expanded={chapterMenuOpen} className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/5 px-3 text-sm">
             <span className="truncate">{currentChapter?.label ?? (ru ? "Выбрать главу" : "Select chapter")}</span><ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${chapterMenuOpen ? "rotate-180" : ""}`} />
           </button>
-          {chapterMenuOpen && <div className="absolute bottom-full left-0 z-[60] mb-2 max-h-[min(55dvh,calc(100dvh-180px))] w-full touch-pan-y overscroll-y-contain [webkit-overflow-scrolling:touch] overflow-y-auto rounded-xl border border-white/15 bg-[#1c1c22] p-1 shadow-2xl">
+          {chapterMenuOpen && <div className="absolute bottom-full left-0 z-[60] mb-2 max-h-[min(55dvh,calc(100dvh-180px))] w-full touch-pan-y overscroll-y-contain [-webkit-overflow-scrolling:touch] overflow-y-auto rounded-xl border border-white/15 bg-[#1c1c22] p-1 shadow-2xl">
             {chapters.map((chapter, index) => <button key={chapter.id} type="button" onClick={() => changeChapter(index)} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${chapter.id === chapterId ? "bg-primary text-primary-foreground" : "text-white/85 hover:bg-white/10"}`}>{chapter.label}</button>)}
           </div>}
         </div>
-        <button type="button" disabled={chapterIndex < 0 || chapterIndex >= chapters.length - 1} onClick={() => changeChapter(chapterIndex + 1)} aria-label={ru ? "Следующая глава" : "Next chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
+        <button type="button" disabled={pagesLoading || pagesChapterId !== chapterId || chapterIndex < 0 || chapterIndex >= chapters.length - 1} onClick={() => changeChapter(chapterIndex + 1)} aria-label={ru ? "Следующая глава" : "Next chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
       </div>
-      <p className="mx-auto mt-1 max-w-3xl text-center text-[10px] text-white/45">{currentChapter?.label ?? ""} · {pages.length ? (pageIndex + 1) + " / " + pages.length : ""}</p>
+      <p className="mx-auto mt-1 max-w-3xl text-center text-[10px] text-white/45">{currentChapter?.label ?? ""} · {pagesChapterId === chapterId && pages.length ? (pageIndex + 1) + " / " + pages.length : ""}</p>
     </footer>}
   </div>;
 }
