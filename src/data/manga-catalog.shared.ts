@@ -40,7 +40,7 @@ export function normalizeMangaImportRecord(value:unknown):MangaImportRecord|null
  !Array.isArray(x.genres)||!Array.isArray(x.authors)||typeof x.sourceUrl!=="string"||typeof x.importedAt!=="string")return null;
  const hosts:Record<MangaProvider,string[]>={mangalib:["mangalib.me","mangalib.org"],remanga:["remanga.org"],comick:["comick.dev","comick.io"],mangadex:["mangadex.org"]};
  let source:URL;try{source=new URL(x.sourceUrl);if(source.protocol!=="https:"||!hosts[x.provider].includes(source.hostname.toLowerCase()))return null;}catch{return null;}
- let cover:string|null=typeof x.coverUrl==="string"?x.coverUrl:null;if(cover){try{if(new URL(cover).protocol!=="https:")return null;}catch{return null;}}
+ const cover:string|null=typeof x.coverUrl==="string"?x.coverUrl:null;if(cover){try{if(new URL(cover).protocol!=="https:")return null;}catch{return null;}}
  const popularityType=["follows","views","rank","trending","unknown"].includes(String(x.sourcePopularityType))?x.sourcePopularityType??null:null;
  return {id:x.id!,provider:x.provider,externalId:x.externalId,title:x.title.trim(),alternativeTitles:x.alternativeTitles.filter(v=>typeof v==="string").slice(0,30),
  description:x.description,coverUrl:cover,year:finite(x.year,0,3000),kind:x.kind,status:normalizeMangaStatus(x.status),
