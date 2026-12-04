@@ -2263,3 +2263,15 @@ html[data-theme="light"] .yubera-bottom-nav {
 .yubera-home-continue-menu{position:absolute;z-index:5;right:4px;top:27px;min-width:190px;border:1px solid var(--border);border-radius:12px;background:var(--popover);padding:5px;box-shadow:0 8px 25px rgba(0,0,0,.28)}
 .yubera-home-continue-menu button{width:100%;padding:9px;text-align:left;font-size:11px;line-height:1.35}
 @media(min-width:768px){.yubera-home-continue-card{flex-basis:360px}}
+
+/* Compact animated previews for manga reader modes. */
+.yubera-reader-mode-demo { position: relative; }
+.yubera-reader-demo-page { display:block; width:19px; height:34px; border:1px solid rgba(255,255,255,.72); border-radius:3px; background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.04)); }
+.yubera-reader-demo-page-back { opacity:.58; }
+.yubera-reader-demo-page-front { transform-origin:left center; animation:yubera-reader-page-flip 2.4s ease-in-out infinite; }
+.yubera-reader-demo-cursor { position:absolute; z-index:2; font-size:15px; color:#fff; filter:drop-shadow(0 1px 2px #000); animation:yubera-reader-tap 2.4s ease-in-out infinite; }
+.yubera-reader-demo-stack { animation:yubera-reader-stack-scroll 2.8s ease-in-out infinite; }
+@keyframes yubera-reader-page-flip { 0%,18%,100% { transform:perspective(90px) rotateY(0); } 42%,66% { transform:perspective(90px) rotateY(-58deg); } }
+@keyframes yubera-reader-tap { 0%,18%,100% { transform:translate(12px,9px) scale(1); opacity:.95; } 32% { transform:translate(3px,9px) scale(.8); opacity:1; } 48%,70% { transform:translate(12px,9px) scale(1); opacity:.95; } }
+@keyframes yubera-reader-stack-scroll { 0%,15% { transform:translateY(0); } 55%,80% { transform:translateY(-21px); } 100% { transform:translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .yubera-reader-demo-page-front,.yubera-reader-demo-cursor,.yubera-reader-demo-stack { animation:none; } }
