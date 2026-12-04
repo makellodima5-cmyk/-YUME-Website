@@ -235,22 +235,29 @@ async function verifyImageSource(source: string, signature: string): Promise<boo
 }
 
 function parseMangaLibChapters(payload: unknown): Chapter[] {
-  return rows(payload).flatMap(value => {
+  const chapters = rows(payload).flatMap(value => {
     const row = object(value);
     const number = clean(row.number ?? row.chapter ?? row.chapter_number);
     if (!number || !/^[0-9]+(?:[.,][0-9]+)?$/.test(number)) return [];
     const volume = clean(row.volume ?? row.volume_number, 30) || null;
-    const branches = Array.isArray(row.branches) ? row.branches : [row];
-    return branches.flatMap(branchValue => {
-      const branch = object(branchValue);
-      const branchId = clean(branch.branch_id ?? branch.id ?? row.branch_id, 30);
-      if (!/^\d{1,20}$/.test(branchId)) return [];
-      const teams = Array.isArray(branch.teams) ? branch.teams.map(team => clean(object(team).name, 100)).filter(Boolean) : [];
-      const title = [clean(row.name ?? row.title ?? row.chapter_name), ...teams].filter(Boolean).join(" · ");
-      const id = [branchId, number, volume ?? ""].join(":");
-      return [{ id, label: ["Глава " + number, title].filter(Boolean).join(" · "), number, volume, branchId, publishedAt: clean(branch.created_at ?? row.created_at) || null }];
-    });
-  }).sort((a, b) => Number(a.number.replace(",", ".")) - Number(b.number.replace(",", ".")) || a.label.localeCompare(b.label, "ru"));
+    // MangaLib exposes translation branches as separate rows. They are editions
+    // of the same chapter, not additional chapters; keep one stable default branch
+    // so the reader's progress denominator matches the catalogue chapter count.
+    const branchValue = Array.isArray(row.branches) ? row.branches[0] : row;
+    const branch = object(branchValue);
+    const branchId = clean(branch.branch_id ?? branch.id ?? row.branch_id, 30);
+    if (!/^\d{1,20}$/.test(branchId)) return [];
+    const teams = Array.isArray(branch.teams) ? branch.teams.map(team => clean(object(team).name, 100)).filter(Boolean) : [];
+    const title = [clean(row.name ?? row.title ?? row.chapter_name), ...teams].filter(Boolean).join(" · ");
+    const id = [branchId, number, volume ?? ""].join(":");
+    return [{ id, label: ["Глава " + number, title].filter(Boolean).join(" · "), number, volume, branchId, publishedAt: clean(branch.created_at ?? row.created_at) || null }];
+  });
+  const unique = new Map<string, typeof chapters[number]>();
+  for (const chapter of chapters) {
+    const key = chapter.number.replace(",", ".") + ":" + (chapter.volume ?? "");
+    if (!unique.has(key)) unique.set(key, chapter);
+  }
+  return [...unique.values()].sort((a, b) => Number(a.number.replace(",", ".")) - Number(b.number.replace(",", ".")) || a.label.localeCompare(b.label, "ru"));
 }
 async function mangaLibPages(item: MangaImportRecord, chapterId: string): Promise<string[]> {
   const slug = slugFromSource(item);
