@@ -30,7 +30,7 @@ import {
   Languages,
 } from "lucide-react";
 import type { Anime } from "@/data/anime";
-import { resolveSavedAnimeByIds } from "@/data/saved-anime-resolver.client";
+import { resolveSavedAnimeByIds } from "@/data/saved-anime-resolver";
 import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import { YuberaProfileHub } from "./YuberaProfileHub";

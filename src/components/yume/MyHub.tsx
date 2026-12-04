@@ -6,7 +6,7 @@ import { useYumePreferences, displayAnimeTitle } from "@/data/preferences";
 import { SectionBanner } from "./Sections";
 import { PosterArt } from "./Poster";
 import { FavoritesCarousel3D } from "./FavoritesCarousel3D";
-import { resolveSavedAnimeByIds } from "@/data/saved-anime-resolver.client";
+import { resolveSavedAnimeByIds } from "@/data/saved-anime-resolver";
 import { FAVORITES_STORAGE_KEY, PROFILE_UPDATED_EVENT, readSavedAnimeIds, toggleSavedAnimeId, WATCHLIST_STORAGE_KEY } from "@/data/profile-storage";
 
 type Props = { animeList: Anime[]; onNavigate: (view: View) => void; onSelect: (anime: Anime) => void; showNotifications?: boolean; unreadNotificationCount?: number };

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveSavedAnimeByIds } from "@/data/saved-anime-resolver.client";
+import { resolveSavedAnimeByIds } from "@/data/saved-anime-resolver";
 
 vi.mock("@/data/shikimori", () => ({
   getShikimoriAnimes: vi.fn().mockResolvedValue({ items: [], error: null }),
