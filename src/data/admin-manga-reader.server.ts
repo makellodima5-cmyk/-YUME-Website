@@ -350,7 +350,7 @@ async function pagesFor(item: MangaImportRecord, chapterId: string): Promise<str
   return [];
 }
 
-export async function handleAdminMangaReader(request: Request): Promise<Response> {
+export async function handleAdminMangaReader(request: Request, allowPublicReadOnly = false): Promise<Response> {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { Allow: "GET" });
   const requestedAction = new URL(request.url).searchParams.get("action");
   if (requestedAction !== "image") {
@@ -359,7 +359,7 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
     if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
   }
   if (!sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
-  if (!await authorized(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
+  if (!allowPublicReadOnly && !await authorized(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
   try {
     const url = new URL(request.url);
     const action = url.searchParams.get("action");
@@ -434,11 +434,11 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
       } catch {
         // Manga details remain readable if the anime catalogue is temporarily unavailable.
       }
-      return json({ isAdmin: true, manga: { ...manga, chapterCount }, animeMatches });
+      return json({ manga: { ...manga, chapterCount }, animeMatches });
     }
     if (action === "chapters") {
       const chapters = await chaptersFor(item);
-      return json({ isAdmin: true, manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
+      return json({ manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
     }
     if (action === "pages") {
       const chapterId = url.searchParams.get("chapterId") ?? "";
@@ -446,7 +446,7 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
       const pages = await pagesFor(item, chapterId);
       if (!pages.length) return json({ error: "chapter_pages_unavailable" }, 502);
       const signedPages = await Promise.all(pages.map(async source => "/api/admin/manga-reader?action=image&id=" + encodeURIComponent(item.id) + "&source=" + encodeURIComponent(source) + "&sig=" + await signImageSource(source)));
-      return json({ isAdmin: true, pages: signedPages });
+      return json({ pages: signedPages });
     }
     return json({ error: "unknown_action" }, 400);
   } catch (error) {
