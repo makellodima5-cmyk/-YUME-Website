@@ -7,7 +7,7 @@ type MangaItem = MangaImportRecord;
 type Props = { language: string };
 type Tab = "all" | "popular" | "new" | "completed";
 type Sort = "recent" | "rating" | "chapters" | "title" | "year";
-function isCompleted(item:MangaItem){return item.status==="completed";}
+function isCompleted(item:Pick<MangaImportRecord,"status">){return item.status==="completed";}
 function timestamp(value:string|null|undefined){const n=value?Date.parse(value):NaN;return Number.isFinite(n)?n:0;}
 export type MangaCatalogCardItem = Pick<MangaImportRecord, "id" | "title" | "coverUrl" | "genres" | "status" | "sourceRating">;
 

@@ -46,11 +46,15 @@ function MangaDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const backToMangaCatalog = useMemo(() => () => {
+  const backToPreviousPage = useMemo(() => () => {
+    if (window.history.length > 1) {
+      window.history.back();
+      return;
+    }
     try { window.sessionStorage.setItem("yubera-catalog-content-mode", "manga"); } catch { /* Optional navigation hint. */ }
     void navigate({ to: "/", search: { section: "catalog" } });
   }, [navigate]);
-  useMangaBack(backToMangaCatalog);
+  useMangaBack(backToPreviousPage);
 
   useEffect(() => {
     const controller = new AbortController();
