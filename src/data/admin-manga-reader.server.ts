@@ -161,13 +161,30 @@ async function reMangaChapters(item: MangaImportRecord): Promise<Chapter[]> {
 }
 async function reMangaPages(chapterId: string): Promise<string[]> {
   if (!/^\d{1,20}$/.test(chapterId)) throw new Error("Некорректная глава ReManga.");
-  const payload = object(await providerJson("https://api.remanga.org/api/v2/titles/chapters/" + encodeURIComponent(chapterId) + "/", { Origin:"https://remanga.org", Referer:"https://remanga.org/" }));
-  const data = object(payload.content ?? payload.data ?? payload);
-  const pages = Array.isArray(data.pages) ? data.pages : [];
-  return pages.flatMap(value => {
-    const row = object(value), link = clean(row.link ?? row.url, 2048);
-    return link && imageUrl(link) ? [link] : [];
-  }).slice(0,1000);
+  const endpoints = [
+    "https://api.remanga.org/api/v2/titles/chapters/" + encodeURIComponent(chapterId) + "/",
+    "https://api.remanga.org/api/titles/chapters/" + encodeURIComponent(chapterId) + "/",
+  ];
+  let lastError: unknown = null;
+  for (const endpoint of endpoints) {
+    try {
+      const payload = object(await providerJson(endpoint, { Origin:"https://remanga.org", Referer:"https://remanga.org/" }));
+      const data = object(payload.content ?? payload.data ?? payload);
+      const values = Array.isArray(data.pages) ? data.pages : Array.isArray(data.images) ? data.images :
+        Array.isArray(payload.pages) ? payload.pages : Array.isArray(payload.images) ? payload.images : [];
+      const urls = values.flatMap(value => {
+        if (typeof value === "string") {
+          const candidate = value.startsWith("//") ? "https:" + value : value.startsWith("/") ? new URL(value, "https://remanga.org").toString() : value;
+          return imageUrl(candidate) ? [candidate] : [];
+        }
+        const row = object(value), raw = clean(row.link ?? row.url ?? row.image_url ?? row.image ?? row.src, 2048);
+        const candidate = raw.startsWith("//") ? "https:" + raw : raw.startsWith("/") ? new URL(raw, "https://remanga.org").toString() : raw;
+        return candidate && imageUrl(candidate) ? [candidate] : [];
+      }).slice(0,1000);
+      if (urls.length) return urls;
+    } catch (error) { lastError = error; }
+  }
+  throw lastError instanceof Error ? lastError : new Error("ReManga не вернул страницы главы.");
 }
 async function mangaDexPages(chapterId: string): Promise<string[]> {
   if (!/^[0-9a-f-]{36}$/i.test(chapterId)) throw new Error("Некорректная глава MangaDex.");
