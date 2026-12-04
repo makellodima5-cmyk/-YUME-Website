@@ -39,7 +39,7 @@ function MangaReaderPage() {
         try {
           const saved = window.localStorage.getItem("yubera:manga-progress:v2:" + id);
           savedChapter = saved ? (JSON.parse(saved) as { chapterId?: string }).chapterId ?? "" : "";
-        } catch { /* Ignore malformed local progress and start from the latest chapter. */ }
+        } catch { /* Ignore malformed local progress and start from the first chapter. */ }
         const initial = payload.chapters?.find(chapter => chapter.id === savedChapter)?.id ?? payload.chapters?.[0]?.id ?? "";
         setChapterId(initial);
       } catch (reason) { if (!cancelled) setError(reason instanceof Error ? reason.message : "Reader error"); }
