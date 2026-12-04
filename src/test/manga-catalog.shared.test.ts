@@ -26,6 +26,11 @@ describe("manga import record validation", () => {
     });
   });
 
+  it("preserves manual anime IDs that contain provider separators", () => {
+    const imported = normalizeMangaImportRecord({ ...record, manualAnimeIds: ["shikimori:12345", "anilist:67890"] })!;
+    expect(imported.manualAnimeIds).toEqual(["shikimori:12345", "anilist:67890"]);
+  });
+
   it("rejects unsupported providers, empty Russian chapter lists, and untrusted source URLs", () => {
     expect(normalizeMangaImportRecord({ ...record, provider: "unknown", id: "unknown:7965" })).toBeNull();
     expect(normalizeMangaImportRecord({ ...record, chapterCount: 0 })).toBeNull();

@@ -3,6 +3,7 @@ import type { MangaProvider, MangaSearchItem } from "@/data/manga-catalog.shared
 
 type ProviderResult = { provider: MangaProvider; items: MangaSearchItem[]; error: string | null };
 type ImportedManga = Omit<MangaSearchItem, "imported"> & { importedAt: string };
+type AnimeOption = { id: string; title: string; englishTitle?: string; original?: string };
 type Props = { language: string };
 
 const PROVIDERS: Record<MangaProvider, string> = {
@@ -27,20 +28,23 @@ export function MangaImportAdminPanel({ language }: Props) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [providers, setProviders] = useState<ProviderResult[]>([]);
   const [items, setItems] = useState<ImportedManga[]>([]);
+  const [animeOptions, setAnimeOptions] = useState<AnimeOption[]>([]);
+  const [animeSearch, setAnimeSearch] = useState("");
   const [message, setMessage] = useState("");
   const [deleteQuery, setDeleteQuery] = useState("");
   const [loadingItems, setLoadingItems] = useState(false);
   const [editingItem, setEditingItem] = useState<ImportedManga | null>(null);
-  const [metadataDraft, setMetadataDraft] = useState({title:"",description:"",genres:"",publisher:"",author:"",artist:"",year:"",ageRating:"",extraInfo:""});
+  const [metadataDraft, setMetadataDraft] = useState({title:"",description:"",genres:"",publisher:"",author:"",artist:"",year:"",ageRating:"",extraInfo:"",animeIds:[] as string[]});
   const [savingMetadata, setSavingMetadata] = useState(false);
-  const beginEdit = (item: ImportedManga) => { setEditingItem(item); const m=item.manualMetadata??{}; setMetadataDraft({title:m.title??"",description:m.description??"",genres:m.genres?.join(", ")??"",publisher:m.publisher??"",author:m.author??"",artist:m.artist??"",year:m.year==null?"":String(m.year),ageRating:m.ageRating??"",extraInfo:m.extraInfo??""}); };
+  const beginEdit = (item: ImportedManga) => { setEditingItem(item); const m=item.manualMetadata??{}; setMetadataDraft({title:m.title??"",description:m.description??"",genres:m.genres?.join(", ")??"",publisher:m.publisher??"",author:m.author??"",artist:m.artist??"",year:m.year==null?"":String(m.year),ageRating:m.ageRating??"",extraInfo:m.extraInfo??"",animeIds:Array.isArray(item.manualAnimeIds)?item.manualAnimeIds:[]}); setAnimeSearch(""); };
   const saveMetadata = async () => { if(!editingItem)return;setSavingMetadata(true);setMessage("");try{const payload=await requestJson("/api/admin/manga-import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"update-metadata",id:editingItem.id,metadata:metadataDraft})});setItems(Array.isArray(payload.items)?payload.items as ImportedManga[]:[]);setEditingItem(null);setMessage(ru?"Сохранено. Пустые поля используют данные источника.":"Saved. Empty fields fall back to source data.");}catch(error){setMessage(error instanceof Error?error.message:(ru?"Не удалось сохранить данные.":"Could not save metadata."));}finally{setSavingMetadata(false);}};
 
   const refreshItems = async () => {
     setLoadingItems(true);
     try {
-      const payload = await requestJson("/api/admin/manga-import");
+      const payload = await requestJson("/api/admin/manga-import?includeAnime=1");
       setItems(Array.isArray(payload.items) ? payload.items as ImportedManga[] : []);
+      setAnimeOptions(Array.isArray(payload.animeOptions) ? payload.animeOptions as AnimeOption[] : []);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : (ru ? "Не удалось загрузить импорт." : "Could not load imports."));
     } finally { setLoadingItems(false); }
@@ -48,8 +52,8 @@ export function MangaImportAdminPanel({ language }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/admin/manga-import", { credentials: "same-origin", cache: "no-store" })
-      .then(async response => { const payload = await response.json().catch(() => ({})) as Record<string, unknown>; if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "HTTP " + response.status); if (!cancelled) setItems(Array.isArray(payload.items) ? payload.items as ImportedManga[] : []); })
+    fetch("/api/admin/manga-import?includeAnime=1", { credentials: "same-origin", cache: "no-store" })
+      .then(async response => { const payload = await response.json().catch(() => ({})) as Record<string, unknown>; if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "HTTP " + response.status); if (!cancelled) { setItems(Array.isArray(payload.items) ? payload.items as ImportedManga[] : []); setAnimeOptions(Array.isArray(payload.animeOptions) ? payload.animeOptions as AnimeOption[] : []); } })
       .catch(error => { if (!cancelled) setMessage(error instanceof Error ? error.message : "Could not load imports."); });
     return () => { cancelled = true; };
   }, []);
