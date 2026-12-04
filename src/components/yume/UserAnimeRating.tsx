@@ -12,9 +12,10 @@ type ApiRatingResponse = RatingStats & {
   animeId?: string;
   authenticated?: boolean;
   error?: string;
+  items?: Array<RatingStats & { id: string }>;
 };
 
-type Props = { animeId: string; language: "ru" | "en" };
+type Props = { animeId?: string; mangaId?: string; language: "ru" | "en" };
 
 const EMPTY_STATS: RatingStats = {
   averageRating: null,
@@ -37,8 +38,10 @@ function parseStats(value: ApiRatingResponse): RatingStats {
   return { averageRating, voteCount, myRating };
 }
 
-export function UserAnimeRating({ animeId, language }: Props) {
+export function UserAnimeRating({ animeId, mangaId, language }: Props) {
   const ru = language === "ru";
+  const titleId = mangaId ?? animeId ?? "";
+  const ratingEndpoint = mangaId ? "/api/manga-ratings" : "/api/anime-ratings";
   const [stats, setStats] = useState<RatingStats>(EMPTY_STATS);
   const [selected, setSelected] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,7 +61,7 @@ export function UserAnimeRating({ animeId, language }: Props) {
     setNotice("");
     setAuthenticated(false);
 
-    fetch("/api/anime-ratings?animeId=" + encodeURIComponent(animeId), {
+    fetch(ratingEndpoint + (mangaId ? "?ids=" + encodeURIComponent(titleId) : "?animeId=" + encodeURIComponent(titleId)), {
       method: "GET",
       credentials: "same-origin",
       cache: "no-store",
@@ -68,7 +71,8 @@ export function UserAnimeRating({ animeId, language }: Props) {
       .then(async response => {
         const payload = await response.json().catch(() => ({})) as ApiRatingResponse;
         if (!response.ok) throw new Error(payload.error ?? "ratings_unavailable");
-        const next = parseStats(payload);
+        const values = mangaId ? payload.items?.find(item => item.id === titleId) : payload;
+        const next = parseStats(values ?? EMPTY_STATS);
         setAuthenticated(payload.authenticated === true);
         setStats(next);
         setSelected(next.myRating);
@@ -83,7 +87,7 @@ export function UserAnimeRating({ animeId, language }: Props) {
       });
 
     return () => controller.abort();
-  }, [animeId, ru]);
+  }, [titleId, ru, ratingEndpoint, mangaId]);
 
   const canSubmit = authenticated && selected !== null && selected !== stats.myRating && !loading && !saving;
   const voteCountLabel = stats.voteCount.toLocaleString(ru ? "ru-RU" : "en-US");
@@ -93,7 +97,7 @@ export function UserAnimeRating({ animeId, language }: Props) {
 
   const saveRating = async () => {
     if (!authenticated) {
-      toast.warning(ru ? "Зарегистрируйтесь в YUBERA, чтобы оценивать аниме." : "Register with YUBERA to rate anime.", { duration: 3500 });
+      toast.warning(ru ? (mangaId ? "Зарегистрируйтесь в YUBERA, чтобы оценивать мангу." : "Зарегистрируйтесь в YUBERA, чтобы оценивать аниме.") : (mangaId ? "Register with YUBERA to rate manga." : "Register with YUBERA to rate anime."), { duration: 3500 });
       return;
     }
     if (!canSubmit || selected === null || submitLockRef.current) return;
@@ -102,16 +106,16 @@ export function UserAnimeRating({ animeId, language }: Props) {
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/anime-ratings", {
+      const response = await fetch(ratingEndpoint, {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ animeId, rating: selected }),
+        body: JSON.stringify(mangaId ? { mangaId: titleId, rating: selected } : { animeId: titleId, rating: selected }),
       });
       const payload = await response.json().catch(() => ({})) as ApiRatingResponse;
       if (response.status === 401) {
-        toast.warning(ru ? "Зарегистрируйтесь в YUBERA, чтобы оценивать аниме." : "Register with YUBERA to rate anime.", { duration: 3500 });
+        toast.warning(ru ? (mangaId ? "Зарегистрируйтесь в YUBERA, чтобы оценивать мангу." : "Зарегистрируйтесь в YUBERA, чтобы оценивать аниме.") : (mangaId ? "Register with YUBERA to rate manga." : "Register with YUBERA to rate anime."), { duration: 3500 });
         return;
       }
       if (response.status === 404) {
@@ -163,7 +167,7 @@ export function UserAnimeRating({ animeId, language }: Props) {
                 disabled={loading || saving}
                 onClick={() => {
                   if (!authenticated) {
-                    toast.warning(ru ? "Зарегистрируйтесь в YUBERA, чтобы оценивать аниме." : "Register with YUBERA to rate anime.", { duration: 3500 });
+                    toast.warning(ru ? (mangaId ? "Зарегистрируйтесь в YUBERA, чтобы оценивать мангу." : "Зарегистрируйтесь в YUBERA, чтобы оценивать аниме.") : (mangaId ? "Register with YUBERA to rate manga." : "Register with YUBERA to rate anime."), { duration: 3500 });
                     return;
                   }
                   setSelected(value);

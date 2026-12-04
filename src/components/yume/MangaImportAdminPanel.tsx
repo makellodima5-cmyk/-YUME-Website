@@ -30,6 +30,11 @@ export function MangaImportAdminPanel({ language }: Props) {
   const [message, setMessage] = useState("");
   const [deleteQuery, setDeleteQuery] = useState("");
   const [loadingItems, setLoadingItems] = useState(false);
+  const [editingItem, setEditingItem] = useState<ImportedManga | null>(null);
+  const [metadataDraft, setMetadataDraft] = useState({title:"",description:"",genres:"",publisher:"",author:"",artist:"",year:"",ageRating:"",extraInfo:""});
+  const [savingMetadata, setSavingMetadata] = useState(false);
+  const beginEdit = (item: ImportedManga) => { setEditingItem(item); const m=item.manualMetadata??{}; setMetadataDraft({title:m.title??"",description:m.description??"",genres:m.genres?.join(", ")??"",publisher:m.publisher??"",author:m.author??"",artist:m.artist??"",year:m.year==null?"":String(m.year),ageRating:m.ageRating??"",extraInfo:m.extraInfo??""}); };
+  const saveMetadata = async () => { if(!editingItem)return;setSavingMetadata(true);setMessage("");try{const payload=await requestJson("/api/admin/manga-import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"update-metadata",id:editingItem.id,metadata:metadataDraft})});setItems(Array.isArray(payload.items)?payload.items as ImportedManga[]:[]);setEditingItem(null);setMessage(ru?"Сохранено. Пустые поля используют данные источника.":"Saved. Empty fields fall back to source data.");}catch(error){setMessage(error instanceof Error?error.message:(ru?"Не удалось сохранить данные.":"Could not save metadata."));}finally{setSavingMetadata(false);}};
 
   const refreshItems = async () => {
     setLoadingItems(true);
@@ -191,6 +196,7 @@ export function MangaImportAdminPanel({ language }: Props) {
                   <strong className="block break-words text-xs text-white">{item.title}</strong>
                   <span className="block text-[11px] text-muted-foreground">{PROVIDERS[item.provider]} · {item.chapterCount} {ru ? "рус. глав" : "ru chapters"} · ID {item.externalId}</span>
                 </div>
+                <button type="button" onClick={() => beginEdit(item)} className="shrink-0 rounded-lg border border-[#FF764F]/40 px-2.5 py-2 text-[11px] font-semibold text-[#FFB09A]">{ru?"Изменить":"Edit"}</button>
                 <button type="button" onClick={() => void deleteItem(item)} disabled={Boolean(deletingId)}
                   className="shrink-0 rounded-lg border border-red-500/40 px-2.5 py-2 text-[11px] font-semibold text-red-300 disabled:opacity-50">
                   {deletingId === item.id ? (ru ? "Удаляем…" : "Deleting…") : (ru ? "Удалить" : "Delete")}
@@ -199,6 +205,12 @@ export function MangaImportAdminPanel({ language }: Props) {
             ))}
         </div>
       </div>
+        {editingItem && <section className="mt-4 space-y-3 rounded-xl border border-[#FF764F]/40 bg-[#0C0D11] p-3">
+          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-white">{ru?"Редактирование манги":"Edit manga"} · {editingItem.title}</h3><button type="button" onClick={()=>setEditingItem(null)} className="rounded-lg border border-border px-2 py-1 text-xs">{ru?"Закрыть":"Close"}</button></div>
+          <p className="text-xs text-muted-foreground">{ru?"Заполняй только поля, которые нужно исправить. Пустые поля используют данные источника. Очистка ранее заданного поля убирает ручное исправление.":"Only fill fields that need correction. Empty fields use source data. Clearing a saved field removes its override."}</p>
+          {([["title",ru?"Название":"Title"],["description",ru?"Описание":"Description"],["genres",ru?"Жанры":"Genres"],["publisher",ru?"Издательство":"Publisher"],["author",ru?"Автор":"Author"],["artist",ru?"Художник":"Artist"],["year",ru?"Год выпуска":"Release year"],["ageRating",ru?"Возрастной рейтинг":"Age rating"],["extraInfo",ru?"Дополнительная информация":"Additional information"]] as const).map(([key,label])=><label key={key} className="block space-y-1"><span className="text-xs text-muted-foreground">{label}</span>{key==="description"||key==="extraInfo"?<textarea value={metadataDraft[key]} onChange={e=>setMetadataDraft(v=>({...v,[key]:e.target.value}))} rows={key==="description"?5:3} className="w-full rounded-lg border border-[#302B36] bg-[#17151D] p-2 text-sm text-white"/>:<input value={metadataDraft[key]} onChange={e=>setMetadataDraft(v=>({...v,[key]:e.target.value}))} inputMode={key==="year"?"numeric":"text"} className="h-10 w-full rounded-lg border border-[#302B36] bg-[#17151D] px-3 text-sm text-white"/>}</label>)}
+          <button type="button" onClick={()=>void saveMetadata()} disabled={savingMetadata} className="w-full rounded-lg bg-[#FF764F] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingMetadata?(ru?"Сохраняем…":"Saving…"):(ru?"Сохранить изменения":"Save changes")}</button>
+        </section>}
     </details>
   );
 }
