@@ -1966,9 +1966,13 @@ nav[aria-label="Main navigation"] button[aria-current="page"] svg {
 
 
 /* YUBERA AI chat surface and floating assistant shortcut. */
-.yubera-ai-fab{position:fixed;z-index:75;right:max(16px,env(safe-area-inset-right,0px),var(--yume-tg-safe-right,0px));bottom:calc(5.75rem + max(env(safe-area-inset-bottom,0px),var(--yume-tg-safe-bottom,0px)));display:grid;width:56px;height:56px;place-items:center;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:linear-gradient(145deg,#252630,#171820);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.32);transition:transform .18s,border-color .18s}
-.yubera-ai-fab:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.38)}
+.yubera-ai-fab-shell{position:fixed;z-index:75;right:max(16px,env(safe-area-inset-right,0px),var(--yume-tg-safe-right,0px));bottom:calc(5.75rem + max(env(safe-area-inset-bottom,0px),var(--yume-tg-safe-bottom,0px)));width:56px;height:56px;touch-action:none}
+.yubera-ai-fab{position:absolute;inset:0;display:grid;width:56px;height:56px;place-items:center;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:linear-gradient(145deg,#252630,#171820);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.32);transition:transform .18s,border-color .18s;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer}
+.yubera-ai-fab-shell[data-dragging="true"] .yubera-ai-fab{transition:none;box-shadow:0 12px 32px rgba(0,0,0,.48);z-index:2}
+.yubera-ai-fab:hover{border-color:rgba(255,255,255,.38)}
 .yubera-ai-fab:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.yubera-ai-dismiss-target{position:absolute;left:0;bottom:calc(100% + 12px);display:grid;width:56px;height:56px;place-items:center;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:#d92736;color:#fff;box-shadow:0 8px 24px rgba(217,39,54,.38);pointer-events:none;transform:scale(.92);transition:transform .14s,background-color .14s,box-shadow .14s}
+.yubera-ai-dismiss-target.is-active{background:#b91c2c;transform:scale(1.08);box-shadow:0 0 0 5px rgba(239,68,68,.2),0 10px 28px rgba(217,39,54,.5)}
 .yubera-ai-page{position:fixed;z-index:80;top:var(--yubera-ai-viewport-top,0px);left:0;right:0;width:100%;height:var(--yubera-ai-viewport-height,100dvh);min-height:0;display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(ellipse 82% 40% at 50% 0%,rgba(255,80,54,.1),transparent 70%),#0b0c12;color:#f8f7f8;padding-top:max(env(safe-area-inset-top,0px),var(--yume-tg-content-safe-top,0px));padding-bottom:max(env(safe-area-inset-bottom,0px),var(--yume-tg-safe-bottom,0px))}
 .yubera-ai-main{flex:1;min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 16px 18px;scrollbar-width:none}
 .yubera-ai-main::-webkit-scrollbar{display:none}
