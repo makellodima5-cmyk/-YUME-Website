@@ -1,7 +1,6 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { deleteMangaImport, readMangaCatalogState, saveMangaImport } from "@/data/manga-catalog.server";
 import { normalizeMangaCoverUrl, normalizeMangaImportRecord, type MangaImportRecord, type MangaKind, type MangaProvider, type MangaSearchItem } from "@/data/manga-catalog.shared";
-import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -21,10 +20,6 @@ function sameOrigin(request: Request): boolean {
   const referer = request.headers.get("referer");
   if (referer !== null) { try { return new URL(referer).origin === expected; } catch { return false; } }
   return request.headers.get("sec-fetch-site") === "same-origin";
-}
-async function authorized(request: Request): Promise<boolean> {
-  const env = environment();
-  return await hasTelegramAdminIdentity(request) && isAdminPasswordConfigured(env) && await hasAdminPasswordSession(request, env);
 }
 function text(value: unknown, max = 500): string {
   if (typeof value !== "string") return "";
@@ -327,8 +322,7 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
     if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
     if (!sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
   }
-  if (request.method === "GET" && !await hasTelegramAdminIdentity(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
-  if (request.method === "POST" && !await authorized(request)) return json({ isAdmin: false, error: "admin_password_required" }, 403);
+  if (!await hasTelegramAdminIdentity(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
   try {
     if (request.method === "GET") {
       const state = await readMangaCatalogState();
