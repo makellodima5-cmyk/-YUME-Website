@@ -1,6 +1,6 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { deleteMangaImport, readMangaCatalogState, saveMangaImport } from "@/data/manga-catalog.server";
-import { normalizeMangaImportRecord, type MangaImportRecord, type MangaKind, type MangaProvider, type MangaSearchItem } from "@/data/manga-catalog.shared";
+import { normalizeMangaCoverUrl, normalizeMangaImportRecord, type MangaImportRecord, type MangaKind, type MangaProvider, type MangaSearchItem } from "@/data/manga-catalog.shared";
 import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -136,7 +136,7 @@ function resultItem(provider: MangaProvider, externalId: string, input: {
   const base: MangaImportRecord = {
     id: provider + ":" + externalId, provider, externalId, title,
     alternativeTitles: Array.isArray(input.alternatives) ? list(input.alternatives, 30) : [],
-    description: text(input.description, 12000), coverUrl: safeImage(input.cover), year: number(input.year),
+    description: text(input.description, 12000), coverUrl: normalizeMangaCoverUrl(input.cover, provider), year: number(input.year),
     kind: kind(input.kind), status: text(input.status, 100) || null, genres: list(input.genres, 40),
     authors: list(input.authors, 30), ageRating: text(input.age, 50) || null, language: "ru",
     chapterCount, latestChapter: text(input.latest, 100) || null, sourceUrl: input.url,
