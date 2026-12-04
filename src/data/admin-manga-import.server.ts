@@ -332,22 +332,25 @@ async function searchProvider(provider: MangaProvider, query: string): Promise<S
   }
 }
 
-export async function handleAdminMangaImport(request: Request): Promise<Response> {
+export async function handleAdminMangaImport(request: Request, allowPublicRead = false): Promise<Response> {
   if (request.method !== "GET" && request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (request.method === "POST") {
-    // Apply the limit before authentication as well: otherwise anonymous POSTs
-    // can repeatedly trigger the administrator-session D1 lookup.
-    const limiter = await enforceRateLimit(environment().KODIK_RATE_LIMITER, request, "admin-manga-import");
+  if (request.method === "POST" || allowPublicRead) {
+    // Public catalogue reads are rate-limited and same-origin; writes remain
+    // protected by the administrator identity check below.
+    const scope = allowPublicRead && request.method === "GET" ? "manga-catalog-read" : "admin-manga-import";
+    const limiter = await enforceRateLimit(environment().KODIK_RATE_LIMITER, request, scope);
     if (limiter === "limited") return json({ error: "Слишком много запросов. Повтори через минуту." }, 429);
     if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
     if (!sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
   }
-  if (!await hasTelegramAdminIdentity(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
+  if ((!allowPublicRead || request.method !== "GET") && !await hasTelegramAdminIdentity(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
   try {
     if (request.method === "GET") {
       const state = await readMangaCatalogState();
-      const response: Record<string, unknown> = { isAdmin: true, revision: state.revision, updatedAt: state.updatedAt, items: state.items.map(applyMangaManualMetadata) };
+      const response: Record<string, unknown> = { ...(allowPublicRead ? {} : { isAdmin: true }), revision: state.revision, updatedAt: state.updatedAt, items: state.items.map(applyMangaManualMetadata) };
       if (new URL(request.url).searchParams.get("includeAnime") === "1") {
+        if (allowPublicRead && !await hasTelegramAdminIdentity(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
+        response.isAdmin = true;
         try {
           const animeState = await readCatalogState();
           response.animeOptions = animeState.items.map(({ id, title, englishTitle, original }) => ({ id, title, englishTitle, original }));
