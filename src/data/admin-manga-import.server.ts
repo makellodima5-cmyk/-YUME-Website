@@ -348,8 +348,12 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
       const state = await readMangaCatalogState();
       const response: Record<string, unknown> = { isAdmin: true, revision: state.revision, updatedAt: state.updatedAt, items: state.items.map(applyMangaManualMetadata) };
       if (new URL(request.url).searchParams.get("includeAnime") === "1") {
-        const animeState = await readCatalogState();
-        response.animeOptions = animeState.items.map(({ id, title, englishTitle, original }) => ({ id, title, englishTitle, original }));
+        try {
+          const animeState = await readCatalogState();
+          response.animeOptions = animeState.items.map(({ id, title, englishTitle, original }) => ({ id, title, englishTitle, original }));
+        } catch {
+          response.animeOptions = [];
+        }
       }
       return json(response);
     }
@@ -387,9 +391,12 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
       const year = input.year === "" || input.year == null ? null : number(input.year);
       const manualMetadata = { ...(raw("title",300)?{title:raw("title",300)}:{}), ...(raw("description",12000)?{description:raw("description",12000)}:{}), ...(genres.length?{genres}:{}), ...(raw("publisher",200)?{publisher:raw("publisher",200)}:{}), ...(raw("author",200)?{author:raw("author",200)}:{}), ...(raw("artist",200)?{artist:raw("artist",200)}:{}), ...(year!==null?{year}:{}), ...(raw("ageRating",50)?{ageRating:raw("ageRating",50)}:{}), ...(raw("extraInfo",4000)?{extraInfo:raw("extraInfo",4000)}:{}) };
       const animeIdsInput = Array.isArray(input.animeIds) ? input.animeIds.filter((value): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value)) : [];
-      const animeState = await readCatalogState();
-      const availableAnimeIds = new Set(animeState.items.map(anime => anime.id));
-      const manualAnimeIds = [...new Set(animeIdsInput)].filter(animeId => availableAnimeIds.has(animeId)).slice(0,50);
+      let manualAnimeIds: string[] = [];
+      if (animeIdsInput.length) {
+        const animeState = await readCatalogState();
+        const availableAnimeIds = new Set(animeState.items.map(anime => anime.id));
+        manualAnimeIds = [...new Set(animeIdsInput)].filter(animeId => availableAnimeIds.has(animeId)).slice(0,50);
+      }
       const updated = normalizeMangaImportRecord({ ...existing, manualMetadata, manualAnimeIds: manualAnimeIds.length ? manualAnimeIds : undefined, importedAt: existing.importedAt });
       if (!updated) return json({ error: "invalid_manga_metadata" }, 400);
       const saved = await saveMangaImport(updated);

@@ -404,8 +404,13 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
       } catch {
         // Keep the last imported count if the provider's chapter feed is temporarily unavailable.
       }
-      const animeState = await readCatalogState();
-      const animeMatches = findAnimeForManga(item, animeState.items);
+      let animeMatches: ReturnType<typeof findAnimeForManga> = [];
+      try {
+        const animeState = await readCatalogState();
+        animeMatches = findAnimeForManga(item, animeState.items);
+      } catch {
+        // Manga details remain readable if the anime catalogue is temporarily unavailable.
+      }
       return json({ isAdmin: true, manga: { ...manga, chapterCount }, animeMatches });
     }
     if (action === "chapters") {

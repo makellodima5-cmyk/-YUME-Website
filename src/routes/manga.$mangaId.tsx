@@ -137,14 +137,14 @@ function MangaDetailPage() {
           <div className="flex justify-center"><div className="w-[min(58vw,240px)] overflow-hidden rounded-xl bg-card shadow-lg">
             {typeof item.coverUrl === "string" && <img src={item.coverUrl} alt={title} loading="eager" decoding="async" className="block h-auto w-full object-contain" referrerPolicy="no-referrer" />}
           </div></div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={animeMatches.length>0 ? "grid grid-cols-2 gap-2" : "grid grid-cols-1 gap-2"}>
             <Link to="/manga/$mangaId" params={{ mangaId }} search={{ read: "1" }} className="inline-flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[.98]">
               <BookOpen className="h-4 w-4 shrink-0" />{ru ? "Читать" : "Read"}
               <span className="rounded-md bg-black/15 px-2 py-1 text-xs tabular-nums">{readCount} / {chapterCount}</span>
             </Link>
             {animeMatches.length>0 ? <button type="button" onClick={()=>document.getElementById("manga-anime")?.scrollIntoView({behavior:"smooth",block:"start"})} className="inline-flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-500/10 px-3 text-sm font-semibold text-blue-300 transition hover:bg-blue-500/15 active:scale-[.98]">
               <Play className="h-4 w-4 shrink-0" />{ru?"Смотреть аниме":"Watch anime"}
-            </button> : <span aria-hidden="true" /> }
+            </button> : null}
           </div>
           <h2 className="break-words text-xl font-bold sm:text-2xl">{title}</h2>
           <p className="text-xs text-muted-foreground">{[item.publisher, authors[0], item.artist ?? authors[1]].filter(value => typeof value === "string" && value.trim()).join(" · ")}</p>
