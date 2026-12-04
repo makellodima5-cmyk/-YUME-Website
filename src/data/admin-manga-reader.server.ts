@@ -445,7 +445,7 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
       if (chapterId.length < 1 || chapterId.length > 120) return json({ error: "invalid_chapter" }, 400);
       const pages = await pagesFor(item, chapterId);
       if (!pages.length) return json({ error: "chapter_pages_unavailable" }, 502);
-      const signedPages = await Promise.all(pages.map(async source => "/api/admin/manga-reader?action=image&id=" + encodeURIComponent(item.id) + "&source=" + encodeURIComponent(source) + "&sig=" + await signImageSource(source)));
+      const signedPages = await Promise.all(pages.map(async source => "/api/manga-reader?action=image&id=" + encodeURIComponent(item.id) + "&source=" + encodeURIComponent(source) + "&sig=" + await signImageSource(source)));
       return json({ pages: signedPages });
     }
     return json({ error: "unknown_action" }, 400);
