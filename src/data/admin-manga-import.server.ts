@@ -1,6 +1,6 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { deleteMangaImport, readMangaCatalogState, saveMangaImport } from "@/data/manga-catalog.server";
-import { normalizeMangaCoverUrl, normalizeMangaImportRecord, type MangaImportRecord, type MangaKind, type MangaProvider, type MangaSearchItem } from "@/data/manga-catalog.shared";
+import { normalizeMangaCoverUrl, normalizeMangaImportRecord, normalizeMangaStatus, type MangaImportRecord, type MangaKind, type MangaProvider, type MangaSearchItem } from "@/data/manga-catalog.shared";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -119,7 +119,7 @@ async function getJson(url: string, headers: Record<string, string> = {}): Promi
 }
 function resultItem(provider: MangaProvider, externalId: string, input: {
   title: unknown; alternatives?: unknown; description?: unknown; cover?: unknown; year?: unknown; kind?: unknown;
-  status?: unknown; genres?: unknown; authors?: unknown; age?: unknown; chapters?: unknown; latest?: unknown; url: string; updated?: unknown;
+  status?: unknown; genres?: unknown; authors?: unknown; age?: unknown; chapters?: unknown; latest?: unknown; url: string; updated?: unknown; rating?: unknown; ratingCount?: unknown; popularity?: unknown; popularityType?: MangaImportRecord["sourcePopularityType"]; latestAt?: unknown; addedAt?: unknown;
 }): MangaSearchItem | null {
   const title = text(input.title, 300);
   const chapterCount = number(input.chapters) ?? 0;
@@ -128,10 +128,10 @@ function resultItem(provider: MangaProvider, externalId: string, input: {
     id: provider + ":" + externalId, provider, externalId, title,
     alternativeTitles: Array.isArray(input.alternatives) ? list(input.alternatives, 30) : [],
     description: text(input.description, 12000), coverUrl: normalizeMangaCoverUrl(input.cover, provider), year: number(input.year),
-    kind: kind(input.kind), status: text(input.status, 100) || null, genres: list(input.genres, 40),
+    kind: kind(input.kind), status: normalizeMangaStatus(input.status), genres: list(input.genres, 40),
     authors: list(input.authors, 30), ageRating: text(input.age, 50) || null, language: "ru",
     chapterCount, latestChapter: text(input.latest, 100) || null, sourceUrl: input.url,
-    importedAt: "", sourceUpdatedAt: text(input.updated, 80) || null,
+    importedAt: "", sourceUpdatedAt: text(input.updated, 80) || null, sourceRating: input.rating == null ? null : Number(input.rating), sourceRatingCount: input.ratingCount == null ? null : number(input.ratingCount), sourcePopularity: input.popularity == null ? null : Number(input.popularity), sourcePopularityType: input.popularityType ?? null, latestChapterAt: text(input.latestAt, 80) || null, sourceAddedAt: text(input.addedAt, 80) || null,
   };
   const validated = normalizeMangaImportRecord(base);
   return validated ? { ...validated, imported: false } : null;
@@ -243,10 +243,26 @@ async function searchMangaDex(query: string): Promise<MangaSearchItem[]> {
     feedUrl.searchParams.set("limit", "1");
     feedUrl.searchParams.set("order[chapter]", "desc");
     let chapters = 0;
+    let latestChapterAt: string | null = null;
     try {
       const feed = await getJson(feedUrl.toString());
-      if (feed && typeof feed === "object") chapters = number((feed as Record<string, unknown>).total) ?? 0;
+      if (feed && typeof feed === "object") {
+        const feedRoot = feed as Record<string, unknown>;
+        chapters = number(feedRoot.total) ?? 0;
+        const latestRow = Array.isArray(feedRoot.data) ? feedRoot.data[0] as Record<string, unknown> | undefined : undefined;
+        const latestAttributes = latestRow?.attributes && typeof latestRow.attributes === "object" ? latestRow.attributes as Record<string, unknown> : {};
+        latestChapterAt = text(latestAttributes.publishAt ?? latestAttributes.readableAt ?? latestAttributes.createdAt, 80) || null;
+      }
     } catch { return null; }
+    let sourceRating: number | null = null, sourcePopularity: number | null = null;
+    try {
+      const stats = await getJson("https://api.mangadex.org/statistics/manga/" + encodeURIComponent(id));
+      const statsRoot = stats && typeof stats === "object" ? stats as Record<string, unknown> : {};
+      const statistics = statsRoot.statistics && typeof statsRoot.statistics === "object" ? (statsRoot.statistics as Record<string, unknown>)[id] as Record<string, unknown> | undefined : undefined;
+      const rating = statistics?.rating && typeof statistics.rating === "object" ? statistics.rating as Record<string, unknown> : {};
+      sourceRating = Number.isFinite(Number(rating.bayesian)) ? Number(rating.bayesian) : Number.isFinite(Number(rating.average)) ? Number(rating.average) : null;
+      sourcePopularity = number(statistics?.follows);
+    } catch { /* MangaDex metadata remains usable if statistics are rate-limited. */ }
     if (!chapters) return null;
     const cover = fileName ? "https://uploads.mangadex.org/covers/" + encodeURIComponent(id) + "/" + encodeURIComponent(fileName) + ".256.jpg" : null;
     const attributesStatus = attributes.status;

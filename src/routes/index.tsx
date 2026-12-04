@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownWideNarrow, Search, SlidersHorizontal, ChevronDown, ChevronRight, X, UserRound, ShieldCheck, Play, CircleCheck, Download, Database, Settings, History, Bell, CheckCheck, Sparkles, Home, LayoutGrid, Bookmark, Newspaper, ArrowLeft, Layers } from "lucide-react";
+import { ArrowDownWideNarrow, Search, SlidersHorizontal, ChevronDown, ChevronRight, X, UserRound, ShieldCheck, Play, CircleCheck, Download, Database, Settings, History, Bell, CheckCheck, Sparkles, Home, LayoutGrid, Bookmark, Newspaper, ArrowLeft, Layers, Film, BookOpen } from "lucide-react";
 import { COLLECTIONS, normalizeAnimeAgeRating, type Anime } from "@/data/anime";
 import { getShikimoriCatalog, getShikimoriAnimes } from "@/data/shikimori";
 import { getExactReleaseDate, isNewRelease, isUpcomingAnnouncement } from "@/data/anime-sections";
@@ -1977,14 +1977,14 @@ function Index() {
         <main id="main-content" className="yubera-with-bottom-nav mx-auto w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
           <div className="mb-5 mt-1 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-black uppercase tracking-tight text-foreground sm:text-4xl">{catalogContentMode === "manga" && isAdmin ? (language === "ru" ? "МАНГА" : "MANGA") : (language === "ru" ? "КАТАЛОГ" : "CATALOG")}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">{catalogContentMode === "manga" && isAdmin ? (language === "ru" ? "Весь каталог манги" : "Explore the manga catalogue") : (language === "ru" ? "Весь каталог аниме" : "Explore the full anime catalogue")}</p>
+              <h1 className="text-3xl font-black tracking-tight text-foreground sm:text-4xl">{catalogContentMode === "manga" && isAdmin ? (language === "ru" ? "Манга" : "Manga") : (language === "ru" ? "Аниме" : "Anime")}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{catalogContentMode === "manga" && isAdmin ? (language === "ru" ? "Каталог историй" : "Manga catalogue") : (language === "ru" ? "Каталог аниме" : "Anime catalogue")}</p>
             </div>
             {isAdmin && (
-              <div role="group" aria-label={language === "ru" ? "Режим каталога" : "Catalog mode"} className="relative grid h-10 w-[190px] grid-cols-2 rounded-full border border-border bg-card/80 p-1">
-                <span aria-hidden="true" className={`absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-full bg-primary shadow-[0_2px_12px_rgba(244,119,36,0.28)] transition-transform duration-300 ease-out ${catalogContentMode === "manga" ? "translate-x-[calc(100%+0px)]" : "translate-x-0"}`} />
-                <button type="button" aria-pressed={catalogContentMode === "anime"} onClick={() => setCatalogContentMode("anime")} className={`relative z-10 rounded-full px-3 text-xs font-semibold transition-colors duration-200 ${catalogContentMode === "anime" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{language === "ru" ? "Аниме" : "Anime"}</button>
-                <button type="button" aria-pressed={catalogContentMode === "manga"} onClick={() => setCatalogContentMode("manga")} className={`relative z-10 rounded-full px-3 text-xs font-semibold transition-colors duration-200 ${catalogContentMode === "manga" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{language === "ru" ? "Манга" : "Manga"}</button>
+              <div role="group" aria-label={language === "ru" ? "Режим каталога" : "Catalog mode"} className="relative grid h-11 w-full max-w-[420px] grid-cols-2 rounded-xl border border-border bg-card/80 p-1">
+                <span aria-hidden="true" className={`absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-lg bg-primary shadow-[0_2px_12px_rgba(244,119,36,0.28)] transition-transform duration-300 ease-out ${catalogContentMode === "manga" ? "translate-x-[calc(100%+0px)]" : "translate-x-0"}`} />
+                <button type="button" aria-pressed={catalogContentMode === "anime"} onClick={() => setCatalogContentMode("anime")} className={`relative z-10 flex items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors duration-200 ${catalogContentMode === "anime" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><Film className="h-4 w-4" />{language === "ru" ? "Аниме" : "Anime"}</button>
+                <button type="button" aria-pressed={catalogContentMode === "manga"} onClick={() => setCatalogContentMode("manga")} className={`relative z-10 flex items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors duration-200 ${catalogContentMode === "manga" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><BookOpen className="h-4 w-4" />{language === "ru" ? "Манга" : "Manga"}</button>
               </div>
             )}
           </div>
