@@ -219,6 +219,8 @@ function MangaReaderPage() {
   const [restorePageIndex, setRestorePageIndex] = useState<number | null>(null);
   const [restoreScrollY, setRestoreScrollY] = useState(0);
   const mainRef = useRef<HTMLDivElement | null>(null);
+  const pageIndexRef = useRef(pageIndex);
+  pageIndexRef.current = pageIndex;
   const pendingContinuousPositionRef = useRef(false);
   const scrollSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -231,7 +233,7 @@ function MangaReaderPage() {
       const saved = window.localStorage.getItem("yubera:manga-reader-settings:v1");
       if (!saved) return;
       const value = JSON.parse(saved) as Record<string, unknown>;
-      if (value.mode === "paged" || value.mode === "continuous") setReadingMode(value.mode);
+      if (value.mode === "paged" || value.mode === "continuous") { if (value.mode === "continuous") pendingContinuousPositionRef.current = true; setReadingMode(value.mode); }
       if (value.gap === "none" || value.gap === "small" || value.gap === "large") setPageGap(value.gap);
       if (value.background === "black" || value.background === "charcoal" || value.background === "light") setReaderBackground(value.background);
       if (typeof value.counter === "boolean") setShowPageCounter(value.counter);
@@ -379,7 +381,7 @@ function MangaReaderPage() {
     const frame = window.requestAnimationFrame(() => {
       const container = mainRef.current;
       if (!container) return;
-      const target = container.querySelector<HTMLElement>(`[data-manga-page="${Math.min(pageIndex, pages.length - 1)}"]`);
+      const target = container.querySelector<HTMLElement>(`[data-manga-page="${Math.min(pageIndexRef.current, pages.length - 1)}"]`);
       if (restoreScrollY > 0) {
         container.scrollTop = Math.min(restoreScrollY, Math.max(0, container.scrollHeight - container.clientHeight));
       } else if (pendingContinuousPositionRef.current && target) {
@@ -440,7 +442,6 @@ function MangaReaderPage() {
   return <div className={`fixed inset-0 z-40 flex flex-col ${backgroundClass}`}>
     {!telegram && <div className="shrink-0"><Header setView={() => navigate({ to: "/manga/$mangaId", params: { mangaId: id } })} variant="detail" /></div>}
     <main
-      ref={mainRef}
       className={`relative min-h-0 flex-1 touch-manipulation overflow-hidden ${telegram ? "pt-[env(safe-area-inset-top)]" : "pt-[72px]"} ${readingMode === "paged" ? "flex items-center justify-center" : ""}`}
 
       onPointerUp={event => {
@@ -468,7 +469,7 @@ function MangaReaderPage() {
           </div>
         </div>}
       {readerSettingsOpen && <div className="fixed inset-x-0 top-[max(10px,env(safe-area-inset-top))] bottom-[calc(76px+env(safe-area-inset-bottom))] z-[70] flex justify-end bg-black/35" onClick={() => setReaderSettingsOpen(false)}>
-        <aside role="dialog" aria-modal="true" aria-label={settingsLabel} onClick={event => event.stopPropagation()} className="h-full w-[min(86vw,340px)] overflow-y-auto rounded-l-[26px] border border-r-0 border-white/15 bg-[#17171d]/[.985] p-3.5 text-white shadow-2xl backdrop-blur-xl animate-in slide-in-from-right duration-200">
+        <aside role="dialog" aria-modal="true" aria-label={settingsLabel} onClick={event => event.stopPropagation()} className="mr-2 h-full w-[min(86vw,340px)] overflow-y-auto rounded-[26px] border border-white/15 bg-[#17171d]/[.985] p-3.5 text-white shadow-2xl backdrop-blur-xl animate-in slide-in-from-right duration-200">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold">{settingsLabel}</h2>
             <button type="button" onClick={() => setReaderSettingsOpen(false)} aria-label={ru ? "Закрыть настройки" : "Close settings"} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/15 text-white/75"><Settings2 className="h-4 w-4" /></button>
