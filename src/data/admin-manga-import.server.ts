@@ -70,7 +70,7 @@ function pickArray(payload: unknown): unknown[] {
     const data = root.data as Record<string, unknown>;
     for (const key of ["items", "list", "results", "content"]) if (Array.isArray(data[key])) return data[key] as unknown[];
   }
-  for (const key of ["items", "results", "content", "manga"]) if (Array.isArray(root[key])) return root[key] as unknown[];
+  for (const key of ["items", "results", "content", "manga", "chapters"]) if (Array.isArray(root[key])) return root[key] as unknown[];
   return [];
 }
 async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {

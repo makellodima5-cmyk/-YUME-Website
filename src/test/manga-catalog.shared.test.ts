@@ -99,6 +99,12 @@ describe("MangaLib chapter count", () => {
   ];
   expect(countMangaLibChapters(payload)).toBe(3);
  });
+ it("supports the root chapters array used by the reader endpoint", () => {
+  expect(countMangaLibChapters({chapters:[
+   {number:"1",volume:null,branches:[{branch_id:11}]},
+   {number:"2",volume:null,branches:[{branch_id:12}]},
+  ]})).toBe(2);
+ });
  it("ignores rows without a readable branch identifier", () => {
   expect(countMangaLibChapters([{number:"1",branches:[]},{number:"2",branches:[{branch_id:"bad"}]}])).toBe(0);
  });

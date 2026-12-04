@@ -49,7 +49,7 @@ export function countMangaLibChapters(payload: unknown): number {
   const nested=data as Record<string,unknown>;
   for (const key of ["items","list","results","content"]) if (Array.isArray(nested[key])) { rows=nested[key] as unknown[]; break; }
  }
- if (!rows.length) for (const key of ["items","results","content","manga"]) if (Array.isArray(root[key])) { rows=root[key] as unknown[]; break; }
+ if (!rows.length) for (const key of ["items","results","content","manga","chapters"]) if (Array.isArray(root[key])) { rows=root[key] as unknown[]; break; }
  const keys = new Set<string>();
  for (const value of rows) {
   if (!value || typeof value!=="object" || Array.isArray(value)) continue;
