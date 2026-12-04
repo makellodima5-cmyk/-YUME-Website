@@ -10,6 +10,7 @@ export type MobileCatalogQuery = {
   pageSize: number;
   query: string;
   genre: string;
+  ids: string[];
 };
 
 function positiveInteger(value: string | null, fallback: number, maximum: number): number {
@@ -25,11 +26,13 @@ export function parseMobileCatalogQuery(params: URLSearchParams): MobileCatalogQ
     pageSize: positiveInteger(params.get("pageSize"), MOBILE_CATALOG_DEFAULT_PAGE_SIZE, MOBILE_CATALOG_MAX_PAGE_SIZE),
     query: (params.get("q") ?? "").trim().slice(0, 120),
     genre: (params.get("genre") ?? "").trim().slice(0, 80),
+    ids: (params.get("ids") ?? "").split(",").filter((id) => /^(?:\d{1,12}|wa-cinema-\d{1,12})$/.test(id)).slice(0, MOBILE_CATALOG_MAX_PAGE_SIZE),
   };
 }
 
 export function filterMobileCatalog(items: Anime[], query: MobileCatalogQuery): Anime[] {
   return items.filter((anime) => {
+    if (query.ids.length && !query.ids.includes(anime.id)) return false;
     if (query.genre && !anime.genres.some((genre) => genre.toLocaleLowerCase("ru") === query.genre.toLocaleLowerCase("ru"))) {
       return false;
     }

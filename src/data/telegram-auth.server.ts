@@ -1,7 +1,7 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { ensureTelegramLibrarySyncSchema } from "@/data/telegram-library-schema.server";
 import { validateTelegramInitData, type TelegramValidatedUser } from "@/data/telegram-init-data";
-import { MAX_SAVED_ANIME_IDS, normalizeSavedAnimeIds } from "@/data/telegram-library.shared";
+import { MAX_SAVED_ANIME_IDS, isValidSavedAnimeId, normalizeSavedAnimeIds } from "@/data/telegram-library.shared";
 import { isSameOriginRequest } from "@/lib/request-security";
 
 type TelegramEnvironment = Record<string, unknown> & {
@@ -286,7 +286,7 @@ export async function handleTelegramLibrary(request: Request): Promise<Response>
     const animeId = input?.animeId;
     const saved = input?.saved;
     if ((listType !== "favorite" && listType !== "watchlist") ||
-        typeof animeId !== "string" || !/^\d{1,12}$/.test(animeId) ||
+        !isValidSavedAnimeId(animeId) ||
         typeof saved !== "boolean") {
       return jsonResponse({ error: "invalid_library_item" }, 400);
     }

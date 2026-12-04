@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildHomeCollectionCards, HomeExperience } from "@/components/yume/HomeExperience";
 import type { Anime } from "@/data/anime";
@@ -69,6 +69,7 @@ afterEach(() => {
   cleanup();
   window.localStorage.removeItem(HOME_RECOMMENDATIONS_STORAGE_KEY);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("YUBERA home recommendations", () => {
@@ -118,6 +119,40 @@ describe("YUBERA home recommendations", () => {
     renderHome([]);
     expect(screen.queryByRole("heading", { name: "Рекомендуем" })).not.toBeInTheDocument();
   });
+
+  it("closes the Continue Watching menu on outside click, keeps the dots toggle, and hides only after the action", async () => {
+    const anime = makeAnime("1", "Первое аниме");
+    const remoteItem = {
+      animeId: "1", title: anime.title, updatedAt: new Date().toISOString(),
+      seasonNumber: 1, episode: 2, positionSeconds: 120, durationSeconds: 1200,
+      completed: false,
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ authenticated: true, items: [remoteItem] }) })
+      .mockResolvedValue({ ok: true, json: async () => ({ authenticated: true, items: [] }) });
+    vi.stubGlobal("fetch", fetchMock);
+    renderHome([anime]);
+
+    const actions = await screen.findByRole("button", { name: "Действия" });
+    fireEvent.click(actions);
+    expect(screen.getByRole("button", { name: "Убрать из продолжения просмотра" })).toBeInTheDocument();
+
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Убрать из продолжения просмотра" })).not.toBeInTheDocument());
+    expect(document.querySelector(".yubera-home-continue-card")).toBeInTheDocument();
+
+    fireEvent.click(actions);
+    expect(screen.getByRole("button", { name: "Убрать из продолжения просмотра" })).toBeInTheDocument();
+    fireEvent.click(actions);
+    expect(screen.queryByRole("button", { name: "Убрать из продолжения просмотра" })).not.toBeInTheDocument();
+    expect(document.querySelector(".yubera-home-continue-card")).toBeInTheDocument();
+
+    fireEvent.click(actions);
+    fireEvent.click(screen.getByRole("button", { name: "Убрать из продолжения просмотра" }));
+    await waitFor(() => expect(document.querySelector(".yubera-home-continue-card")).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith("/api/continue-watching", expect.objectContaining({ method: "POST" }));
+  });
+
   it("opens the random anime screen from the home banner", () => {
     const onRandomAnime = vi.fn();
     renderHome([makeAnime("1", "Первое аниме")], vi.fn(), onRandomAnime);

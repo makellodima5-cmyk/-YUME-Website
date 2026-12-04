@@ -6,7 +6,12 @@ describe("Telegram saved-library validation", () => {
     expect(normalizeSavedAnimeIds(["20", "42", "20"])).toEqual(["20", "42"]);
   });
 
-  it("rejects non-numeric IDs and non-array payloads", () => {
+  it("accepts World Art cinema IDs while rejecting arbitrary provider strings", () => {
+    expect(normalizeSavedAnimeIds(["wa-cinema-12345", "42"])).toEqual(["wa-cinema-12345", "42"]);
+    expect(normalizeSavedAnimeIds(["wa-animation-12345"])).toBeNull();
+  });
+
+  it("rejects unsafe IDs and non-array payloads", () => {
     expect(normalizeSavedAnimeIds(["42", "../other-user"])).toBeNull();
     expect(normalizeSavedAnimeIds("42")).toBeNull();
   });

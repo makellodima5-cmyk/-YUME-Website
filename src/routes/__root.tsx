@@ -243,7 +243,9 @@ function RootComponent() {
       document.removeEventListener("animationend", handleAnimationEnd);
       root.classList.remove("yubera-route-enter");
     };
-  }, [routeLocation.href]);
+  // Home and catalogue are sections of the same route; animating every search-state
+  // update caused a visible flash during in-page section changes.
+  }, [routeLocation.pathname]);
 
   useEffect(() => {
     const webApp = getTelegramWebApp();
