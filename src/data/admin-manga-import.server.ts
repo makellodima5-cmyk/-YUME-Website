@@ -282,12 +282,9 @@ async function searchComick(query: string): Promise<MangaSearchItem[]> {
     const hid = text(row.hid ?? row.id, 100);
     const slug = text(row.slug, 180);
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(hid) || !/^[A-Za-z0-9_-]{1,180}$/.test(slug)) return null;
-    let chapters: unknown[] = [];
-    // The legacy public catalog endpoint exposes chapter metadata by language.
-    // Keep only records for which a Russian chapter list can actually be verified.
-    for (const path of ["/comic/" + encodeURIComponent(slug) + "/?lang=ru&limit=1000", "/comic/" + encodeURIComponent(slug) + "/chapters?lang=ru&limit=1000"]) {
-      try { chapters = pickArray(await getJson("https://api.comick.dev" + path)); if (chapters.length) break; } catch { /* Try the alternate public route. */ }
-    }
+    const chapterPayload = await getJson("https://api.comick.dev/comic/" + encodeURIComponent(hid) + "/chapters?lang=ru&chap-order=1&limit=300&page=1");
+    const chapters = chapterPayload && typeof chapterPayload === "object" && Array.isArray((chapterPayload as Record<string, unknown>).chapters)
+      ? (chapterPayload as Record<string, unknown>).chapters as unknown[] : [];
     const ruChapters = chapters.filter(chapter => chapter && typeof chapter === "object" &&
       String((chapter as Record<string, unknown>).lang ?? (chapter as Record<string, unknown>).language ?? "").toLowerCase() === "ru");
     if (!ruChapters.length) return null;

@@ -280,11 +280,22 @@ async function chaptersFor(item: MangaImportRecord): Promise<Chapter[]> {
   if (item.provider === "remanga") return reMangaChapters(item);
   if (item.provider === "comick") {
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(item.externalId)) throw new Error("Некорректный ID тайтла Comick.");
-    const url = new URL("https://api.comick.dev/comic/" + encodeURIComponent(item.externalId) + "/chapters");
-    url.searchParams.set("lang", "ru");
-    url.searchParams.set("chap-order", "1");
-    url.searchParams.set("limit", "300");
-    return parseComickChapters(await providerJson(url.toString(), { Referer:"https://comick.dev/" }));
+    const all: Chapter[] = [];
+    for (let page=1; page<=20; page++) {
+      const url = new URL("https://api.comick.dev/comic/" + encodeURIComponent(item.externalId) + "/chapters");
+      url.searchParams.set("lang", "ru");
+      url.searchParams.set("chap-order", "1");
+      url.searchParams.set("limit", "300");
+      url.searchParams.set("page", String(page));
+      const chunk = parseComickChapters(await providerJson(url.toString(), { Referer:"https://comick.dev/" }));
+      all.push(...chunk);
+      if (chunk.length < 300) break;
+    }
+    const unique = new Map(all.map(chapter => [chapter.id, chapter]));
+    return [...unique.values()].sort((a,b) => {
+      const an=Number(a.number.replace(",", ".")), bn=Number(b.number.replace(",", "."));
+      return (Number.isFinite(an)?an:0)-(Number.isFinite(bn)?bn:0) || a.label.localeCompare(b.label,"ru");
+    });
   }
   if (item.provider === "mangadex") {
     const url = new URL("https://api.mangadex.org/manga/" + encodeURIComponent(item.externalId) + "/feed");
