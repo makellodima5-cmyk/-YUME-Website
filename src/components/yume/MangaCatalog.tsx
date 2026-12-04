@@ -44,9 +44,9 @@ export function MangaCatalog({language}:Props){
  const [sort,setSort]=useState<Sort>("recent");
  const [openDropdown,setOpenDropdown]=useState<"genre"|"sort"|null>(null);
  useEffect(()=>{let cancelled=false;const load=async()=>{setLoading(true);setError("");try{
-  const response=await fetch("/api/admin/manga-import",{credentials:"same-origin",cache:"no-store"});
-  const payload=await response.json().catch(()=>({})) as {items?:unknown;error?:string;isAdmin?:boolean};
-  if(!response.ok||payload.isAdmin!==true)throw new Error(payload.error==="admin_required"?(ru?"Доступно только администраторам Telegram.":"Telegram administrator access is required."):(ru?"Не удалось загрузить каталог манги.":"Could not load manga catalogue."));
+  const response=await fetch("/api/manga-catalog",{credentials:"same-origin",cache:"no-store"});
+  const payload=await response.json().catch(()=>({})) as {items?:unknown;error?:string};
+  if(!response.ok||!Array.isArray(payload.items))throw new Error(ru?"Не удалось загрузить каталог манги.":"Could not load manga catalogue.");
   const next=Array.isArray(payload.items)?payload.items.filter((v):v is MangaItem=>Boolean(v&&typeof v==="object"&&typeof (v as MangaItem).id==="string"&&typeof (v as MangaItem).title==="string")):[];
   if(!cancelled)setItems(next);
  }catch(e){if(!cancelled)setError(e instanceof Error?e.message:(ru?"Ошибка загрузки каталога.":"Catalogue loading failed."));}finally{if(!cancelled)setLoading(false);}};

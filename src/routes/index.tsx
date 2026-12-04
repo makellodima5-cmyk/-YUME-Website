@@ -1977,18 +1977,16 @@ function Index() {
         <main id="main-content" className="yubera-with-bottom-nav mx-auto w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
           <div className="mb-5 mt-1 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-black tracking-tight text-foreground sm:text-4xl">{catalogContentMode === "manga" && isAdmin ? (language === "ru" ? "Манга" : "Manga") : (language === "ru" ? "Аниме" : "Anime")}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">{catalogContentMode === "manga" && isAdmin ? (language === "ru" ? "Каталог историй" : "Manga catalogue") : (language === "ru" ? "Каталог аниме" : "Anime catalogue")}</p>
+              <h1 className="text-3xl font-black tracking-tight text-foreground sm:text-4xl">{catalogContentMode === "manga" ? (language === "ru" ? "Манга" : "Manga") : (language === "ru" ? "Аниме" : "Anime")}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{catalogContentMode === "manga" ? (language === "ru" ? "Каталог историй" : "Manga catalogue") : (language === "ru" ? "Каталог аниме" : "Anime catalogue")}</p>
             </div>
-            {isAdmin && (
-              <div role="group" aria-label={language === "ru" ? "Режим каталога" : "Catalog mode"} className="relative grid h-11 w-full max-w-[420px] grid-cols-2 rounded-xl border border-border bg-card/80 p-1">
+            <div role="group" aria-label={language === "ru" ? "Режим каталога" : "Catalog mode"} className="relative grid h-11 w-full max-w-[420px] grid-cols-2 rounded-xl border border-border bg-card/80 p-1">
                 <span aria-hidden="true" className={`absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-lg bg-primary shadow-[0_2px_12px_rgba(244,119,36,0.28)] transition-transform duration-300 ease-out ${catalogContentMode === "manga" ? "translate-x-[calc(100%+0px)]" : "translate-x-0"}`} />
                 <button type="button" aria-pressed={catalogContentMode === "anime"} onClick={() => setCatalogContentMode("anime")} className={`relative z-10 flex items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors duration-200 ${catalogContentMode === "anime" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><Film className="h-4 w-4" />{language === "ru" ? "Аниме" : "Anime"}</button>
                 <button type="button" aria-pressed={catalogContentMode === "manga"} onClick={() => setCatalogContentMode("manga")} className={`relative z-10 flex items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors duration-200 ${catalogContentMode === "manga" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}><BookOpen className="h-4 w-4" />{language === "ru" ? "Манга" : "Manga"}<span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-400">Beta</span></button>
               </div>
-            )}
           </div>
-          {catalogContentMode === "manga" && isAdmin ? (
+          {catalogContentMode === "manga" ? (
             <MangaCatalog language={language} />
           ) : (
           <>
