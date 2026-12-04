@@ -1,5 +1,10 @@
 export const MAX_SAVED_ANIME_IDS = 500;
 
+/** Shikimori IDs plus the explicitly namespaced World Art cinema IDs. */
+export function isValidSavedAnimeId(value: unknown): value is string {
+  return typeof value === "string" && /^(?:\d{1,12}|wa-cinema-\d{1,12})$/.test(value);
+}
+
 export type SavedAnimeLibrary = {
   favoriteIds: string[];
   watchlistIds: string[];
@@ -10,7 +15,7 @@ export function normalizeSavedAnimeIds(value: unknown): string[] | null {
   if (!Array.isArray(value) || value.length > MAX_SAVED_ANIME_IDS) return null;
   const ids: string[] = [];
   for (const item of value) {
-    if (typeof item !== "string" || !/^\d{1,12}$/.test(item)) return null;
+    if (!isValidSavedAnimeId(item)) return null;
     ids.push(item);
   }
   return Array.from(new Set(ids));

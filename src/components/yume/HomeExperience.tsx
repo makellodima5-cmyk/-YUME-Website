@@ -134,6 +134,24 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
     window.addEventListener("storage", refresh);
     return () => { window.removeEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refresh); window.removeEventListener("storage", refresh); };
   }, [remote, loaded]);
+  useEffect(() => {
+    if (!menuId) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("[data-continue-menu-root]")) return;
+      setMenuId(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuId(null);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuId]);
+
   const hide = (animeId: string) => {
     if (remote) {
       void fetch("/api/continue-watching", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "hide", animeId }) }).then((response) => {
@@ -166,9 +184,9 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
               <div className="yubera-home-continue-copy">
                 <div className="flex min-w-0 items-start gap-2">
                   <a href={href} className="min-w-0 flex-1 line-clamp-2 text-[13px] font-bold leading-snug">{item.title || anime?.title}</a>
-                  <button type="button" className="shrink-0 rounded-full p-1 text-muted-foreground" aria-label={language === "ru" ? "Действия" : "Actions"} onClick={() => setMenuId(menuId === item.animeId ? null : item.animeId)}><MoreVertical className="h-4 w-4" /></button>
+                  <button type="button" data-continue-menu-root className="shrink-0 rounded-full p-1 text-muted-foreground" aria-label={language === "ru" ? "Действия" : "Actions"} onClick={() => setMenuId(menuId === item.animeId ? null : item.animeId)}><MoreVertical className="h-4 w-4" /></button>
                 </div>
-                {menuId === item.animeId ? <div className="yubera-home-continue-menu"><button type="button" onClick={() => hide(item.animeId)}>{language === "ru" ? "Убрать из продолжения просмотра" : "Remove from Continue Watching"}</button></div> : null}
+                {menuId === item.animeId ? <div data-continue-menu-root className="yubera-home-continue-menu"><button type="button" onClick={() => hide(item.animeId)}>{language === "ru" ? "Убрать из продолжения просмотра" : "Remove from Continue Watching"}</button></div> : null}
                 <span className="text-[11px] text-muted-foreground">{completed ? (language === "ru" ? "Следующая серия" : "Next episode") : (language === "ru" ? "Серия" : "Episode")} · {language === "ru" ? "Сезон" : "Season"} {season}, {language === "ru" ? "серия" : "ep."} {episode}</span>
                 {item.translationTitle ? <span className="truncate text-[11px] text-muted-foreground">{item.translationTitle}</span> : null}
                 {completed ? <span className="mt-auto text-[11px] font-bold text-primary">{language === "ru" ? "Начать просмотр" : "Start watching"}</span> : <span className="mt-auto flex items-center gap-1 text-[10px] text-muted-foreground"><Clock className="h-3 w-3" />{Math.floor(item.positionSeconds / 60)} {language === "ru" ? "мин. просмотрено" : "min watched"}{progress > 0 ? " · " + progress + "%" : ""}</span>}
