@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownWideNarrow, BookOpen, CheckCircle2, ChevronDown, Search, SlidersHorizontal, Tags, Star } from "lucide-react";
+import { ArrowDownWideNarrow, BookOpen, CheckCircle2, ChevronDown, Search, Tags, Star } from "lucide-react";
 import type { MangaImportRecord } from "@/data/manga-catalog.shared";
 
 type MangaItem = MangaImportRecord;
@@ -8,9 +8,9 @@ type Tab = "all" | "popular" | "new" | "completed";
 type Sort = "recent" | "rating" | "chapters" | "title" | "year";
 function isCompleted(item:MangaItem){return item.status==="completed";}
 function timestamp(value:string|null|undefined){const n=value?Date.parse(value):NaN;return Number.isFinite(n)?n:0;}
-function MangaCard({item,ru}:{item:MangaItem;ru:boolean}){
+function MangaCard({item,ru,rating}:{item:MangaItem;ru:boolean;rating:number|null}){
  const [failed,setFailed]=useState(false);
- const rating=item.sourceRating;
+ const displayRating=rating??item.sourceRating;
  const genres=item.genres.filter(Boolean).slice(0,2).join(" · ");
  const status=isCompleted(item)?(ru?"Завершена":"Completed"):item.status==="ongoing"?(ru?"Выходит":"Ongoing"):"";
  return <a href={"/manga/"+encodeURIComponent(item.id)} className="group flex min-w-0 h-[142px] overflow-hidden rounded-xl border border-border/70 bg-card/70 text-left transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-[166px]">
@@ -22,7 +22,7 @@ function MangaCard({item,ru}:{item:MangaItem;ru:boolean}){
    {genres&&<p className="line-clamp-2 text-[10px] leading-snug text-muted-foreground sm:text-[11px]">{genres}</p>}
    <div className="mt-auto flex items-center gap-1 text-[11px] text-foreground">
     <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400"/>
-    <span className="tabular-nums">{rating==null?"0":rating.toFixed(1)}</span>
+    <span className="tabular-nums">{displayRating==null?"0":displayRating.toFixed(1)}</span>
    </div>
    {status&&<span className="flex items-center gap-1 truncate text-[10px] text-muted-foreground"><CheckCircle2 className="h-3 w-3 shrink-0"/>{status}</span>}
   </div>
@@ -30,7 +30,7 @@ function MangaCard({item,ru}:{item:MangaItem;ru:boolean}){
 }
 export function MangaCatalog({language}:Props){
  const ru=language==="ru";
- const [items,setItems]=useState<MangaItem[]>([]);
+ const [items,setItems]=useState<MangaItem[]>([]);\n const [userRatings,setUserRatings]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const [draftQuery,setDraftQuery]=useState("");
@@ -86,6 +86,6 @@ export function MangaCatalog({language}:Props){
   </div>
   <p className="px-1 text-xs text-muted-foreground" role="status" aria-live="polite">{loading?(ru?"Загружаем каталог манги…":"Loading manga catalogue…"):(ru?`Найдено: ${visible.length}`:`Found: ${visible.length}`)}</p>
   {error&&<div role="alert" className="rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">{error}</div>}
-  {loading?<div className="grid grid-cols-2 gap-2">{Array.from({length:6},(_,i)=><div key={i} className="h-[142px] animate-pulse rounded-xl bg-white/5"/>)}</div>:visible.length===0?<div className="rounded-2xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">{ru?"По заданным условиям ничего не найдено.":"No manga match these filters."}</div>:<div className="grid grid-cols-2 gap-2">{visible.map(item=><MangaCard key={item.id} item={item} ru={ru}/>)}</div>}
+  {loading?<div className="grid grid-cols-2 gap-2">{Array.from({length:6},(_,i)=><div key={i} className="h-[142px] animate-pulse rounded-xl bg-white/5"/>)}</div>:visible.length===0?<div className="rounded-2xl border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">{ru?"По заданным условиям ничего не найдено.":"No manga match these filters."}</div>:<div className="grid grid-cols-2 gap-2">{visible.map(item=><MangaCard key={item.id} item={item} ru={ru} rating={userRatings[item.id]??null}/>)}</div>}
  </section>;
 }
