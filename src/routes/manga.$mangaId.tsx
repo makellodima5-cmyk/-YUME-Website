@@ -37,7 +37,7 @@ function MangaReaderPage() {
         setManga(payload.manga ?? null); setChapters(Array.isArray(payload.chapters) ? payload.chapters : []);
         let savedChapter = "";
         try {
-          const saved = window.localStorage.getItem("yubera:manga-progress:" + id);
+          const saved = window.localStorage.getItem("yubera:manga-progress:v2:" + id);
           savedChapter = saved ? (JSON.parse(saved) as { chapterId?: string }).chapterId ?? "" : "";
         } catch { /* Ignore malformed local progress and start from the latest chapter. */ }
         const initial = payload.chapters?.find(chapter => chapter.id === savedChapter)?.id ?? payload.chapters?.[0]?.id ?? "";
@@ -66,7 +66,7 @@ function MangaReaderPage() {
 
   useEffect(() => {
     if (!chapterId || !manga) return;
-    try { window.localStorage.setItem("yubera:manga-progress:" + id, JSON.stringify({ chapterId, updatedAt: new Date().toISOString() })); } catch { /* Local progress is optional. */ }
+    try { window.localStorage.setItem("yubera:manga-progress:v2:" + id, JSON.stringify({ chapterId, updatedAt: new Date().toISOString() })); } catch { /* Local progress is optional. */ }
   }, [chapterId, manga, id]);
 
   const chapterIndex = chapters.findIndex(chapter => chapter.id === chapterId);
