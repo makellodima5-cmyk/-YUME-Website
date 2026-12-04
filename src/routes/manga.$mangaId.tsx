@@ -461,7 +461,7 @@ function MangaReaderPage() {
         : readingMode === "paged" ? pages[pageIndex] ? <img src={pages[pageIndex]} alt={ru ? "Страница " + (pageIndex + 1) : "Page " + (pageIndex + 1)} draggable={false} decoding="async" className={`select-none ${pageImageClass}`} /> : null
         : <div className={`mx-auto flex min-h-full w-full max-w-4xl flex-col items-center ${pageGap === "none" ? "gap-0" : pageGap === "large" ? "gap-5" : "gap-2"} `}>
           {pages.map((source, index) => <div key={index} data-manga-page={index} className="flex w-full shrink-0 justify-center">
-            <img src={source} alt={ru ? "Страница " + (index + 1) : "Page " + (index + 1)} draggable={false} decoding="async" loading={index < 2 ? "eager" : "lazy"} className={`block select-none ${pageFit === "height" ? "h-auto w-auto max-w-full" : "h-auto w-full"}`} />
+            <img src={source} alt={ru ? "Страница " + (index + 1) : "Page " + (index + 1)} draggable={false} decoding="async" loading={index < 2 ? "eager" : "lazy"} className={`block select-none ${pageFit === "height" ? "h-auto w-auto max-h-[calc(100dvh-160px)] max-w-full" : pageFit === "contain" ? "h-auto w-auto max-h-[calc(100dvh-160px)] max-w-full" : "h-auto w-full"}`} />
           </div>)}
         </div>}
       {readerSettingsOpen && <div className="absolute inset-0 z-40 flex justify-end bg-black/35" onClick={() => setReaderSettingsOpen(false)}>
@@ -521,17 +521,17 @@ function MangaReaderPage() {
     </main>
     {!loading && !error && chapters.length > 0 && <footer className="relative z-50 shrink-0 border-t border-white/10 bg-[#101014]/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl">
       <div className="mx-auto flex max-w-3xl items-center gap-2">
-        <button type="button" disabled={pagesLoading || pagesChapterId !== chapterId || chapterIndex <= 0} onClick={() => changeChapter(chapterIndex - 1)} aria-label={ru ? "Предыдущая глава" : "Previous chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
+        <button type="button" disabled={readerSettingsOpen || pagesLoading || pagesChapterId !== chapterId || chapterIndex <= 0} onClick={() => changeChapter(chapterIndex - 1)} aria-label={ru ? "Предыдущая глава" : "Previous chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
         <div className="relative min-w-0 flex-1">
-          <button type="button" onClick={() => setChapterMenuOpen(value => !value)} aria-expanded={chapterMenuOpen} className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/5 px-3 text-sm">
+          <button type="button" disabled={readerSettingsOpen} onClick={() => setChapterMenuOpen(value => !value)} aria-expanded={chapterMenuOpen} className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/5 px-3 text-sm">
             <span className="truncate">{currentChapter?.label ?? (ru ? "Выбрать главу" : "Select chapter")}</span><ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${chapterMenuOpen ? "rotate-180" : ""}`} />
           </button>
           {chapterMenuOpen && <div className="absolute bottom-full left-0 z-[60] mb-2 max-h-[min(55dvh,calc(100dvh-180px))] w-full touch-pan-y overscroll-y-contain [-webkit-overflow-scrolling:touch] overflow-y-auto rounded-xl border border-white/15 bg-[#1c1c22] p-1 shadow-2xl">
             {chapters.map((chapter, index) => <button key={chapter.id} type="button" onClick={() => changeChapter(index)} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${chapter.id === chapterId ? "bg-primary text-primary-foreground" : "text-white/85 hover:bg-white/10"}`}>{chapter.label}</button>)}
           </div>}
         </div>
-        <button type="button" onClick={() => setReaderSettingsOpen(value => !value)} aria-label={settingsLabel} aria-expanded={readerSettingsOpen} className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg border transition ${readerSettingsOpen ? "border-primary bg-primary/15 text-primary" : "border-white/15 text-white/80"}`}><Settings2 className="h-5 w-5" /></button>
-        <button type="button" disabled={pagesLoading || pagesChapterId !== chapterId || chapterIndex < 0 || chapterIndex >= chapters.length - 1} onClick={() => changeChapter(chapterIndex + 1)} aria-label={ru ? "Следующая глава" : "Next chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
+        <button type="button" onClick={() => { setChapterMenuOpen(false); setReaderSettingsOpen(value => !value); }} aria-label={settingsLabel} aria-expanded={readerSettingsOpen} className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg border transition ${readerSettingsOpen ? "border-primary bg-primary/15 text-primary" : "border-white/15 text-white/80"}`}><Settings2 className="h-5 w-5" /></button>
+        <button type="button" disabled={readerSettingsOpen || pagesLoading || pagesChapterId !== chapterId || chapterIndex < 0 || chapterIndex >= chapters.length - 1} onClick={() => changeChapter(chapterIndex + 1)} aria-label={ru ? "Следующая глава" : "Next chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
       </div>
       {showPageCounter && <p className="mx-auto mt-1 max-w-3xl text-center text-[10px] text-white/45">{currentChapter?.label ?? ""} · {pagesChapterId === chapterId && pages.length ? (pageIndex + 1) + " / " + pages.length : ""}</p>}
     </footer>}
