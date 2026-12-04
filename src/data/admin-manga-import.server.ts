@@ -243,10 +243,25 @@ async function searchMangaDex(query: string): Promise<MangaSearchItem[]> {
     feedUrl.searchParams.set("limit", "1");
     feedUrl.searchParams.set("order[chapter]", "desc");
     let chapters = 0;
+    let latestChapterAt: string | null = null;
     try {
       const feed = await getJson(feedUrl.toString());
-      if (feed && typeof feed === "object") chapters = number((feed as Record<string, unknown>).total) ?? 0;
+      if (feed && typeof feed === "object") {
+        const feedRoot = feed as Record<string, unknown>;
+        chapters = number(feedRoot.total) ?? 0;
+        const latestRow = Array.isArray(feedRoot.data) ? feedRoot.data[0] as Record<string, unknown> | undefined : undefined;
+        latestChapterAt = text(latestRow?.publishAt ?? latestRow?.readableAt ?? latestRow?.createdAt, 80) || null;
+      }
     } catch { return null; }
+    let sourceRating: number | null = null, sourcePopularity: number | null = null;
+    try {
+      const stats = await getJson("https://api.mangadex.org/statistics/manga/" + encodeURIComponent(id));
+      const statsRoot = stats && typeof stats === "object" ? stats as Record<string, unknown> : {};
+      const statistics = statsRoot.statistics && typeof statsRoot.statistics === "object" ? (statsRoot.statistics as Record<string, unknown>)[id] as Record<string, unknown> | undefined : undefined;
+      const rating = statistics?.rating && typeof statistics.rating === "object" ? statistics.rating as Record<string, unknown> : {};
+      sourceRating = Number.isFinite(Number(rating.bayesian)) ? Number(rating.bayesian) : Number.isFinite(Number(rating.average)) ? Number(rating.average) : null;
+      sourcePopularity = number(statistics?.follows);
+    } catch { /* MangaDex metadata remains usable if statistics are rate-limited. */ }
     if (!chapters) return null;
     const cover = fileName ? "https://uploads.mangadex.org/covers/" + encodeURIComponent(id) + "/" + encodeURIComponent(fileName) + ".256.jpg" : null;
     const attributesStatus = attributes.status;
