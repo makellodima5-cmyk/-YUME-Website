@@ -6,7 +6,7 @@ import { useYumePreferences, displayAnimeTitle } from "@/data/preferences";
 import { SectionBanner } from "./Sections";
 import { PosterArt } from "./Poster";
 import { FavoritesCarousel3D } from "./FavoritesCarousel3D";
-import { getShikimoriAnimes } from "@/data/shikimori";
+import { resolveSavedAnimeByIds } from "@/data/saved-anime-resolver.client";
 import { FAVORITES_STORAGE_KEY, PROFILE_UPDATED_EVENT, readSavedAnimeIds, toggleSavedAnimeId, WATCHLIST_STORAGE_KEY } from "@/data/profile-storage";
 
 type Props = { animeList: Anime[]; onNavigate: (view: View) => void; onSelect: (anime: Anime) => void; showNotifications?: boolean; unreadNotificationCount?: number };
@@ -114,18 +114,15 @@ export function MyHub({ animeList, onNavigate, onSelect, showNotifications = fal
     let cancelled = false;
     setSavedAnimeLoading(true);
     setSavedAnimeLoadError(false);
-    const chunks: string[][] = [];
-    for (let index = 0; index < missingIds.length; index += 35) chunks.push(missingIds.slice(index, index + 35));
-    Promise.all(chunks.map(ids => getShikimoriAnimes({ data: { ids: ids.join(","), limit: ids.length, order: "ranked" } })))
-      .then(results => {
+    resolveSavedAnimeByIds(missingIds)
+      .then(({ items: fetched, error }) => {
         if (cancelled) return;
-        const fetched = results.flatMap(result => result.items);
         setResolvedAnime(current => {
           const merged = new Map(current.map(item => [item.id, item]));
           for (const anime of fetched) merged.set(anime.id, anime);
           return Array.from(merged.values());
         });
-        setSavedAnimeLoadError(results.some(result => Boolean(result.error)));
+        setSavedAnimeLoadError(error);
       })
       .catch(() => {
         if (!cancelled) setSavedAnimeLoadError(true);

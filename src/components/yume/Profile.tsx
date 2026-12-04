@@ -30,7 +30,7 @@ import {
   Languages,
 } from "lucide-react";
 import type { Anime } from "@/data/anime";
-import { getShikimoriAnimes } from "@/data/shikimori";
+import { resolveSavedAnimeByIds } from "@/data/saved-anime-resolver.client";
 import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import { YuberaProfileHub } from "./YuberaProfileHub";
@@ -38,6 +38,7 @@ import { getTelegramWebApp, telegramHapticImpact } from "@/lib/telegram-mini-app
 import { Grid } from "./Sections";
 import { PLAYBACK_PROGRESS_UPDATED_EVENT, readPlaybackProgress } from "@/data/playback-progress";
 import { SITE_RULES, SITE_RULES_LAST_UPDATED } from "@/data/site-rules";
+import { isValidSavedAnimeId } from "@/data/telegram-library.shared";
 import {
   FAVORITES_STORAGE_KEY,
   PROFILE_UPDATED_EVENT,
@@ -261,7 +262,7 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
 
   const missingSavedIds = useMemo(
     () => Array.from(new Set([...favoriteIds, ...watchlistIds])).filter(
-      (id) => /^\d+$/.test(id) && !savedAnimeById.has(id) && !checkedSavedIds.includes(id),
+      (id) => isValidSavedAnimeId(id) && !savedAnimeById.has(id) && !checkedSavedIds.includes(id),
     ),
     [checkedSavedIds, favoriteIds, savedAnimeById, watchlistIds],
   );
@@ -276,25 +277,15 @@ export function Profile({ animeList, onSelect, onCatalog, initialPanel = "overvi
     setSavedAnimeLoading(true);
     setSavedAnimeLoadError(false);
 
-    const chunks: string[][] = [];
-    for (let index = 0; index < missingSavedIds.length; index += 35) {
-      chunks.push(missingSavedIds.slice(index, index + 35));
-    }
-
-    Promise.all(
-      chunks.map((ids) => getShikimoriAnimes({
-        data: { ids: ids.join(","), limit: ids.length, order: "ranked" },
-      })),
-    )
-      .then((results) => {
+    resolveSavedAnimeByIds(missingSavedIds)
+      .then(({ items: fetched, error }) => {
         if (cancelled) return;
-        const fetched = results.flatMap((result) => result.items);
         setSavedAnime((current) => {
           const byId = new Map<string, Anime>(current.map((anime) => [anime.id, anime] as const));
           fetched.forEach((anime) => byId.set(anime.id, anime));
           return Array.from(byId.values());
         });
-        setSavedAnimeLoadError(results.some((result) => Boolean(result.error)));
+        setSavedAnimeLoadError(error);
         setCheckedSavedIds((current) => Array.from(new Set([...current, ...missingSavedIds])));
       })
       .catch(() => {
