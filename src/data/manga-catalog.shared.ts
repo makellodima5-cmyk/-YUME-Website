@@ -72,7 +72,7 @@ export function normalizeMangaRelatedTitle(value: string): string {
   return value.toLocaleLowerCase("ru-RU").normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .replace(/[「」『』【】［］()[\]{}]/g, " ")
-    .replace(/\b(?:том|тома|volume|vol\.?|часть|part|chapter|глава|сезон|season)\s*#?\s*\d+(?:[.,]\d+)?\b/gi, " ")
+    .replace(/(?:^|[^\p{L}\p{N}])(?:том|тома|volume|vol\.?|часть|part|chapter|глава|сезон|season)\s*#?\s*\d+(?:[.,]\d+)?(?=$|[^\p{L}\p{N}])/giu, " ")
     .replace(/\s+(?:#\s*)?(?:2|3|4|5|ii|iii|iv|v)$/i, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ").trim();
