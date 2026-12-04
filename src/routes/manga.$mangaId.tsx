@@ -4,7 +4,7 @@ import { Header } from "@/components/yume/Header";
 import { UserAnimeRating } from "@/components/yume/UserAnimeRating";
 import { MangaCatalogCard } from "@/components/yume/MangaCatalog";
 import { findRelatedManga, type MangaRelatedRecord } from "@/data/manga-catalog.shared";
-import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Play } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Play, Settings2, Check } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { useYumePreferences } from "@/data/preferences";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
@@ -211,11 +211,41 @@ function MangaReaderPage() {
   const [error, setError] = useState("");
   const [pageError, setPageError] = useState("");
   const [chapterMenuOpen, setChapterMenuOpen] = useState(false);
+  const [readerSettingsOpen, setReaderSettingsOpen] = useState(false);
+  const [readingMode, setReadingMode] = useState<"paged" | "continuous">("paged");
+  const [pageFit, setPageFit] = useState<"contain" | "width" | "height">("contain");
+  const [pageGap, setPageGap] = useState<"none" | "small" | "large">("small");
+  const [readerBackground, setReaderBackground] = useState<"black" | "charcoal" | "light">("black");
+  const [showPageCounter, setShowPageCounter] = useState(true);
   const [restorePageIndex, setRestorePageIndex] = useState<number | null>(null);
+  const [restoreScrollY, setRestoreScrollY] = useState(0);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const scrollSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const backToDetail = useMemo(() => () => { void navigate({ to: "/manga/$mangaId", params: { mangaId: id } }); }, [navigate, id]);
   useMangaBack(backToDetail);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("yubera:manga-reader-settings:v1");
+      if (!saved) return;
+      const value = JSON.parse(saved) as Record<string, unknown>;
+      if (value.mode === "paged" || value.mode === "continuous") setReadingMode(value.mode);
+      if (value.fit === "contain" || value.fit === "width" || value.fit === "height") setPageFit(value.fit);
+      if (value.gap === "none" || value.gap === "small" || value.gap === "large") setPageGap(value.gap);
+      if (value.background === "black" || value.background === "charcoal" || value.background === "light") setReaderBackground(value.background);
+      if (typeof value.counter === "boolean") setShowPageCounter(value.counter);
+    } catch { /* Ignore malformed local reader preferences. */ }
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("yubera:manga-reader-settings:v1", JSON.stringify({
+        mode: readingMode, fit: pageFit, gap: pageGap, background: readerBackground, counter: showPageCounter,
+      }));
+    } catch { /* Reader settings remain usable if storage is unavailable. */ }
+  }, [readingMode, pageFit, pageGap, readerBackground, showPageCounter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -228,32 +258,34 @@ function MangaReaderPage() {
         if (cancelled) return;
         const list = Array.isArray(payload.chapters) ? payload.chapters : [];
         setManga(payload.manga ?? null); setChapters(list);
-        let savedChapter = "", savedPage = 0;
+        let savedChapter = "", savedPage = 0, savedScrollY = 0;
         let serverUpdatedAt = 0;
-        let localProgress: { chapterId?: string; pageIndex?: number; updatedAt?: string } | null = null;
+        let localProgress: { chapterId?: string; pageIndex?: number; scrollY?: number; updatedAt?: string } | null = null;
         try {
           const savedResponse = await fetch("/api/manga-progress?mangaId=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" });
           const savedPayload = savedResponse.ok ? await savedResponse.json() as { progress?: Progress } : null;
           savedChapter = savedPayload?.progress?.chapter_id ?? "";
           savedPage = Math.max(0, Number(savedPayload?.progress?.page_index) || 0);
+          savedScrollY = Math.max(0, Number(savedPayload?.progress?.scroll_y) || 0);
           const updatedAt = savedPayload?.progress?.updated_at ?? "";
           serverUpdatedAt = Date.parse(updatedAt.includes("T") ? updatedAt : updatedAt.replace(" ", "T") + "Z") || 0;
         } catch { /* Use the local progress fallback when the server is unavailable. */ }
         try {
           const saved = window.localStorage.getItem("yubera:manga-progress:v2:" + id);
-          localProgress = saved ? JSON.parse(saved) as { chapterId?: string; pageIndex?: number; updatedAt?: string } : null;
+          localProgress = saved ? JSON.parse(saved) as { chapterId?: string; pageIndex?: number; scrollY?: number; updatedAt?: string } : null;
         } catch { /* Ignore malformed local progress. */ }
         const localUpdatedAt = Date.parse(localProgress?.updatedAt ?? "") || 0;
         if (localProgress?.chapterId && localUpdatedAt > serverUpdatedAt) {
           savedChapter = localProgress.chapterId;
           savedPage = Math.max(0, Number(localProgress.pageIndex) || 0);
+          savedScrollY = Math.max(0, Number(localProgress.scrollY) || 0);
         }
         const legacyMangaLibNumber = id.startsWith("mangalib:") ? savedChapter.split(":")[1]?.replace(",", ".") : undefined;
         const legacyMangaLibVolume = id.startsWith("mangalib:") ? savedChapter.split(":")[2] ?? "" : "";
         const initial = list.find(chapter => chapter.id === savedChapter)?.id
           ?? (legacyMangaLibNumber ? list.find(chapter => chapter.number.replace(",", ".") === legacyMangaLibNumber && (chapter.volume ?? "") === legacyMangaLibVolume)?.id : undefined)
           ?? list[0]?.id ?? "";
-        setChapterId(initial); setRestorePageIndex(savedPage);
+        setChapterId(initial); setRestorePageIndex(savedPage); setRestoreScrollY(savedScrollY);
       } catch (reason) { if (!cancelled) setError(reason instanceof Error ? reason.message : "Reader error"); }
       finally { if (!cancelled) setLoading(false); }
     };
@@ -302,10 +334,10 @@ function MangaReaderPage() {
     }
   }, [pagesChapterId, chapterId, pages.length, restorePageIndex]);
 
-  const saveProgress = (nextPage: number, nextChapterId = chapterId, nextChapterIndex = chapterIndex) => {
+  const saveProgress = (nextPage: number, nextChapterId = chapterId, nextChapterIndex = chapterIndex, scrollY = 0) => {
     if (!nextChapterId || nextChapterIndex < 0) return;
-    try { window.localStorage.setItem("yubera:manga-progress:v2:" + id, JSON.stringify({ chapterId: nextChapterId, chapterIndex: nextChapterIndex + 1, pageIndex: nextPage, updatedAt: new Date().toISOString() })); } catch { /* Optional local fallback. */ }
-    const payload = JSON.stringify({ mangaId: id, chapterId: nextChapterId, chapterIndex: nextChapterIndex + 1, pageIndex: nextPage, scrollY: 0 });
+    try { window.localStorage.setItem("yubera:manga-progress:v2:" + id, JSON.stringify({ chapterId: nextChapterId, chapterIndex: nextChapterIndex + 1, pageIndex: nextPage, scrollY, updatedAt: new Date().toISOString() })); } catch { /* Optional local fallback. */ }
+    const payload = JSON.stringify({ mangaId: id, chapterId: nextChapterId, chapterIndex: nextChapterIndex + 1, pageIndex: nextPage, scrollY: Math.max(0, Math.round(scrollY)) });
     // Preserve navigation order: parallel writes can finish out of order.
     progressWriteQueueRef.current = progressWriteQueueRef.current
       .catch(() => undefined)
@@ -344,8 +376,47 @@ function MangaReaderPage() {
   const previousPage = () => navigatePage("previous");
 
   useEffect(() => {
+    if (readingMode !== "continuous" || pagesChapterId !== chapterId || !pages.length || !mainRef.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      const container = mainRef.current;
+      if (!container) return;
+      const target = container.querySelector<HTMLElement>(`[data-manga-page="${Math.min(pageIndex, pages.length - 1)}"]`);
+      if (target) {
+        if (restoreScrollY > 0) container.scrollTop = Math.min(restoreScrollY, Math.max(0, container.scrollHeight - container.clientHeight));
+        else target.scrollIntoView({ block: "start" });
+      }
+      setRestoreScrollY(0);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [readingMode, pagesChapterId, chapterId, pages.length, pageIndex, restoreScrollY]);
+
+  const onContinuousScroll = () => {
+    const container = mainRef.current;
+    if (!container || !pages.length) return;
+    const marker = container.getBoundingClientRect().top + container.clientHeight * 0.35;
+    let closestIndex = 0;
+    let closestDistance = Number.POSITIVE_INFINITY;
+    container.querySelectorAll<HTMLElement>("[data-manga-page]").forEach(element => {
+      const index = Number(element.dataset.mangaPage);
+      const rect = element.getBoundingClientRect();
+      const distance = marker < rect.top ? rect.top - marker : marker > rect.bottom ? marker - rect.bottom : 0;
+      if (distance < closestDistance) { closestDistance = distance; closestIndex = index; }
+    });
+    setPageIndex(current => current === closestIndex ? current : closestIndex);
+    if (scrollSaveTimerRef.current) clearTimeout(scrollSaveTimerRef.current);
+    scrollSaveTimerRef.current = setTimeout(() => {
+      const currentContainer = mainRef.current;
+      if (currentContainer) saveProgress(closestIndex, chapterId, chapterIndex, currentContainer.scrollTop);
+    }, 450);
+  };
+
+  useEffect(() => () => {
+    if (scrollSaveTimerRef.current) clearTimeout(scrollSaveTimerRef.current);
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (chapterMenuOpen || !readerReady) return;
+      if (chapterMenuOpen || readerSettingsOpen || !readerReady || readingMode === "continuous") return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
       if (event.key === "ArrowRight") {
@@ -358,14 +429,21 @@ function MangaReaderPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [chapterMenuOpen, readerReady, pageIndex, pages.length, chapterIndex, chapters.length]);
+  }, [chapterMenuOpen, readerSettingsOpen, readingMode, readerReady, pageIndex, pages.length, chapterIndex, chapters.length]);
 
-  return <div className="fixed inset-0 z-40 flex flex-col bg-black text-white">
+  const backgroundClass = readerBackground === "light" ? "bg-[#e8e8eb] text-[#17171b]" : readerBackground === "charcoal" ? "bg-[#202126] text-white" : "bg-black text-white";
+  const pageImageClass = pageFit === "width" ? "w-full h-auto max-w-none object-contain" : pageFit === "height" ? "h-full w-auto max-w-none object-contain" : "max-h-full max-w-full object-contain";
+  const settingsLabel = ru ? "Настройки чтения" : "Reading settings";
+  const modeLabel = ru ? "Режим чтения" : "Reading mode";
+
+  return <div className={`fixed inset-0 z-40 flex flex-col ${backgroundClass}`}>
     {!telegram && <div className="shrink-0"><Header setView={() => navigate({ to: "/manga/$mangaId", params: { mangaId: id } })} variant="detail" /></div>}
     <main
-      className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden touch-manipulation ${telegram ? "pt-[env(safe-area-inset-top)]" : "pt-[72px]"}`}
+      ref={mainRef}
+      className={`relative min-h-0 flex-1 touch-manipulation ${telegram ? "pt-[env(safe-area-inset-top)]" : "pt-[72px]"} ${readingMode === "continuous" ? "overflow-x-hidden overflow-y-auto overscroll-y-contain" : "flex items-center justify-center overflow-hidden"}`}
+      onScroll={readingMode === "continuous" ? onContinuousScroll : undefined}
       onPointerUp={event => {
-        if (!readerReady || (event.pointerType === "mouse" && event.button !== 0)) return;
+        if (readingMode !== "paged" || !readerReady || readerSettingsOpen || (event.pointerType === "mouse" && event.button !== 0)) return;
         const target = event.target as HTMLElement;
         if (target.closest("button")) return;
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -376,28 +454,86 @@ function MangaReaderPage() {
       {loading ? <div className="flex items-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем главы…" : "Loading chapters…"}</div>
         : error ? <div role="alert" className="m-4 rounded-xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm">{error}</div>
         : chapters.length === 0 ? <p className="p-5 text-sm text-white/70">{ru ? "Главы не найдены." : "No chapters found."}</p>
-        : pagesLoading ? <div className="flex items-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем страницу…" : "Loading page…"}</div>
+        : pagesLoading ? <div className="flex min-h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем страницу…" : "Loading page…"}</div>
         : pageError ? <p role="alert" className="p-5 text-sm text-amber-200">{pageError}</p>
-        : pagesChapterId !== chapterId ? <div className="flex items-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем страницу…" : "Loading page…"}</div>
+        : pagesChapterId !== chapterId ? <div className="flex min-h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем страницу…" : "Loading page…"}</div>
         : pages.length === 0 ? <p className="p-5 text-sm text-white/70">{ru ? "В этой главе нет доступных страниц." : "No pages are available in this chapter."}</p>
-        : pages[pageIndex] ? <>
-          <img src={pages[pageIndex]} alt={ru ? "Страница " + (pageIndex + 1) : "Page " + (pageIndex + 1)} draggable={false} decoding="async" className="max-h-full max-w-full select-none object-contain" />
-        </> : null}
+        : readingMode === "paged" ? pages[pageIndex] ? <img src={pages[pageIndex]} alt={ru ? "Страница " + (pageIndex + 1) : "Page " + (pageIndex + 1)} draggable={false} decoding="async" className={`select-none ${pageImageClass}`} /> : null
+        : <div className={`mx-auto flex min-h-full w-full max-w-4xl flex-col items-center ${pageGap === "none" ? "gap-0" : pageGap === "large" ? "gap-5" : "gap-2"} `}>
+          {pages.map((source, index) => <div key={index} data-manga-page={index} className="flex w-full shrink-0 justify-center">
+            <img src={source} alt={ru ? "Страница " + (index + 1) : "Page " + (index + 1)} draggable={false} decoding="async" loading={index < 2 ? "eager" : "lazy"} className={`block select-none ${pageFit === "height" ? "h-auto w-auto max-h-[calc(100dvh-160px)] max-w-full" : pageFit === "contain" ? "h-auto w-auto max-h-[calc(100dvh-160px)] max-w-full" : "h-auto w-full"}`} />
+          </div>)}
+        </div>}
+      {readerSettingsOpen && <div className="absolute inset-0 z-40 flex justify-end bg-black/35" onClick={() => setReaderSettingsOpen(false)}>
+        <aside role="dialog" aria-modal="true" aria-label={settingsLabel} onClick={event => event.stopPropagation()} className="h-full w-[min(88vw,360px)] overflow-y-auto border-l border-white/15 bg-[#17171d]/[.98] p-4 text-white shadow-2xl backdrop-blur-xl animate-in slide-in-from-right duration-200">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">{settingsLabel}</h2>
+            <button type="button" onClick={() => setReaderSettingsOpen(false)} aria-label={ru ? "Закрыть настройки" : "Close settings"} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/15 text-white/75"><Settings2 className="h-4 w-4" /></button>
+          </div>
+          <section className="space-y-2.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-white/55">{modeLabel}</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setReadingMode("paged")} aria-pressed={readingMode === "paged"} className={`rounded-xl border p-2.5 text-left transition ${readingMode === "paged" ? "border-primary bg-primary/15" : "border-white/12 bg-white/[.04]"}`}>
+                <span className="mb-2 flex h-14 items-center justify-center gap-1 rounded-lg bg-black/35">
+                  <span className="h-10 w-6 rounded-sm border border-white/65 bg-white/10" />
+                  <span className="h-10 w-6 rounded-sm border border-white/65 bg-white/10" />
+                </span>
+                <span className="block text-xs font-medium">{ru ? "Постранично" : "Page by page"}</span>
+                {readingMode === "paged" && <Check className="mt-1 h-3.5 w-3.5 text-primary" />}
+              </button>
+              <button type="button" onClick={() => setReadingMode("continuous")} aria-pressed={readingMode === "continuous"} className={`rounded-xl border p-2.5 text-left transition ${readingMode === "continuous" ? "border-primary bg-primary/15" : "border-white/12 bg-white/[.04]"}`}>
+                <span className="mb-2 flex h-14 items-center justify-center overflow-hidden rounded-lg bg-black/35">
+                  <span className="flex h-16 w-8 flex-col gap-0.5">
+                    <span className="h-5 shrink-0 rounded-sm border border-white/65 bg-white/10" />
+                    <span className="h-5 shrink-0 rounded-sm border border-white/65 bg-white/10" />
+                    <span className="h-5 shrink-0 rounded-sm border border-white/65 bg-white/10" />
+                  </span>
+                </span>
+                <span className="block text-xs font-medium">{ru ? "Непрерывно" : "Continuous"}</span>
+                {readingMode === "continuous" && <Check className="mt-1 h-3.5 w-3.5 text-primary" />}
+              </button>
+            </div>
+          </section>
+          <section className="mt-5 space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-white/55">{ru ? "Отображение страницы" : "Page display"}</h3>
+            <div className="grid grid-cols-1 gap-1.5">
+              {([{value:"contain",label:ru?"Вписывать целиком":"Fit page"},{value:"width",label:ru?"По ширине":"Fit width"},{value:"height",label:ru?"По высоте":"Fit height"}] as const).map(option => <button key={option.value} type="button" onClick={() => setPageFit(option.value)} aria-pressed={pageFit === option.value} className={`flex min-h-9 items-center justify-between rounded-lg px-3 text-left text-xs ${pageFit === option.value ? "bg-white/12 text-white" : "text-white/70 hover:bg-white/5"}`}>{option.label}{pageFit === option.value && <Check className="h-3.5 w-3.5 text-primary" />}</button>)}
+            </div>
+          </section>
+          {readingMode === "continuous" && <section className="mt-5 space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-white/55">{ru ? "Расстояние между страницами" : "Page spacing"}</h3>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([{value:"none",label:ru?"Нет":"None"},{value:"small",label:ru?"Малое":"Small"},{value:"large",label:ru?"Большое":"Large"}] as const).map(option => <button key={option.value} type="button" onClick={() => setPageGap(option.value)} aria-pressed={pageGap === option.value} className={`min-h-9 rounded-lg border px-1 text-[11px] ${pageGap === option.value ? "border-primary bg-primary/15" : "border-white/10 bg-white/[.04]"}`}>{option.label}</button>)}
+            </div>
+          </section>}
+          <section className="mt-5 space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-white/55">{ru ? "Фон" : "Background"}</h3>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([{value:"black",label:ru?"Чёрный":"Black",swatch:"bg-black"},{value:"charcoal",label:ru?"Тёмный":"Dark",swatch:"bg-[#202126]"},{value:"light",label:ru?"Светлый":"Light",swatch:"bg-[#e8e8eb]"}] as const).map(option => <button key={option.value} type="button" onClick={() => setReaderBackground(option.value)} aria-pressed={readerBackground === option.value} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg border text-[10px] ${readerBackground === option.value ? "border-primary bg-white/10" : "border-white/10"}`}><span className={`h-3.5 w-7 rounded-sm border border-white/30 ${option.swatch}`} />{option.label}</button>)}
+            </div>
+          </section>
+          <button type="button" role="switch" aria-checked={showPageCounter} onClick={() => setShowPageCounter(value => !value)} className="mt-5 flex w-full items-center justify-between gap-3 border-t border-white/10 pt-4 text-left text-xs">
+            <span>{ru ? "Показывать номер страницы" : "Show page counter"}</span>
+            <span className={`relative h-5 w-9 rounded-full transition ${showPageCounter ? "bg-primary" : "bg-white/20"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${showPageCounter ? "left-[18px]" : "left-0.5"}`} /></span>
+          </button>
+        </aside>
+      </div>}
     </main>
     {!loading && !error && chapters.length > 0 && <footer className="relative z-50 shrink-0 border-t border-white/10 bg-[#101014]/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl">
       <div className="mx-auto flex max-w-3xl items-center gap-2">
-        <button type="button" disabled={pagesLoading || pagesChapterId !== chapterId || chapterIndex <= 0} onClick={() => changeChapter(chapterIndex - 1)} aria-label={ru ? "Предыдущая глава" : "Previous chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
+        <button type="button" disabled={readerSettingsOpen || pagesLoading || pagesChapterId !== chapterId || chapterIndex <= 0} onClick={() => changeChapter(chapterIndex - 1)} aria-label={ru ? "Предыдущая глава" : "Previous chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
         <div className="relative min-w-0 flex-1">
-          <button type="button" onClick={() => setChapterMenuOpen(value => !value)} aria-expanded={chapterMenuOpen} className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/5 px-3 text-sm">
+          <button type="button" disabled={readerSettingsOpen} onClick={() => setChapterMenuOpen(value => !value)} aria-expanded={chapterMenuOpen} className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/5 px-3 text-sm">
             <span className="truncate">{currentChapter?.label ?? (ru ? "Выбрать главу" : "Select chapter")}</span><ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${chapterMenuOpen ? "rotate-180" : ""}`} />
           </button>
           {chapterMenuOpen && <div className="absolute bottom-full left-0 z-[60] mb-2 max-h-[min(55dvh,calc(100dvh-180px))] w-full touch-pan-y overscroll-y-contain [-webkit-overflow-scrolling:touch] overflow-y-auto rounded-xl border border-white/15 bg-[#1c1c22] p-1 shadow-2xl">
             {chapters.map((chapter, index) => <button key={chapter.id} type="button" onClick={() => changeChapter(index)} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${chapter.id === chapterId ? "bg-primary text-primary-foreground" : "text-white/85 hover:bg-white/10"}`}>{chapter.label}</button>)}
           </div>}
         </div>
-        <button type="button" disabled={pagesLoading || pagesChapterId !== chapterId || chapterIndex < 0 || chapterIndex >= chapters.length - 1} onClick={() => changeChapter(chapterIndex + 1)} aria-label={ru ? "Следующая глава" : "Next chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
+        <button type="button" onClick={() => { setChapterMenuOpen(false); setReaderSettingsOpen(value => !value); }} aria-label={settingsLabel} aria-expanded={readerSettingsOpen} className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg border transition ${readerSettingsOpen ? "border-primary bg-primary/15 text-primary" : "border-white/15 text-white/80"}`}><Settings2 className="h-5 w-5" /></button>
+        <button type="button" disabled={readerSettingsOpen || pagesLoading || pagesChapterId !== chapterId || chapterIndex < 0 || chapterIndex >= chapters.length - 1} onClick={() => changeChapter(chapterIndex + 1)} aria-label={ru ? "Следующая глава" : "Next chapter"} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/15 disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
       </div>
-      <p className="mx-auto mt-1 max-w-3xl text-center text-[10px] text-white/45">{currentChapter?.label ?? ""} · {pagesChapterId === chapterId && pages.length ? (pageIndex + 1) + " / " + pages.length : ""}</p>
+      {showPageCounter && <p className="mx-auto mt-1 max-w-3xl text-center text-[10px] text-white/45">{currentChapter?.label ?? ""} · {pagesChapterId === chapterId && pages.length ? (pageIndex + 1) + " / " + pages.length : ""}</p>}
     </footer>}
   </div>;
 }
