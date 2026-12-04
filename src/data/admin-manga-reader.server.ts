@@ -333,6 +333,34 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
   try {
     const url = new URL(request.url);
     const action = url.searchParams.get("action");
+    if (action === "image") {
+      const source = url.searchParams.get("source") ?? "";
+      const signature = url.searchParams.get("sig") ?? "";
+      if (source.length > 2048 || !await verifyImageSource(source, signature)) return json({ error: "invalid_image_source" }, 403);
+      const initialHost = new URL(source).hostname.toLowerCase();
+      const referer = initialHost.includes("mangalib") || initialHost.includes("cdnlibs") || initialHost.includes("cdnrulib") ? "https://mangalib.me/"
+        : initialHost.endsWith(".remanga.org") || initialHost === "remanga.org" ? "https://remanga.org/"
+        : initialHost.endsWith(".comick.pictures") ? "https://comick.dev/" : "https://mangadex.org/";
+      let target = source;
+      let response: Response | null = null;
+      for (let redirectCount = 0; redirectCount <= 3; redirectCount++) {
+        response = await fetch(target, { headers: { Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8", Referer: referer }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(20000) });
+        if (![301, 302, 303, 307, 308].includes(response.status)) break;
+        const location = response.headers.get("location");
+        await response.body?.cancel().catch(() => undefined);
+        if (!location || redirectCount === 3) return json({ error: "image_redirect_unavailable" }, 502);
+        target = new URL(location, target).toString();
+        if (!imageUrl(target)) return json({ error: "image_redirect_blocked" }, 502);
+      }
+      if (!response) return json({ error: "image_source_unavailable" }, 502);
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!response.ok || !contentType.toLowerCase().startsWith("image/") || !response.body) { await response.body?.cancel().catch(() => undefined); return json({ error: "image_source_unavailable", status: response.status }, 502); }
+      const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0;
+      try { while (true) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > 15000000) { await reader.cancel().catch(() => undefined); return json({ error: "image_too_large" }, 502); } chunks.push(part.value); } }
+      catch (error) { await reader.cancel().catch(() => undefined); throw error; }
+      const bytes = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      return new Response(bytes, { status: 200, headers: { "Content-Type": contentType.split(";")[0]!, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+    }
     const id = url.searchParams.get("id") ?? "";
     const state = await readMangaCatalogState();
     const item = itemFromState(id, state.items);
@@ -348,23 +376,6 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
       if (!pages.length) return json({ error: "chapter_pages_unavailable" }, 502);
       const signedPages = await Promise.all(pages.map(async source => "/api/admin/manga-reader?action=image&id=" + encodeURIComponent(item.id) + "&source=" + encodeURIComponent(source) + "&sig=" + await signImageSource(source)));
       return json({ isAdmin: true, pages: signedPages });
-    }
-    if (action === "image") {
-      const source = url.searchParams.get("source") ?? "";
-      const signature = url.searchParams.get("sig") ?? "";
-      if (source.length > 2048 || !await verifyImageSource(source, signature)) return json({ error: "invalid_image_source" }, 403);
-      const host = new URL(source).hostname.toLowerCase();
-      const referer = host.includes("mangalib") || host.includes("cdnlibs") || host.includes("cdnrulib") ? "https://mangalib.me/"
-        : host.endsWith(".remanga.org") || host === "remanga.org" ? "https://remanga.org/"
-        : host.endsWith(".comick.pictures") ? "https://comick.dev/" : "https://mangadex.org/";
-      const response = await fetch(source, { headers: { Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8", Referer: referer }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(20000) });
-      const contentType = response.headers.get("content-type") ?? "";
-      if (!response.ok || response.status >= 300 || !contentType.toLowerCase().startsWith("image/") || !response.body) { await response.body?.cancel().catch(() => undefined); return json({ error: "image_source_unavailable", status: response.status }, 502); }
-      const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0;
-      try { while (true) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > 15000000) { await reader.cancel().catch(() => undefined); return json({ error: "image_too_large" }, 502); } chunks.push(part.value); } }
-      catch (error) { await reader.cancel().catch(() => undefined); throw error; }
-      const bytes = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-      return new Response(bytes, { status: 200, headers: { "Content-Type": contentType.split(";")[0]!, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
     }
     return json({ error: "unknown_action" }, 400);
   } catch (error) {
