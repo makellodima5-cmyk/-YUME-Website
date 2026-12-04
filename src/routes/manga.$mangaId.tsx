@@ -111,7 +111,10 @@ function MangaDetailPage() {
   const authors = Array.isArray(item?.authors) ? item.authors.filter((value): value is string => typeof value === "string") : [];
   const sourceRating = typeof item?.sourceRating === "number" && Number.isFinite(item.sourceRating) ? item.sourceRating : null;
   const description = typeof item?.description === "string" ? item.description.trim() : "";
-  const readCount = typeof progress?.chapter_index === "number" ? Math.max(0, progress.chapter_index) : 0;
+  const savedMangaLibChapterNumber = id.startsWith("mangalib:") && typeof progress?.chapter_id === "string" ? progress.chapter_id.split(":")[1]?.replace(",", ".") : undefined;
+  const readCount = savedMangaLibChapterNumber && Number.isFinite(Number(savedMangaLibChapterNumber))
+    ? savedMangaLibChapterNumber
+    : typeof progress?.chapter_index === "number" ? String(Math.max(0, progress.chapter_index)) : "0";
   const chapterCount = typeof item?.chapterCount === "number" ? item.chapterCount : 0;
 
   return <div className="min-h-screen bg-background pb-10 text-foreground">
@@ -202,7 +205,11 @@ function MangaReaderPage() {
         if (!savedChapter) {
           try { const saved = window.localStorage.getItem("yubera:manga-progress:v2:" + id); const parsed = saved ? JSON.parse(saved) as { chapterId?: string; pageIndex?: number } : {}; savedChapter = parsed.chapterId ?? ""; savedPage = Math.max(0, Number(parsed.pageIndex) || 0); } catch { /* Ignore malformed local progress. */ }
         }
-        const initial = list.find(chapter => chapter.id === savedChapter)?.id ?? list[0]?.id ?? "";
+        const legacyMangaLibNumber = id.startsWith("mangalib:") ? savedChapter.split(":")[1]?.replace(",", ".") : undefined;
+        const legacyMangaLibVolume = id.startsWith("mangalib:") ? savedChapter.split(":")[2] ?? "" : "";
+        const initial = list.find(chapter => chapter.id === savedChapter)?.id
+          ?? (legacyMangaLibNumber ? list.find(chapter => chapter.number.replace(",", ".") === legacyMangaLibNumber && (chapter.volume ?? "") === legacyMangaLibVolume)?.id : undefined)
+          ?? list[0]?.id ?? "";
         setChapterId(initial); setRestorePageIndex(savedPage);
       } catch (reason) { if (!cancelled) setError(reason instanceof Error ? reason.message : "Reader error"); }
       finally { if (!cancelled) setLoading(false); }
