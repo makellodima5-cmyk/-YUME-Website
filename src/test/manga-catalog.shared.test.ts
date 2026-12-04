@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMangaCatalogMutation, emptyMangaCatalogState, normalizeMangaImportRecord } from "@/data/manga-catalog.shared";
+import { applyMangaCatalogMutation, emptyMangaCatalogState, normalizeMangaCoverUrl, normalizeMangaImportRecord } from "@/data/manga-catalog.shared";
 
 const record = {
   id: "mangalib:7965", provider: "mangalib", externalId: "7965", title: "Человек-бензопила",
@@ -9,6 +9,14 @@ const record = {
   sourceUrl: "https://mangalib.me/7965--chainsaw-man", importedAt: "2026-12-04T00:00:00.000Z",
   sourceUpdatedAt: null,
 };
+
+describe("manga cover URL normalization", () => {
+  it("normalizes protocol-relative and provider-relative cover paths to HTTPS", () => {
+    expect(normalizeMangaCoverUrl("//cdn.mangalib.me/covers/cover.jpg", "mangalib")).toBe("https://cdn.mangalib.me/covers/cover.jpg");
+    expect(normalizeMangaCoverUrl("/media/cover.jpg", "remanga")).toBe("https://remanga.org/media/cover.jpg");
+    expect(normalizeMangaCoverUrl("http://insecure.example/cover.jpg", "mangalib")).toBeNull();
+  });
+});
 
 describe("manga import record validation", () => {
   it("accepts a normalized Russian-language source record", () => {

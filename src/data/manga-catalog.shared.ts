@@ -44,6 +44,22 @@ export function isMangaProvider(value: unknown): value is MangaProvider {
   return value === "mangalib" || value === "remanga" || value === "comick" || value === "mangadex";
 }
 
+export function normalizeMangaCoverUrl(value: unknown, provider: MangaProvider): string | null {
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > 2048) return null;
+  const baseByProvider: Record<MangaProvider, string> = {
+    mangalib: "https://mangalib.me/",
+    remanga: "https://remanga.org/",
+    comick: "https://meo.comick.pictures/",
+    mangadex: "https://uploads.mangadex.org/",
+  };
+  try {
+    const url = new URL(value.trim(), baseByProvider[provider]);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function isMangaKind(value: unknown): value is MangaKind {
   return value === "manga" || value === "manhwa" || value === "manhua" || value === "comic" || value === "unknown";
 }
