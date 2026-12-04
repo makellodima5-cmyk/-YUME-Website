@@ -213,13 +213,13 @@ function MangaReaderPage() {
   const [chapterMenuOpen, setChapterMenuOpen] = useState(false);
   const [readerSettingsOpen, setReaderSettingsOpen] = useState(false);
   const [readingMode, setReadingMode] = useState<"paged" | "continuous">("paged");
-  const [pageFit, setPageFit] = useState<"contain" | "width" | "height">("contain");
   const [pageGap, setPageGap] = useState<"none" | "small" | "large">("small");
   const [readerBackground, setReaderBackground] = useState<"black" | "charcoal" | "light">("black");
   const [showPageCounter, setShowPageCounter] = useState(true);
   const [restorePageIndex, setRestorePageIndex] = useState<number | null>(null);
   const [restoreScrollY, setRestoreScrollY] = useState(0);
-  const mainRef = useRef<HTMLElement | null>(null);
+  const mainRef = useRef<HTMLDivElement | null>(null);
+  const pendingContinuousPositionRef = useRef(false);
   const scrollSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -232,7 +232,6 @@ function MangaReaderPage() {
       if (!saved) return;
       const value = JSON.parse(saved) as Record<string, unknown>;
       if (value.mode === "paged" || value.mode === "continuous") setReadingMode(value.mode);
-      if (value.fit === "contain" || value.fit === "width" || value.fit === "height") setPageFit(value.fit);
       if (value.gap === "none" || value.gap === "small" || value.gap === "large") setPageGap(value.gap);
       if (value.background === "black" || value.background === "charcoal" || value.background === "light") setReaderBackground(value.background);
       if (typeof value.counter === "boolean") setShowPageCounter(value.counter);
@@ -242,10 +241,10 @@ function MangaReaderPage() {
   useEffect(() => {
     try {
       window.localStorage.setItem("yubera:manga-reader-settings:v1", JSON.stringify({
-        mode: readingMode, fit: pageFit, gap: pageGap, background: readerBackground, counter: showPageCounter,
+        mode: readingMode, gap: pageGap, background: readerBackground, counter: showPageCounter,
       }));
     } catch { /* Reader settings remain usable if storage is unavailable. */ }
-  }, [readingMode, pageFit, pageGap, readerBackground, showPageCounter]);
+  }, [readingMode, pageGap, readerBackground, showPageCounter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -381,14 +380,16 @@ function MangaReaderPage() {
       const container = mainRef.current;
       if (!container) return;
       const target = container.querySelector<HTMLElement>(`[data-manga-page="${Math.min(pageIndex, pages.length - 1)}"]`);
-      if (target) {
-        if (restoreScrollY > 0) container.scrollTop = Math.min(restoreScrollY, Math.max(0, container.scrollHeight - container.clientHeight));
-        else target.scrollIntoView({ block: "start" });
+      if (restoreScrollY > 0) {
+        container.scrollTop = Math.min(restoreScrollY, Math.max(0, container.scrollHeight - container.clientHeight));
+      } else if (pendingContinuousPositionRef.current && target) {
+        container.scrollTop = target.offsetTop;
       }
+      pendingContinuousPositionRef.current = false;
       setRestoreScrollY(0);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [readingMode, pagesChapterId, chapterId, pages.length, pageIndex, restoreScrollY]);
+  }, [readingMode, pagesChapterId, chapterId, pages.length, restoreScrollY]);
 
   const onContinuousScroll = () => {
     const container = mainRef.current;
@@ -432,7 +433,7 @@ function MangaReaderPage() {
   }, [chapterMenuOpen, readerSettingsOpen, readingMode, readerReady, pageIndex, pages.length, chapterIndex, chapters.length]);
 
   const backgroundClass = readerBackground === "light" ? "bg-[#e8e8eb] text-[#17171b]" : readerBackground === "charcoal" ? "bg-[#202126] text-white" : "bg-black text-white";
-  const pageImageClass = pageFit === "width" ? "w-full h-auto max-w-none object-contain" : pageFit === "height" ? "h-full w-auto max-w-none object-contain" : "max-h-full max-w-full object-contain";
+  const pageImageClass = "max-h-full max-w-full object-contain";
   const settingsLabel = ru ? "Настройки чтения" : "Reading settings";
   const modeLabel = ru ? "Режим чтения" : "Reading mode";
 
@@ -440,8 +441,8 @@ function MangaReaderPage() {
     {!telegram && <div className="shrink-0"><Header setView={() => navigate({ to: "/manga/$mangaId", params: { mangaId: id } })} variant="detail" /></div>}
     <main
       ref={mainRef}
-      className={`relative min-h-0 flex-1 touch-manipulation ${telegram ? "pt-[env(safe-area-inset-top)]" : "pt-[72px]"} ${readingMode === "continuous" ? "overflow-x-hidden overflow-y-auto overscroll-y-contain" : "flex items-center justify-center overflow-hidden"}`}
-      onScroll={readingMode === "continuous" ? onContinuousScroll : undefined}
+      className={`relative min-h-0 flex-1 touch-manipulation overflow-hidden ${telegram ? "pt-[env(safe-area-inset-top)]" : "pt-[72px]"} ${readingMode === "paged" ? "flex items-center justify-center" : ""}`}
+
       onPointerUp={event => {
         if (readingMode !== "paged" || !readerReady || readerSettingsOpen || (event.pointerType === "mouse" && event.button !== 0)) return;
         const target = event.target as HTMLElement;
@@ -459,31 +460,35 @@ function MangaReaderPage() {
         : pagesChapterId !== chapterId ? <div className="flex min-h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем страницу…" : "Loading page…"}</div>
         : pages.length === 0 ? <p className="p-5 text-sm text-white/70">{ru ? "В этой главе нет доступных страниц." : "No pages are available in this chapter."}</p>
         : readingMode === "paged" ? pages[pageIndex] ? <img src={pages[pageIndex]} alt={ru ? "Страница " + (pageIndex + 1) : "Page " + (pageIndex + 1)} draggable={false} decoding="async" className={`select-none ${pageImageClass}`} /> : null
-        : <div className={`mx-auto flex min-h-full w-full max-w-4xl flex-col items-center ${pageGap === "none" ? "gap-0" : pageGap === "large" ? "gap-5" : "gap-2"} `}>
-          {pages.map((source, index) => <div key={index} data-manga-page={index} className="flex w-full shrink-0 justify-center">
-            <img src={source} alt={ru ? "Страница " + (index + 1) : "Page " + (index + 1)} draggable={false} decoding="async" loading={index < 2 ? "eager" : "lazy"} className={`block select-none ${pageFit === "height" ? "h-auto w-auto max-h-[calc(100dvh-160px)] max-w-full" : pageFit === "contain" ? "h-auto w-auto max-h-[calc(100dvh-160px)] max-w-full" : "h-auto w-full"}`} />
-          </div>)}
+        : <div ref={mainRef} onScroll={onContinuousScroll} className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className={`mx-auto flex min-h-full w-full max-w-4xl flex-col items-center ${pageGap === "none" ? "gap-0" : pageGap === "large" ? "gap-5" : "gap-2"}`}>
+            {pages.map((source, index) => <div key={index} data-manga-page={index} className="flex w-full shrink-0 justify-center">
+              <img src={source} alt={ru ? "Страница " + (index + 1) : "Page " + (index + 1)} draggable={false} decoding="async" loading={index < 2 ? "eager" : "lazy"} className="block h-auto w-full select-none" />
+            </div>)}
+          </div>
         </div>}
-      {readerSettingsOpen && <div className="absolute inset-0 z-40 flex justify-end bg-black/35" onClick={() => setReaderSettingsOpen(false)}>
-        <aside role="dialog" aria-modal="true" aria-label={settingsLabel} onClick={event => event.stopPropagation()} className="h-full w-[min(88vw,360px)] overflow-y-auto border-l border-white/15 bg-[#17171d]/[.98] p-4 text-white shadow-2xl backdrop-blur-xl animate-in slide-in-from-right duration-200">
-          <div className="mb-5 flex items-center justify-between gap-3">
+      {readerSettingsOpen && <div className="fixed inset-x-0 top-[max(10px,env(safe-area-inset-top))] bottom-[calc(76px+env(safe-area-inset-bottom))] z-[70] flex justify-end bg-black/35" onClick={() => setReaderSettingsOpen(false)}>
+        <aside role="dialog" aria-modal="true" aria-label={settingsLabel} onClick={event => event.stopPropagation()} className="h-full w-[min(86vw,340px)] overflow-y-auto rounded-l-[26px] border border-r-0 border-white/15 bg-[#17171d]/[.985] p-3.5 text-white shadow-2xl backdrop-blur-xl animate-in slide-in-from-right duration-200">
+          <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold">{settingsLabel}</h2>
             <button type="button" onClick={() => setReaderSettingsOpen(false)} aria-label={ru ? "Закрыть настройки" : "Close settings"} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/15 text-white/75"><Settings2 className="h-4 w-4" /></button>
           </div>
           <section className="space-y-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-white/55">{modeLabel}</h3>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setReadingMode("paged")} aria-pressed={readingMode === "paged"} className={`rounded-xl border p-2.5 text-left transition ${readingMode === "paged" ? "border-primary bg-primary/15" : "border-white/12 bg-white/[.04]"}`}>
-                <span className="mb-2 flex h-14 items-center justify-center gap-1 rounded-lg bg-black/35">
-                  <span className="h-10 w-6 rounded-sm border border-white/65 bg-white/10" />
-                  <span className="h-10 w-6 rounded-sm border border-white/65 bg-white/10" />
+              <button type="button" onClick={() => { if (readingMode !== "paged") pendingContinuousPositionRef.current = true; setReadingMode("paged"); }} aria-pressed={readingMode === "paged"} className={`rounded-xl border p-2 text-left transition ${readingMode === "paged" ? "border-primary bg-primary/15" : "border-white/12 bg-white/[.04]"}`}>
+                <span className="yubera-reader-mode-demo mb-2 flex h-12 items-center justify-center gap-1 overflow-hidden rounded-lg bg-black/35">
+                  <span className="yubera-reader-demo-page yubera-reader-demo-page-back" />
+                  <span className="yubera-reader-demo-page yubera-reader-demo-page-front" />
+                  <span className="yubera-reader-demo-cursor" aria-hidden="true">➤</span>
                 </span>
                 <span className="block text-xs font-medium">{ru ? "Постранично" : "Page by page"}</span>
                 {readingMode === "paged" && <Check className="mt-1 h-3.5 w-3.5 text-primary" />}
               </button>
-              <button type="button" onClick={() => setReadingMode("continuous")} aria-pressed={readingMode === "continuous"} className={`rounded-xl border p-2.5 text-left transition ${readingMode === "continuous" ? "border-primary bg-primary/15" : "border-white/12 bg-white/[.04]"}`}>
-                <span className="mb-2 flex h-14 items-center justify-center overflow-hidden rounded-lg bg-black/35">
-                  <span className="flex h-16 w-8 flex-col gap-0.5">
+              <button type="button" onClick={() => { if (readingMode !== "continuous") pendingContinuousPositionRef.current = true; setReadingMode("continuous"); }} aria-pressed={readingMode === "continuous"} className={`rounded-xl border p-2 text-left transition ${readingMode === "continuous" ? "border-primary bg-primary/15" : "border-white/12 bg-white/[.04]"}`}>
+                <span className="yubera-reader-mode-demo mb-2 flex h-12 items-center justify-center overflow-hidden rounded-lg bg-black/35">
+                  <span className="yubera-reader-demo-stack flex w-8 flex-col gap-0.5">
+                    <span className="h-5 shrink-0 rounded-sm border border-white/65 bg-white/10" />
                     <span className="h-5 shrink-0 rounded-sm border border-white/65 bg-white/10" />
                     <span className="h-5 shrink-0 rounded-sm border border-white/65 bg-white/10" />
                     <span className="h-5 shrink-0 rounded-sm border border-white/65 bg-white/10" />
@@ -494,25 +499,19 @@ function MangaReaderPage() {
               </button>
             </div>
           </section>
-          <section className="mt-5 space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-white/55">{ru ? "Отображение страницы" : "Page display"}</h3>
-            <div className="grid grid-cols-1 gap-1.5">
-              {([{value:"contain",label:ru?"Вписывать целиком":"Fit page"},{value:"width",label:ru?"По ширине":"Fit width"},{value:"height",label:ru?"По высоте":"Fit height"}] as const).map(option => <button key={option.value} type="button" onClick={() => setPageFit(option.value)} aria-pressed={pageFit === option.value} className={`flex min-h-9 items-center justify-between rounded-lg px-3 text-left text-xs ${pageFit === option.value ? "bg-white/12 text-white" : "text-white/70 hover:bg-white/5"}`}>{option.label}{pageFit === option.value && <Check className="h-3.5 w-3.5 text-primary" />}</button>)}
-            </div>
-          </section>
-          {readingMode === "continuous" && <section className="mt-5 space-y-2">
+          {readingMode === "continuous" && <section className="mt-3 space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-white/55">{ru ? "Расстояние между страницами" : "Page spacing"}</h3>
             <div className="grid grid-cols-3 gap-1.5">
               {([{value:"none",label:ru?"Нет":"None"},{value:"small",label:ru?"Малое":"Small"},{value:"large",label:ru?"Большое":"Large"}] as const).map(option => <button key={option.value} type="button" onClick={() => setPageGap(option.value)} aria-pressed={pageGap === option.value} className={`min-h-9 rounded-lg border px-1 text-[11px] ${pageGap === option.value ? "border-primary bg-primary/15" : "border-white/10 bg-white/[.04]"}`}>{option.label}</button>)}
             </div>
           </section>}
-          <section className="mt-5 space-y-2">
+          <section className="mt-3 space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-white/55">{ru ? "Фон" : "Background"}</h3>
             <div className="grid grid-cols-3 gap-1.5">
               {([{value:"black",label:ru?"Чёрный":"Black",swatch:"bg-black"},{value:"charcoal",label:ru?"Тёмный":"Dark",swatch:"bg-[#202126]"},{value:"light",label:ru?"Светлый":"Light",swatch:"bg-[#e8e8eb]"}] as const).map(option => <button key={option.value} type="button" onClick={() => setReaderBackground(option.value)} aria-pressed={readerBackground === option.value} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg border text-[10px] ${readerBackground === option.value ? "border-primary bg-white/10" : "border-white/10"}`}><span className={`h-3.5 w-7 rounded-sm border border-white/30 ${option.swatch}`} />{option.label}</button>)}
             </div>
           </section>
-          <button type="button" role="switch" aria-checked={showPageCounter} onClick={() => setShowPageCounter(value => !value)} className="mt-5 flex w-full items-center justify-between gap-3 border-t border-white/10 pt-4 text-left text-xs">
+          <button type="button" role="switch" aria-checked={showPageCounter} onClick={() => setShowPageCounter(value => !value)} className="mt-3 flex w-full items-center justify-between gap-3 border-t border-white/10 pt-3 text-left text-xs">
             <span>{ru ? "Показывать номер страницы" : "Show page counter"}</span>
             <span className={`relative h-5 w-9 rounded-full transition ${showPageCounter ? "bg-primary" : "bg-white/20"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${showPageCounter ? "left-[18px]" : "left-0.5"}`} /></span>
           </button>
