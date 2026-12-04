@@ -333,7 +333,9 @@ async function searchProvider(provider: MangaProvider, query: string): Promise<S
 }
 
 function publicMangaRecord(item: MangaImportRecord) {
-  const { manualMetadata: _manualMetadata, manualAnimeIds: _manualAnimeIds, ...visible } = applyMangaManualMetadata(item);
+  const visible = applyMangaManualMetadata(item);
+  delete visible.manualMetadata;
+  delete visible.manualAnimeIds;
   return visible;
 }
 
@@ -354,7 +356,7 @@ export async function handleAdminMangaImport(request: Request, allowPublicRead =
       const includeAnime = new URL(request.url).searchParams.get("includeAnime") === "1";
       if (allowPublicRead && includeAnime && !await hasTelegramAdminIdentity(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
       const state = await readMangaCatalogState();
-      const response: Record<string, unknown> = { ...(allowPublicRead ? {} : { isAdmin: true }), revision: state.revision, updatedAt: state.updatedAt, items: state.items.map(publicMangaRecord) };
+      const response: Record<string, unknown> = { ...(allowPublicRead ? {} : { isAdmin: true }), revision: state.revision, updatedAt: state.updatedAt, items: state.items.map(allowPublicRead ? publicMangaRecord : applyMangaManualMetadata) };
       if (includeAnime) {
         response.isAdmin = true;
         try {
