@@ -14,7 +14,7 @@ function MangaCard({item,ru,rating}:{item:MangaItem;ru:boolean;rating:number|nul
  const displayRating=rating??item.sourceRating;
  const genres=item.genres.filter(Boolean).slice(0,2).join(" · ");
  const status=isCompleted(item)?(ru?"Завершена":"Completed"):item.status==="ongoing"?(ru?"Выходит":"Ongoing"):"";
- return <Link to="/manga/$mangaId" params={{mangaId:item.id}} className="group flex min-w-0 h-[142px] overflow-hidden rounded-xl border border-border/70 bg-card/70 text-left transition-[opacity,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-[166px]">
+ return <Link to="/manga/$mangaId" params={{mangaId:item.id}} onClick={() => { try { window.sessionStorage.setItem("yubera-catalog-content-mode", "manga"); } catch { /* Optional navigation hint. */ } }} className="group flex min-w-0 h-[142px] overflow-hidden rounded-xl border border-border/70 bg-card/70 text-left transition-[opacity,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-[166px]">
   <div className="relative h-full w-[39%] shrink-0 overflow-hidden rounded-r-lg bg-[#202027]">
    {item.coverUrl&&!failed?<img src={item.coverUrl} alt={item.title} loading="lazy" decoding="async" referrerPolicy="strict-origin-when-cross-origin" onError={()=>setFailed(true)} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.025]"/>:<div className="flex h-full items-center justify-center"><BookOpen className="h-7 w-7 text-muted-foreground/50"/></div>}
   </div>

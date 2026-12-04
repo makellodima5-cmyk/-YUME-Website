@@ -317,7 +317,7 @@ function Index() {
   const [randomAnime, setRandomAnime] = useState<Anime | null>(null);
   const [adminUserId, setAdminUserId] = useState<string | null>(null);
   const [newsDetailOpen, setNewsDetailOpen] = useState(false);
-  const [catalogContentMode, setCatalogContentMode] = useState<"anime" | "manga">("anime");
+  const [catalogContentMode, setCatalogContentMode] = useState<"anime" | "manga">(() => { try { const saved = window.sessionStorage.getItem("yubera-catalog-content-mode"); window.sessionStorage.removeItem("yubera-catalog-content-mode"); return saved === "manga" ? "manga" : "anime"; } catch { return "anime"; } });
 
 
   useEffect(() => {
