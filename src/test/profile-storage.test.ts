@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi, waitFor } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { waitFor } from "@testing-library/react";
 import {
   FAVORITES_STORAGE_KEY,
   PROFILE_UPDATED_EVENT,
