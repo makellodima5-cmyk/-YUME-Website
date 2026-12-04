@@ -16,7 +16,7 @@ const PROVIDERS: Record<MangaItem["provider"], string> = {
 
 function isCompleted(item: MangaItem): boolean {
   const value = (item.status ?? "").toLocaleLowerCase("ru-RU");
-  return /заверш|completed|complete|finished|ended|published|вышел/.test(value);
+  return /заверш|completed|complete|finished|ended/.test(value);
 }
 
 function MangaPoster({ item }: { item: MangaItem }) {

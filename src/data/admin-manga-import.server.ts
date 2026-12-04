@@ -34,10 +34,6 @@ function list(value: unknown, max = 20): string[] {
   if (!Array.isArray(value)) return [];
   return [...new Set(value.map(item => typeof item === "string" ? text(item, 200) : item && typeof item === "object" ? text((item as Record<string, unknown>).name ?? (item as Record<string, unknown>).title, 200) : "").filter(Boolean))].slice(0, max);
 }
-function safeImage(value: unknown): string | null {
-  if (typeof value !== "string" || value.length > 2048) return null;
-  try { const url = new URL(value); return url.protocol === "https:" ? url.toString() : null; } catch { return null; }
-}
 function number(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
