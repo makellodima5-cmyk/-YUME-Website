@@ -85,46 +85,63 @@ function imageUrl(value: unknown): string | null {
     const host = url.hostname.toLowerCase();
     if (!(host === "uploads.mangadex.org" || host.endsWith(".mangadex.network") || host === "mangadex.network" ||
       host === "mangalib.me" || host.endsWith(".mangalib.me") || host === "lib.social" || host.endsWith(".lib.social") ||
-      host === "imglib.info" || host.endsWith(".imglib.info"))) return null;
+      host === "imglib.info" || host.endsWith(".imglib.info") || host === "img3.cdnlibs.org" || host === "img3.mixlib.me" || host === "img3.cdnrulib.link")) return null;
     return url.toString();
   } catch { return null; }
 }
 function parseMangaLibChapters(payload: unknown): Chapter[] {
   return rows(payload).flatMap(value => {
     const row = object(value);
-    const branch = object(row.branch);
     const number = clean(row.number ?? row.chapter ?? row.chapter_number);
     if (!number || !/^[0-9]+(?:[.,][0-9]+)?$/.test(number)) return [];
-    const branchId = clean(row.branch_id ?? branch.id, 30);
-    if (!/^\d{1,20}$/.test(branchId)) return [];
     const volume = clean(row.volume ?? row.volume_number, 30) || null;
-    const id = [branchId, number, volume ?? ""].join(":");
-    const title = clean(row.name ?? row.title ?? row.chapter_name);
-    return [{ id, label: [number, title].filter(Boolean).join(" · "), number, volume, branchId, pages: Number(row.pages) || undefined, publishedAt: clean(row.created_at ?? row.updated_at) || null }];
-  }).sort((a, b) => Number(a.number.replace(",", ".")) - Number(b.number.replace(",", ".")));
+    const branches = Array.isArray(row.branches) ? row.branches : [row];
+    return branches.flatMap(branchValue => {
+      const branch = object(branchValue);
+      const branchId = clean(branch.branch_id ?? branch.id ?? row.branch_id, 30);
+      if (!/^\\d{1,20}$/.test(branchId)) return [];
+      const teams = Array.isArray(branch.teams) ? branch.teams.map(team => clean(object(team).name, 100)).filter(Boolean) : [];
+      const title = [clean(row.name ?? row.title ?? row.chapter_name), ...teams].filter(Boolean).join(" · ");
+      const id = [branchId, number, volume ?? ""].join(":");
+      return [{ id, label: ["Глава " + number, title].filter(Boolean).join(" · "), number, volume, branchId, publishedAt: clean(branch.created_at ?? row.created_at) || null }];
+    });
+  }).sort((a, b) => Number(a.number.replace(",", ".")) - Number(b.number.replace(",", ".")) || a.label.localeCompare(b.label, "ru"));
 }
 async function mangaLibPages(item: MangaImportRecord, chapterId: string): Promise<string[]> {
   const slug = slugFromSource(item);
   if (!slug) throw new Error("Не удалось определить адрес тайтла MangaLib.");
   const [branchId, number, volume] = chapterId.split(":");
-  if (!/^\d{1,20}$/.test(branchId ?? "") || !/^[0-9]+(?:[.,][0-9]+)?$/.test(number ?? "")) throw new Error("Некорректная глава.");
+  if (!/^\\d{1,20}$/.test(branchId ?? "") || !/^[0-9]+(?:[.,][0-9]+)?$/.test(number ?? "")) throw new Error("Некорректная глава.");
+  const headers = { Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1" };
   const url = new URL("https://api.cdnlibs.org/api/manga/" + encodeURIComponent(slug) + "/chapter");
   url.searchParams.set("branch_id", branchId!);
   url.searchParams.set("number", number!);
   if (volume) url.searchParams.set("volume", volume);
-  const payload = object(await providerJson(url.toString(), { Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1" }));
+  const payload = object(await providerJson(url.toString(), headers));
   const data = object(payload.data);
   const pageValues = Array.isArray(data.pages) ? data.pages : Array.isArray(payload.pages) ? payload.pages : [];
-  const server = clean(data.server ?? payload.server, 500);
-  const urls = pageValues.flatMap(value => {
-    const row = object(value);
-    let candidate = typeof value === "string" ? value : clean(row.url ?? row.image ?? row.src ?? row.path, 2048);
-    if (!candidate) return [];
-    if (!/^https:\/\//i.test(candidate) && server) candidate = server.replace(/\/$/, "") + "/" + candidate.replace(/^\//, "");
-    const valid = imageUrl(candidate);
-    return valid ? [valid] : [];
+  const constants = object(await providerJson("https://api.cdnlibs.org/api/constants?fields[]=imageServers", headers));
+  const constantsData = object(constants.data);
+  const servers = Array.isArray(constantsData.imageServers) ? constantsData.imageServers : [];
+  const selectedServer = servers.map(object).find(server => {
+    const ids = Array.isArray(server.site_ids) ? server.site_ids : [];
+    return (server.id === "compress" || server.id === "download") && ids.includes(1) && typeof server.url === "string";
   });
-  return urls.slice(0, 1000);
+  const serverUrl = clean(selectedServer?.url, 300);
+  if (!/^https:\\/\\/[a-z0-9.-]+$/i.test(serverUrl) || !["img3.cdnlibs.org", "img3.mixlib.me", "img3.cdnrulib.link"].includes(new URL(serverUrl).hostname.toLowerCase())) {
+    throw new Error("Сервер изображений MangaLib временно недоступен.");
+  }
+  return pageValues.flatMap(value => {
+    const row = object(value);
+    const relative = clean(row.url ?? row.path, 2048);
+    if (!relative) return [];
+    try {
+      const path = relative.startsWith("//") ? "/" + relative.slice(2) : relative;
+      const candidate = new URL(path, serverUrl).toString();
+      const valid = imageUrl(candidate);
+      return valid ? [valid] : [];
+    } catch { return []; }
+  }).slice(0, 1000);
 }
 async function chaptersFor(item: MangaImportRecord): Promise<Chapter[]> {
   if (item.provider === "mangalib") {
