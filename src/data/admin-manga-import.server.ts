@@ -250,7 +250,8 @@ async function searchMangaDex(query: string): Promise<MangaSearchItem[]> {
         const feedRoot = feed as Record<string, unknown>;
         chapters = number(feedRoot.total) ?? 0;
         const latestRow = Array.isArray(feedRoot.data) ? feedRoot.data[0] as Record<string, unknown> | undefined : undefined;
-        latestChapterAt = text(latestRow?.publishAt ?? latestRow?.readableAt ?? latestRow?.createdAt, 80) || null;
+        const latestAttributes = latestRow?.attributes && typeof latestRow.attributes === "object" ? latestRow.attributes as Record<string, unknown> : {};
+        latestChapterAt = text(latestAttributes.publishAt ?? latestAttributes.readableAt ?? latestAttributes.createdAt, 80) || null;
       }
     } catch { return null; }
     let sourceRating: number | null = null, sourcePopularity: number | null = null;
