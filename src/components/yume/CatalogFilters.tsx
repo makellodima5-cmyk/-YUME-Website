@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { ALL_GENRES } from "@/data/anime";
@@ -62,6 +62,8 @@ export function CatalogFilters({
   const { t, language } = useYumePreferences();
   const panelRef = useRef<HTMLDivElement>(null);
   const [positionStyle, setPositionStyle] = useState<CSSProperties>({});
+  const [present, setPresent] = useState(open);
+  useEffect(() => { if (open) setPresent(true); }, [open]);
 
   // Capture the panel's document coordinates once when it opens.
   // It then scrolls naturally with the page instead of staying fixed to the
@@ -89,7 +91,7 @@ export function CatalogFilters({
     });
   }, [open, placement]);
 
-  if (!open) return null;
+  if (!present) return null;
 
   const update = (patch: Partial<CatalogFiltersValue>) => setDraft({ ...draft, ...patch });
   const toggleGenre = (genre: string) => update({
@@ -99,7 +101,7 @@ export function CatalogFilters({
   });
 
   const panel = (
-    <div ref={panelRef} style={positionStyle} className="z-[100] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-3 text-popover-foreground shadow-2xl shadow-black/25 sm:p-4" role="dialog" aria-label={t("filters.dialogLabel")} data-catalog-filter-panel>
+    <div ref={panelRef} style={positionStyle} className={`z-[100] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-3 text-popover-foreground shadow-2xl shadow-black/25 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none sm:p-4 ${open ? "translate-y-0 scale-100 opacity-100" : "pointer-events-none -translate-y-1 scale-[.98] opacity-0"}`} onTransitionEnd={(event) => { if (!open && event.target === event.currentTarget) setPresent(false); }} role="dialog" aria-label={t("filters.dialogLabel")} data-catalog-filter-panel>
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-semibold"><SlidersHorizontal className="h-4 w-4 text-primary" /> {t("filters.title")}</div>
         <button type="button" onClick={onClose} aria-label={t("filters.close")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-accent hover:text-foreground">

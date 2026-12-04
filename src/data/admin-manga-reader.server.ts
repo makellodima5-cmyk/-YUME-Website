@@ -1,6 +1,6 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { readMangaCatalogState } from "@/data/manga-catalog.server";
-import type { MangaImportRecord, MangaProvider } from "@/data/manga-catalog.shared";
+import { applyMangaManualMetadata, type MangaImportRecord, type MangaProvider } from "@/data/manga-catalog.shared";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -76,7 +76,8 @@ function slugFromSource(item: MangaImportRecord): string | null {
 }
 function itemFromState(id: string, items: MangaImportRecord[]): MangaImportRecord | null {
   if (!/^(mangalib|remanga|comick|mangadex):[A-Za-z0-9_-]{1,100}$/.test(id)) return null;
-  return items.find(item => item.id === id) ?? null;
+  const item = items.find(item => item.id === id) ?? null;
+  return item ? applyMangaManualMetadata(item) : null;
 }
 function imageUrl(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 2048) return null;

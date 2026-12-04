@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMangaCatalogMutation, emptyMangaCatalogState, normalizeMangaCoverUrl, normalizeMangaImportRecord } from "@/data/manga-catalog.shared";
+import { applyMangaCatalogMutation, applyMangaManualMetadata, emptyMangaCatalogState, normalizeMangaCoverUrl, normalizeMangaImportRecord } from "@/data/manga-catalog.shared";
 
 const record = {
   id: "mangalib:7965", provider: "mangalib", externalId: "7965", title: "Человек-бензопила",
@@ -52,5 +52,28 @@ describe("separate manga catalogue mutations", () => {
     const both = applyMangaCatalogMutation(first, { type: "upsert", item: other });
     const removed = applyMangaCatalogMutation(both, { type: "delete", id: "mangalib:7965" });
     expect(removed.items.map(item => item.id)).toEqual(["mangadex:uuid-123"]);
+  });
+});
+
+describe("manual manga metadata overrides", () => {
+  it("uses only populated manual fields and falls back to source values for empty fields", () => {
+    const imported = normalizeMangaImportRecord({ ...record, manualMetadata: {
+      title: "Ручное название", genres: ["Драма", "Триллер"], author: "Новый автор", publisher: "Издательство",
+    } })!;
+    const effective = applyMangaManualMetadata(imported);
+    expect(effective.title).toBe("Ручное название");
+    expect(effective.description).toBe("Описание");
+    expect(effective.genres).toEqual(["Драма", "Триллер"]);
+    expect(effective.authors).toEqual(["Новый автор"]);
+    expect(effective.publisher).toBe("Издательство");
+    expect(effective.year).toBe(2018);
+    expect(effective.ageRating).toBe("16+");
+  });
+
+  it("keeps source data when every manual field is blank", () => {
+    const imported = normalizeMangaImportRecord({ ...record, manualMetadata: {} })!;
+    expect(applyMangaManualMetadata(imported)).toMatchObject({
+      title: record.title, description: record.description, genres: record.genres, authors: record.authors,
+    });
   });
 });

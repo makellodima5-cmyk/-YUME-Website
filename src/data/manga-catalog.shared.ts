@@ -14,7 +14,7 @@ export type MangaImportRecord = {
 };
 export function applyMangaManualMetadata(item: MangaImportRecord): MangaImportRecord & { publisher?:string; artist?:string; extraInfo?:string } {
  const m=item.manualMetadata??{}, authors=[m.author,m.artist].filter((v):v is string=>Boolean(v?.trim()));
- return {...item,title:m.title?.trim()||item.title,description:m.description?.trim()||item.description,genres:m.genres?.length?m.genres:item.genres,authors:authors.length?authors:item.authors,year:m.year??item.year,ageRating:m.ageRating?.trim()||item.ageRating,publisher:m.publisher?.trim()||undefined,artist:m.artist?.trim()||undefined,extraInfo:m.extraInfo?.trim()||undefined};
+ return {...item,title:m.title?.trim()||item.title,description:m.description?.trim()||item.description,genres:m.genres?.length?m.genres:item.genres,authors:m.author?.trim()?[m.author.trim()]:item.authors,year:m.year??item.year,ageRating:m.ageRating?.trim()||item.ageRating,publisher:m.publisher?.trim()||undefined,artist:m.artist?.trim()||undefined,extraInfo:m.extraInfo?.trim()||undefined};
 }
 export type MangaCatalogState={schemaVersion:1;revision:number;updatedAt:string;items:MangaImportRecord[]};
 export type MangaSearchItem=Omit<MangaImportRecord,"importedAt">&{imported:boolean};

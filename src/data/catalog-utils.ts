@@ -3,7 +3,7 @@ import type { Language } from "@/data/preferences";
 import type { CatalogFiltersValue } from "@/components/yume/CatalogFilters";
 import { getSearchMatchScore, normalizeSearchText } from "@/data/search-text";
 
-export type CatalogSort = "rating" | "newest" | "oldest" | "title";
+export type CatalogSort = "rating" | "popularity" | "newest" | "oldest" | "title";
 
 function normalizeCollectionGenre(genre: string): string {
   return genre.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("ru-RU");
@@ -72,6 +72,7 @@ export function filterAndSortCatalog(
         (relevance.get(b) ?? Number.MAX_SAFE_INTEGER);
       if (relevanceDifference !== 0) return relevanceDifference;
     }
+    if (sortBy === "popularity") return Number(Boolean(b.popular)) - Number(Boolean(a.popular)) || (b.rating ?? -1) - (a.rating ?? -1);
     if (sortBy === "newest") return b.year - a.year || (b.rating ?? -1) - (a.rating ?? -1);
     if (sortBy === "oldest") return a.year - b.year || (b.rating ?? -1) - (a.rating ?? -1);
     if (sortBy === "title") {
