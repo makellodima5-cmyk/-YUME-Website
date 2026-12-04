@@ -66,7 +66,7 @@ export function applyMangaCatalogMutation(state:MangaCatalogState,mutation:{type
 }
 
 
-export type MangaRelatedRecord = Pick<MangaImportRecord, "id" | "title" | "alternativeTitles" | "kind" | "genres" | "sourceRating">;
+export type MangaRelatedRecord = Pick<MangaImportRecord, "id" | "title" | "alternativeTitles" | "kind" | "genres" | "sourceRating" | "coverUrl" | "status">;
 
 export function normalizeMangaRelatedTitle(value: string): string {
   return value.toLocaleLowerCase("ru-RU").normalize("NFKD")

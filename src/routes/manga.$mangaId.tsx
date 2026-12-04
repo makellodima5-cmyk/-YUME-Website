@@ -95,6 +95,8 @@ function MangaDetailPage() {
             kind: candidate.kind as MangaRelatedRecord["kind"],
             genres: candidate.genres.filter((value): value is string => typeof value === "string"),
             sourceRating: typeof candidate.sourceRating === "number" ? candidate.sourceRating : null,
+            coverUrl: typeof candidate.coverUrl === "string" ? candidate.coverUrl : null,
+            status: typeof candidate.status === "string" ? candidate.status : null,
           }];
         });
         const currentRelated: MangaRelatedRecord = {
@@ -104,6 +106,8 @@ function MangaDetailPage() {
           kind: typeof item.kind === "string" ? item.kind as MangaRelatedRecord["kind"] : "unknown",
           genres: Array.isArray(item.genres) ? item.genres.filter((value): value is string => typeof value === "string") : [],
           sourceRating: typeof item.sourceRating === "number" ? item.sourceRating : null,
+          coverUrl: typeof item.coverUrl === "string" ? item.coverUrl : null,
+          status: typeof item.status === "string" ? item.status : null,
         };
         setRelated(findRelatedManga(currentRelated, relatedCandidates));
       })
