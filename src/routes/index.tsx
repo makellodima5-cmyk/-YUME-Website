@@ -11,6 +11,7 @@ import { SupportPage } from "@/components/yume/SupportPage";
 import { YuberaPlusAdminPanel } from "@/components/yume/YuberaPlusAdminPanel";
 import { CatalogPosterRefreshPanel } from "@/components/yume/CatalogPosterRefreshPanel";
 import { MangaImportAdminPanel } from "@/components/yume/MangaImportAdminPanel";
+import { MangaCatalog } from "@/components/yume/MangaCatalog";
 import { AuthPage } from "@/components/yume/AuthPage";
 import { CollectionsGrid, Grid, SectionBanner } from "@/components/yume/Sections";
 import { CatalogFilters, EMPTY_CATALOG_FILTERS, type CatalogFiltersValue } from "@/components/yume/CatalogFilters";
@@ -316,6 +317,7 @@ function Index() {
   const [randomAnime, setRandomAnime] = useState<Anime | null>(null);
   const [adminUserId, setAdminUserId] = useState<string | null>(null);
   const [newsDetailOpen, setNewsDetailOpen] = useState(false);
+  const [catalogContentMode, setCatalogContentMode] = useState<"anime" | "manga">("anime");
 
 
   useEffect(() => {
@@ -1973,7 +1975,23 @@ function Index() {
         </main>
       ) : view === "catalog" ? (
         <main id="main-content" className="yubera-with-bottom-nav mx-auto w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
-          <SectionBanner title={t("catalog.title")} subtitle={language === "ru" ? "Весь каталог аниме" : "Explore the full anime catalogue"} />
+          <div className="mb-5 mt-1 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-black uppercase tracking-tight text-foreground sm:text-4xl">{catalogContentMode === "manga" && isAdmin && adminPasswordConfirmed ? (language === "ru" ? "МАНГА" : "MANGA") : (language === "ru" ? "КАТАЛОГ" : "CATALOG")}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{catalogContentMode === "manga" && isAdmin && adminPasswordConfirmed ? (language === "ru" ? "Весь каталог манги" : "Explore the manga catalogue") : (language === "ru" ? "Весь каталог аниме" : "Explore the full anime catalogue")}</p>
+            </div>
+            {isAdmin && adminPasswordConfirmed && (
+              <div role="group" aria-label={language === "ru" ? "Режим каталога" : "Catalog mode"} className="relative grid h-10 w-[190px] grid-cols-2 rounded-full border border-border bg-card/80 p-1">
+                <span aria-hidden="true" className={`absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-full bg-primary shadow-[0_2px_12px_rgba(244,119,36,0.28)] transition-transform duration-300 ease-out ${catalogContentMode === "manga" ? "translate-x-[calc(100%+0px)]" : "translate-x-0"}`} />
+                <button type="button" aria-pressed={catalogContentMode === "anime"} onClick={() => setCatalogContentMode("anime")} className={`relative z-10 rounded-full px-3 text-xs font-semibold transition-colors duration-200 ${catalogContentMode === "anime" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{language === "ru" ? "Аниме" : "Anime"}</button>
+                <button type="button" aria-pressed={catalogContentMode === "manga"} onClick={() => setCatalogContentMode("manga")} className={`relative z-10 rounded-full px-3 text-xs font-semibold transition-colors duration-200 ${catalogContentMode === "manga" ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{language === "ru" ? "Манга" : "Manga"}</button>
+              </div>
+            )}
+          </div>
+          {catalogContentMode === "manga" && isAdmin && adminPasswordConfirmed ? (
+            <MangaCatalog language={language} />
+          ) : (
+          <>
           {catalogLoadState === "error" && (
             <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
               <span>{t("catalog.loadError")}</span>
@@ -2035,6 +2053,8 @@ function Index() {
                 <button type="button" disabled={catalogPage === totalCatalogPages} onClick={() => { const next = Math.min(totalCatalogPages, catalogPage + 1); setCatalogPage(next); writeCatalogUrl({ page: next }); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="h-9 rounded-lg border border-border px-3 text-sm transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-35">{t("catalog.next")}</button>
               </nav>}
             </>
+          )}
+          </>
           )}
         </main>
       ) : view === "collections" ? (

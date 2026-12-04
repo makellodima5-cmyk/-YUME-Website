@@ -152,7 +152,7 @@ export function MangaImportAdminPanel({ language }: Props) {
                   {group.items.map(item => (
                     <article key={item.id} className="flex min-w-0 items-start gap-3 rounded-lg border border-border/70 bg-background/50 p-2.5">
                       {item.coverUrl
-                        ? <img src={item.coverUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-[88px] w-[62px] shrink-0 rounded-md bg-black/30 object-cover"/>
+                        ? <img src={item.coverUrl} alt="" loading="lazy" decoding="async" referrerPolicy="strict-origin-when-cross-origin" className="h-[88px] w-[62px] shrink-0 rounded-md bg-black/30 object-cover"/>
                         : <div className="grid h-[88px] w-[62px] shrink-0 place-items-center rounded-md bg-[#211A28] text-xs text-muted-foreground">No cover</div>}
                       <div className="min-w-0 flex-1">
                         <h4 className="break-words text-sm font-semibold text-white">{item.title}</h4>
@@ -186,7 +186,7 @@ export function MangaImportAdminPanel({ language }: Props) {
             ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">{items.length ? (ru ? "Ничего не найдено." : "No matching imports.") : (ru ? "Импортов пока нет." : "No imports yet.")}</p>
             : filteredItems.map(item => (
               <article key={item.id} className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-background/50 p-2.5">
-                {item.coverUrl && <img src={item.coverUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-12 w-9 shrink-0 rounded object-cover"/>}
+                {item.coverUrl && <img src={item.coverUrl} alt="" loading="lazy" decoding="async" referrerPolicy="strict-origin-when-cross-origin" className="h-12 w-9 shrink-0 rounded object-cover"/>}
                 <div className="min-w-0 flex-1">
                   <strong className="block break-words text-xs text-white">{item.title}</strong>
                   <span className="block text-[11px] text-muted-foreground">{PROVIDERS[item.provider]} · {item.chapterCount} {ru ? "рус. глав" : "ru chapters"} · ID {item.externalId}</span>
