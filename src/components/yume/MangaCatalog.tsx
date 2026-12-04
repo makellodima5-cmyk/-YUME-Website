@@ -51,12 +51,15 @@ export function MangaCatalog({language}:Props){
   const needle=query.trim().toLocaleLowerCase(ru?"ru-RU":"en-US");
   let result=items.filter(item=>{
    const text=[item.title,...item.alternativeTitles,...item.authors,...item.genres].join(" ").toLocaleLowerCase(ru?"ru-RU":"en-US");
-   const freshAt=Math.max(timestamp(item.latestChapterAt),timestamp(item.sourceAddedAt));
-   const popular=(item.sourcePopularity??0)>0||(item.sourceRating??0)>=8;
+   const freshAt=timestamp(item.latestChapterAt)||timestamp(item.sourceAddedAt);
+   const popular=(item.sourcePopularity??0)>0;
    return (!needle||text.includes(needle))&&(!genre||item.genres.includes(genre))&&(tab!=="completed"||isCompleted(item))&&(tab!=="new"||freshAt>0&&Date.now()-freshAt<=1000*60*60*24*45)&&(tab!=="popular"||popular);
   });
   result=[...result];
-  if(tab==="popular")result.sort((a,b)=>(b.sourcePopularity??0)-(a.sourcePopularity??0)||(b.sourceRating??0)-(a.sourceRating??0));
+  if(tab==="popular")result.sort((a,b)=>{
+   const score=(item:MangaItem)=>item.sourcePopularityType==="rank"||item.sourcePopularityType==="trending"?-(item.sourcePopularity??0):(item.sourcePopularity??0);
+   return score(b)-score(a);
+  });
   else if(sort==="rating")result.sort((a,b)=>(b.sourceRating??-1)-(a.sourceRating??-1));
   else if(sort==="chapters")result.sort((a,b)=>b.chapterCount-a.chapterCount);
   else if(sort==="title")result.sort((a,b)=>a.title.localeCompare(b.title,ru?"ru":"en"));
