@@ -54,9 +54,9 @@ describe("mobile catalog filtering and pagination", () => {
   });
 
   it("filters by exact requested IDs without changing other catalogue records", () => {
-    const first = ANIME[0]!;
-    const second = ANIME[1]!;
-    const selected = filterMobileCatalog([first, second], parseMobileCatalogQuery(new URLSearchParams({ ids: first.id })));
+    const first = { ...ANIME[0]!, id: "123" };
+    const second = { ...ANIME[1]!, id: "456" };
+    const selected = filterMobileCatalog([first, second], parseMobileCatalogQuery(new URLSearchParams({ ids: "123" })));
     expect(selected.map((anime) => anime.id)).toEqual([first.id]);
   });
 
