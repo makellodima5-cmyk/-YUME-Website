@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, LoaderCircle, RotateCcw } from "lucide-react";
 import { useYumePreferences } from "@/data/preferences";
 
@@ -35,8 +35,11 @@ function MangaReaderPage() {
         if (!response.ok || payload.isAdmin !== true) throw new Error(payload.error === "admin_password_required" ? (ru ? "Нужно подтвердить права администратора." : "Administrator confirmation is required.") : payload.error || (ru ? "Не удалось открыть список глав." : "Could not load chapters."));
         if (cancelled) return;
         setManga(payload.manga ?? null); setChapters(Array.isArray(payload.chapters) ? payload.chapters : []);
-        const saved = window.localStorage.getItem("yubera:manga-progress:" + id);
-        const savedChapter = saved ? (JSON.parse(saved) as { chapterId?: string }).chapterId : "";
+        let savedChapter = "";
+        try {
+          const saved = window.localStorage.getItem("yubera:manga-progress:" + id);
+          savedChapter = saved ? (JSON.parse(saved) as { chapterId?: string }).chapterId ?? "" : "";
+        } catch { /* Ignore malformed local progress and start from the latest chapter. */ }
         const initial = payload.chapters?.find(chapter => chapter.id === savedChapter)?.id ?? payload.chapters?.[payload.chapters.length - 1]?.id ?? "";
         setChapterId(initial);
       } catch (reason) { if (!cancelled) setError(reason instanceof Error ? reason.message : "Reader error"); }
