@@ -26,7 +26,7 @@ describe("mobile catalog query contract", () => {
       q: "  Naruto  ",
       genre: "  Экшен  ",
     }));
-    expect(query).toEqual({ page: 10_000, pageSize: 48, query: "Naruto", genre: "Экшен" });
+    expect(query).toEqual({ page: 10_000, pageSize: 48, query: "Naruto", genre: "Экшен", ids: [] });
     expect(parseMobileCatalogQuery(new URLSearchParams({ q: "q".repeat(150) })).query).toHaveLength(120);
   });
 

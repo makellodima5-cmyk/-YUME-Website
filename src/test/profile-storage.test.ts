@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, waitFor } from "vitest";
 import {
   FAVORITES_STORAGE_KEY,
   PROFILE_UPDATED_EVENT,
@@ -45,14 +45,16 @@ describe("local profile library", () => {
     expect(readSavedAnimeIds(WATCHLIST_STORAGE_KEY)).toEqual(["123", "456"]);
   });
 
-  it("toggles namespaced World Art cinema IDs for authenticated accounts", () => {
+  it("toggles namespaced World Art cinema IDs for authenticated accounts", async () => {
     setProfileStorageAuthenticated(true);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+    const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ favoriteIds: ["wa-cinema-12345"], watchlistIds: [] }),
-    }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
     expect(toggleSavedAnimeId(FAVORITES_STORAGE_KEY, "wa-cinema-12345")).toBe(true);
     expect(readSavedAnimeIds(FAVORITES_STORAGE_KEY)).toEqual(["wa-cinema-12345"]);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   });
 
   it("dispatches the shared update event after a successful write", () => {
