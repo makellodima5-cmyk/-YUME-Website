@@ -460,11 +460,11 @@ function MangaReaderPage() {
         : pageError ? <p role="alert" className="p-5 text-sm text-amber-200">{pageError}</p>
         : pagesChapterId !== chapterId ? <div className="flex min-h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем страницу…" : "Loading page…"}</div>
         : pages.length === 0 ? <p className="p-5 text-sm text-white/70">{ru ? "В этой главе нет доступных страниц." : "No pages are available in this chapter."}</p>
-        : readingMode === "paged" ? pages[pageIndex] ? <img src={pages[pageIndex]} alt={ru ? "Страница " + (pageIndex + 1) : "Page " + (pageIndex + 1)} draggable={false} decoding="async" className={`select-none ${pageImageClass}`} /> : null
+        : readingMode === "paged" ? pages[pageIndex] ? <img src={pages[pageIndex]} alt={ru ? "Страница " + (pageIndex + 1) : "Page " + (pageIndex + 1)} draggable={false} decoding="async" fetchPriority="high" className={`select-none ${pageImageClass}`} /> : null
         : <div ref={mainRef} onScroll={onContinuousScroll} className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className={`mx-auto flex min-h-full w-full max-w-4xl flex-col items-center ${pageGap === "none" ? "gap-0" : pageGap === "large" ? "gap-5" : "gap-2"}`}>
             {pages.map((source, index) => <div key={index} data-manga-page={index} className="flex w-full shrink-0 justify-center">
-              <img src={source} alt={ru ? "Страница " + (index + 1) : "Page " + (index + 1)} draggable={false} decoding="async" loading={index < 2 ? "eager" : "lazy"} className="block h-auto w-full select-none" />
+              <img src={source} alt={ru ? "Страница " + (index + 1) : "Page " + (index + 1)} draggable={false} decoding="async" loading={Math.abs(index - pageIndex) <= 1 ? "eager" : "lazy"} fetchPriority={index === pageIndex ? "high" : "auto"} className="block h-auto w-full select-none" />
             </div>)}
           </div>
         </div>}
