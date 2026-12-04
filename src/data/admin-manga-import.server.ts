@@ -330,7 +330,8 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
     if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
     if (!sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
   }
-  if (!await authorized(request)) return json({ isAdmin: false, error: "admin_password_required" }, 403);
+  if (request.method === "GET" && !await hasTelegramAdminIdentity(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
+  if (request.method === "POST" && !await authorized(request)) return json({ isAdmin: false, error: "admin_password_required" }, 403);
   try {
     if (request.method === "GET") {
       const state = await readMangaCatalogState();
