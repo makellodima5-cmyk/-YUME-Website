@@ -32,15 +32,15 @@ function MangaReaderPage() {
       try {
         const response = await fetch("/api/admin/manga-reader?action=chapters&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" });
         const payload = await response.json().catch(() => ({})) as { isAdmin?: boolean; manga?: Manga; chapters?: Chapter[]; error?: string };
-        if (!response.ok || payload.isAdmin !== true) throw new Error(payload.error === "admin_password_required" ? (ru ? "Нужно подтвердить права администратора." : "Administrator confirmation is required.") : payload.error || (ru ? "Не удалось открыть список глав." : "Could not load chapters."));
+        if (!response.ok || payload.isAdmin !== true) throw new Error(payload.error === "admin_required" ? (ru ? "Доступно только администраторам." : "Administrator access is required.") : payload.error || (ru ? "Не удалось открыть список глав." : "Could not load chapters."));
         if (cancelled) return;
         setManga(payload.manga ?? null); setChapters(Array.isArray(payload.chapters) ? payload.chapters : []);
         let savedChapter = "";
         try {
-          const saved = window.localStorage.getItem("yubera:manga-progress:" + id);
+          const saved = window.localStorage.getItem("yubera:manga-progress:v2:" + id);
           savedChapter = saved ? (JSON.parse(saved) as { chapterId?: string }).chapterId ?? "" : "";
-        } catch { /* Ignore malformed local progress and start from the latest chapter. */ }
-        const initial = payload.chapters?.find(chapter => chapter.id === savedChapter)?.id ?? payload.chapters?.[payload.chapters.length - 1]?.id ?? "";
+        } catch { /* Ignore malformed local progress and start from the first chapter. */ }
+        const initial = payload.chapters?.find(chapter => chapter.id === savedChapter)?.id ?? payload.chapters?.[0]?.id ?? "";
         setChapterId(initial);
       } catch (reason) { if (!cancelled) setError(reason instanceof Error ? reason.message : "Reader error"); }
       finally { if (!cancelled) setLoading(false); }
@@ -66,7 +66,7 @@ function MangaReaderPage() {
 
   useEffect(() => {
     if (!chapterId || !manga) return;
-    try { window.localStorage.setItem("yubera:manga-progress:" + id, JSON.stringify({ chapterId, updatedAt: new Date().toISOString() })); } catch { /* Local progress is optional. */ }
+    try { window.localStorage.setItem("yubera:manga-progress:v2:" + id, JSON.stringify({ chapterId, updatedAt: new Date().toISOString() })); } catch { /* Local progress is optional. */ }
   }, [chapterId, manga, id]);
 
   const chapterIndex = chapters.findIndex(chapter => chapter.id === chapterId);

@@ -1,11 +1,10 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { readMangaCatalogState } from "@/data/manga-catalog.server";
 import type { MangaImportRecord, MangaProvider } from "@/data/manga-catalog.shared";
-import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
-type Environment = Record<string, unknown> & { KODIK_RATE_LIMITER?: unknown; YUME_ADMIN_PASSWORD?: string; YUME_AUTH_SESSION_SECRET?: string };
+type Environment = Record<string, unknown> & { KODIK_RATE_LIMITER?: unknown; YUME_AUTH_SESSION_SECRET?: string };
 type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
 type Chapter = { id: string; label: string; number: string; volume: string | null; branchId?: string; pages?: number; publishedAt?: string | null };
 function environment(): Environment {
@@ -24,8 +23,7 @@ function sameOrigin(request: Request): boolean {
   return request.headers.get("sec-fetch-site") === "same-origin";
 }
 async function authorized(request: Request): Promise<boolean> {
-  const env = environment();
-  return await hasTelegramAdminIdentity(request) && isAdminPasswordConfigured(env) && await hasAdminPasswordSession(request, env);
+  return hasTelegramAdminIdentity(request);
 }
 async function providerJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
   const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "YUBERA/1.0 (admin manga reader)", ...headers }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(12000) });
@@ -61,6 +59,7 @@ function rows(value: unknown): unknown[] {
   if (Array.isArray(root.data)) return root.data;
   const data = object(root.data);
   for (const key of ["items", "list", "results", "content"]) if (Array.isArray(data[key])) return data[key] as unknown[];
+  for (const key of ["items", "list", "results", "content", "chapters"]) if (Array.isArray(root[key])) return root[key] as unknown[];
   return [];
 }
 function clean(value: unknown, max = 180): string {
@@ -87,10 +86,153 @@ function imageUrl(value: unknown): string | null {
     const host = url.hostname.toLowerCase();
     if (!(host === "uploads.mangadex.org" || host.endsWith(".mangadex.network") || host === "mangadex.network" ||
       host === "mangalib.me" || host.endsWith(".mangalib.me") || host === "lib.social" || host.endsWith(".lib.social") ||
-      host === "imglib.info" || host.endsWith(".imglib.info") || host === "img3.cdnlibs.org" || host === "img3.mixlib.me" || host === "img3.cdnrulib.link")) return null;
+      host === "imglib.info" || host.endsWith(".imglib.info") || host === "img3.cdnlibs.org" || host === "img3.mixlib.me" || host === "img3.cdnrulib.link" || host.endsWith(".remanga.org") || host === "remanga.org" || host.endsWith(".comick.pictures"))) return null;
     return url.toString();
   } catch { return null; }
 }
+
+function remangaDir(item: MangaImportRecord): string | null {
+  try {
+    const segments = new URL(item.sourceUrl).pathname.split("/").filter(Boolean);
+    const index = segments.lastIndexOf("manga");
+    const dir = segments[index >= 0 ? index + 1 : segments.length - 1] ?? "";
+    return /^[A-Za-z0-9_-]{1,180}$/.test(dir) ? dir : null;
+  } catch { return null; }
+}
+function parseComickChapters(payload: unknown): Chapter[] {
+  return rows(payload).flatMap(value => {
+    const row = object(value), id = clean(row.hid ?? row.id, 100);
+    const number = clean(row.chap ?? row.chapter ?? row.number, 40);
+    const language = clean(row.lang ?? row.language, 12).toLowerCase();
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(id) || !number || (language && language !== "ru")) return [];
+    const volume = clean(row.vol ?? row.volume, 30) || null;
+    const group = Array.isArray(row.group_name) ? row.group_name.map(value => clean(value, 80)).filter(Boolean).join(", ") : "";
+    const title = [clean(row.title, 160), group].filter(Boolean).join(" · ");
+    return [{ id, label: ["Глава " + number, title].filter(Boolean).join(" · "), number, volume, publishedAt: clean(row.created_at ?? row.updated_at) || null }];
+  }).sort((a,b) => {
+    const an=Number(a.number.replace(",", ".")), bn=Number(b.number.replace(",", "."));
+    return (Number.isFinite(an)?an:0)-(Number.isFinite(bn)?bn:0) || a.label.localeCompare(b.label,"ru");
+  });
+}
+function parseReMangaChapters(payload: unknown): Chapter[] {
+  return rows(payload).flatMap(value => {
+    const row = object(value), id = clean(row.id ?? row.chapter_id, 30);
+    const number = clean(row.chapter ?? row.number ?? row.index, 40);
+    if (!/^\d{1,20}$/.test(id) || !number) return [];
+    const volume = clean(row.tome ?? row.volume, 30) || null;
+    const title = clean(row.name ?? row.title, 140);
+    return [{ id, label: ["Глава " + number, title].filter(Boolean).join(" · "), number, volume, publishedAt: clean(row.uploaded ?? row.created_at) || null }];
+  }).sort((a,b) => {
+    const an=Number(a.number.replace(",", ".")), bn=Number(b.number.replace(",", "."));
+    return (Number.isFinite(an)?an:0)-(Number.isFinite(bn)?bn:0) || a.label.localeCompare(b.label,"ru");
+  });
+}
+async function reMangaChapters(item: MangaImportRecord): Promise<Chapter[]> {
+  const dir = remangaDir(item);
+  if (!dir) throw new Error("Не удалось определить адрес тайтла ReManga.");
+  const titlePayload = object(await providerJson("https://api.remanga.org/api/titles/" + encodeURIComponent(dir) + "/", { Origin:"https://remanga.org", Referer:"https://remanga.org/" }));
+  const detail = object(titlePayload.content ?? titlePayload.data ?? titlePayload);
+  const branches = Array.isArray(detail.branches) ? detail.branches.map(object) : [];
+  if (!branches.length) throw new Error("ReManga не вернул ветки перевода.");
+  const all: Chapter[] = [];
+  for (const branch of branches.slice(0, 20)) {
+    const branchId = clean(branch.id ?? branch.branch_id, 30);
+    if (!/^\d{1,20}$/.test(branchId)) continue;
+    const lang = clean(branch.language ?? branch.lang ?? branch.language_code, 12).toLowerCase();
+    if (lang && lang !== "ru" && lang !== "rus") continue;
+    for (let page=1; page<=20; page++) {
+      const url = new URL("https://api.remanga.org/api/titles/chapters/");
+      url.searchParams.set("branch_id", branchId);
+      url.searchParams.set("ordering", "chapter");
+      url.searchParams.set("count", "100");
+      url.searchParams.set("page", String(page));
+      url.searchParams.set("user_data", "1");
+      const payload = await providerJson(url.toString(), { Origin:"https://remanga.org", Referer:"https://remanga.org/" });
+      const chunk = parseReMangaChapters(payload);
+      all.push(...chunk);
+      if (chunk.length < 100) break;
+    }
+  }
+  const unique = new Map(all.map(chapter => [chapter.id, chapter]));
+  return [...unique.values()].sort((a,b) => {
+    const an=Number(a.number.replace(",", ".")), bn=Number(b.number.replace(",", "."));
+    return (Number.isFinite(an)?an:0)-(Number.isFinite(bn)?bn:0) || a.label.localeCompare(b.label,"ru");
+  });
+}
+async function reMangaPages(chapterId: string): Promise<string[]> {
+  if (!/^\d{1,20}$/.test(chapterId)) throw new Error("Некорректная глава ReManga.");
+  const endpoints = [
+    "https://api.remanga.org/api/v2/titles/chapters/" + encodeURIComponent(chapterId) + "/",
+    "https://api.remanga.org/api/titles/chapters/" + encodeURIComponent(chapterId) + "/",
+  ];
+  let lastError: unknown = null;
+  for (const endpoint of endpoints) {
+    try {
+      const payload = object(await providerJson(endpoint, { Origin:"https://remanga.org", Referer:"https://remanga.org/" }));
+      const data = object(payload.content ?? payload.data ?? payload);
+      const values = Array.isArray(data.pages) ? data.pages : Array.isArray(data.images) ? data.images :
+        Array.isArray(payload.pages) ? payload.pages : Array.isArray(payload.images) ? payload.images : [];
+      const urls = values.flatMap(value => {
+        if (typeof value === "string") {
+          const candidate = value.startsWith("//") ? "https:" + value : value.startsWith("/") ? new URL(value, "https://remanga.org").toString() : value;
+          return imageUrl(candidate) ? [candidate] : [];
+        }
+        const row = object(value), raw = clean(row.link ?? row.url ?? row.image_url ?? row.image ?? row.src, 2048);
+        const candidate = raw.startsWith("//") ? "https:" + raw : raw.startsWith("/") ? new URL(raw, "https://remanga.org").toString() : raw;
+        return candidate && imageUrl(candidate) ? [candidate] : [];
+      }).slice(0,1000);
+      if (urls.length) return urls;
+    } catch (error) { lastError = error; }
+  }
+  throw lastError instanceof Error ? lastError : new Error("ReManga не вернул страницы главы.");
+}
+async function mangaDexPages(chapterId: string): Promise<string[]> {
+  if (!/^[0-9a-f-]{36}$/i.test(chapterId)) throw new Error("Некорректная глава MangaDex.");
+  const payload = object(await providerJson("https://api.mangadex.org/at-home/server/" + encodeURIComponent(chapterId)));
+  const chapter = object(payload.chapter);
+  const base = clean(payload.baseUrl, 300);
+  const hash = clean(chapter.hash, 200);
+  const files = Array.isArray(chapter.dataSaver) && chapter.dataSaver.length ? chapter.dataSaver : Array.isArray(chapter.data) ? chapter.data : [];
+  if (!/^https:\/\/[a-z0-9.-]+\.mangadex\.network$/i.test(base) && base !== "https://uploads.mangadex.org") throw new Error("Источник вернул недопустимый адрес изображений.");
+  if (!/^[A-Za-z0-9_-]{1,200}$/.test(hash)) throw new Error("Источник вернул некорректные данные главы.");
+  return files.slice(0, 1000).flatMap(file => {
+    const name = clean(file, 300);
+    return /^[A-Za-z0-9._-]{1,300}$/.test(name) ? [base + "/data-saver/" + encodeURIComponent(hash) + "/" + encodeURIComponent(name)] : [];
+  });
+}
+async function comickPages(chapterId: string): Promise<string[]> {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(chapterId)) throw new Error("Некорректная глава Comick.");
+  const payload = object(await providerJson("https://api.comick.dev/chapter/" + encodeURIComponent(chapterId), { Referer:"https://comick.dev/" }));
+  const chapter = object(payload.chapter);
+  const values = Array.isArray(chapter.md_images) ? chapter.md_images : [];
+  const urls = values.flatMap(value => {
+    if (typeof value === "string") return imageUrl(value) ? [value] : [];
+    const row = object(value), direct = clean(row.url ?? row.link, 2048);
+    if (direct && imageUrl(direct)) return [direct];
+    const key = clean(row.b2key ?? row.path, 500);
+    const candidate = key ? "https://meo.comick.pictures/" + key.replace(/^\/+/, "") : "";
+    return candidate && imageUrl(candidate) ? [candidate] : [];
+  }).slice(0,1000);
+  if (urls.length) return urls;
+  const mangaDexChapterId = clean(chapter.mdid ?? object(payload.data).mdid, 80);
+  if (/^[0-9a-f-]{36}$/i.test(mangaDexChapterId)) return mangaDexPages(mangaDexChapterId);
+  throw new Error("Comick не вернул страницы главы или связанный MangaDex ID.");
+}
+async function signImageSource(source: string): Promise<string> {
+  const secret = environment().YUME_AUTH_SESSION_SECRET ?? "";
+  if (secret.length < 32) throw new Error("Секрет сервера не настроен.");
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("yubera-manga-image:v1:" + source)));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+async function verifyImageSource(source: string, signature: string): Promise<boolean> {
+  if (!imageUrl(source) || !/^[a-f0-9]{64}$/.test(signature)) return false;
+  const expected = await signImageSource(source);
+  let difference = expected.length ^ signature.length;
+  for (let index=0; index<Math.max(expected.length,signature.length); index++) difference |= (expected.charCodeAt(index) || 0) ^ (signature.charCodeAt(index) || 0);
+  return difference === 0;
+}
+
 function parseMangaLibChapters(payload: unknown): Chapter[] {
   return rows(payload).flatMap(value => {
     const row = object(value);
@@ -152,6 +294,26 @@ async function chaptersFor(item: MangaImportRecord): Promise<Chapter[]> {
     const payload = await providerJson("https://api.cdnlibs.org/api/manga/" + encodeURIComponent(slug) + "/chapters", { Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1" });
     return parseMangaLibChapters(payload);
   }
+  if (item.provider === "remanga") return reMangaChapters(item);
+  if (item.provider === "comick") {
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(item.externalId)) throw new Error("Некорректный ID тайтла Comick.");
+    const all: Chapter[] = [];
+    for (let page=1; page<=20; page++) {
+      const url = new URL("https://api.comick.dev/comic/" + encodeURIComponent(item.externalId) + "/chapters");
+      url.searchParams.set("lang", "ru");
+      url.searchParams.set("chap-order", "1");
+      url.searchParams.set("limit", "300");
+      url.searchParams.set("page", String(page));
+      const chunk = parseComickChapters(await providerJson(url.toString(), { Referer:"https://comick.dev/" }));
+      all.push(...chunk);
+      if (chunk.length < 300) break;
+    }
+    const unique = new Map(all.map(chapter => [chapter.id, chapter]));
+    return [...unique.values()].sort((a,b) => {
+      const an=Number(a.number.replace(",", ".")), bn=Number(b.number.replace(",", "."));
+      return (Number.isFinite(an)?an:0)-(Number.isFinite(bn)?bn:0) || a.label.localeCompare(b.label,"ru");
+    });
+  }
   if (item.provider === "mangadex") {
     const url = new URL("https://api.mangadex.org/manga/" + encodeURIComponent(item.externalId) + "/feed");
     url.searchParams.append("translatedLanguage[]", "ru");
@@ -173,33 +335,53 @@ async function chaptersFor(item: MangaImportRecord): Promise<Chapter[]> {
 }
 async function pagesFor(item: MangaImportRecord, chapterId: string): Promise<string[]> {
   if (item.provider === "mangalib") return mangaLibPages(item, chapterId);
-  if (item.provider === "mangadex") {
-    if (!/^[0-9a-f-]{36}$/i.test(chapterId)) throw new Error("Некорректная глава MangaDex.");
-    const payload = object(await providerJson("https://api.mangadex.org/at-home/server/" + encodeURIComponent(chapterId)));
-    const chapter = object(payload.chapter);
-    const base = clean(payload.baseUrl, 300);
-    const hash = clean(chapter.hash, 200);
-    const files = Array.isArray(chapter.data) ? chapter.data : [];
-    if (!/^https:\/\/[a-z0-9.-]+\.mangadex\.network$/i.test(base) && base !== "https://uploads.mangadex.org") throw new Error("Источник вернул недопустимый адрес изображений.");
-    if (!/^[A-Za-z0-9_-]{1,200}$/.test(hash)) throw new Error("Источник вернул некорректные данные главы.");
-    return files.slice(0, 1000).flatMap(file => {
-      const name = clean(file, 300);
-      return /^[A-Za-z0-9._-]{1,300}$/.test(name) ? [base + "/data/" + encodeURIComponent(hash) + "/" + encodeURIComponent(name)] : [];
-    });
-  }
+  if (item.provider === "remanga") return reMangaPages(chapterId);
+  if (item.provider === "comick") return comickPages(chapterId);
+  if (item.provider === "mangadex") return mangaDexPages(chapterId);
   return [];
 }
 
 export async function handleAdminMangaReader(request: Request): Promise<Response> {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { Allow: "GET" });
-  const limiter = await enforceRateLimit(environment().KODIK_RATE_LIMITER, request, "admin-manga-reader");
-  if (limiter === "limited") return json({ error: "Слишком много запросов. Повтори через минуту." }, 429);
-  if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
+  const requestedAction = new URL(request.url).searchParams.get("action");
+  if (requestedAction !== "image") {
+    const limiter = await enforceRateLimit(environment().KODIK_RATE_LIMITER, request, "admin-manga-reader");
+    if (limiter === "limited") return json({ error: "Слишком много запросов. Повтори через минуту." }, 429);
+    if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
+  }
   if (!sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
-  if (!await authorized(request)) return json({ isAdmin: false, error: "admin_password_required" }, 403);
+  if (!await authorized(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
   try {
     const url = new URL(request.url);
     const action = url.searchParams.get("action");
+    if (action === "image") {
+      const source = url.searchParams.get("source") ?? "";
+      const signature = url.searchParams.get("sig") ?? "";
+      if (source.length > 2048 || !await verifyImageSource(source, signature)) return json({ error: "invalid_image_source" }, 403);
+      const initialHost = new URL(source).hostname.toLowerCase();
+      const referer = initialHost.includes("mangalib") || initialHost.includes("cdnlibs") || initialHost.includes("cdnrulib") ? "https://mangalib.me/"
+        : initialHost.endsWith(".remanga.org") || initialHost === "remanga.org" ? "https://remanga.org/"
+        : initialHost.endsWith(".comick.pictures") ? "https://comick.dev/" : "https://mangadex.org/";
+      let target = source;
+      let response: Response | null = null;
+      for (let redirectCount = 0; redirectCount <= 3; redirectCount++) {
+        response = await fetch(target, { headers: { Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8", Referer: referer }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(20000) });
+        if (![301, 302, 303, 307, 308].includes(response.status)) break;
+        const location = response.headers.get("location");
+        await response.body?.cancel().catch(() => undefined);
+        if (!location || redirectCount === 3) return json({ error: "image_redirect_unavailable" }, 502);
+        target = new URL(location, target).toString();
+        if (!imageUrl(target)) return json({ error: "image_redirect_blocked" }, 502);
+      }
+      if (!response) return json({ error: "image_source_unavailable" }, 502);
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!response.ok || !contentType.toLowerCase().startsWith("image/") || !response.body) { await response.body?.cancel().catch(() => undefined); return json({ error: "image_source_unavailable", status: response.status }, 502); }
+      const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0;
+      try { while (true) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > 15000000) { await reader.cancel().catch(() => undefined); return json({ error: "image_too_large" }, 502); } chunks.push(part.value); } }
+      catch (error) { await reader.cancel().catch(() => undefined); throw error; }
+      const bytes = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      return new Response(bytes, { status: 200, headers: { "Content-Type": contentType.split(";")[0]!, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+    }
     const id = url.searchParams.get("id") ?? "";
     const state = await readMangaCatalogState();
     const item = itemFromState(id, state.items);
@@ -213,7 +395,8 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
       if (chapterId.length < 1 || chapterId.length > 120) return json({ error: "invalid_chapter" }, 400);
       const pages = await pagesFor(item, chapterId);
       if (!pages.length) return json({ error: "chapter_pages_unavailable" }, 502);
-      return json({ isAdmin: true, pages });
+      const signedPages = await Promise.all(pages.map(async source => "/api/admin/manga-reader?action=image&id=" + encodeURIComponent(item.id) + "&source=" + encodeURIComponent(source) + "&sig=" + await signImageSource(source)));
+      return json({ isAdmin: true, pages: signedPages });
     }
     return json({ error: "unknown_action" }, 400);
   } catch (error) {

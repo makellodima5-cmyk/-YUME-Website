@@ -1,7 +1,6 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { deleteMangaImport, readMangaCatalogState, saveMangaImport } from "@/data/manga-catalog.server";
 import { normalizeMangaCoverUrl, normalizeMangaImportRecord, type MangaImportRecord, type MangaKind, type MangaProvider, type MangaSearchItem } from "@/data/manga-catalog.shared";
-import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -21,10 +20,6 @@ function sameOrigin(request: Request): boolean {
   const referer = request.headers.get("referer");
   if (referer !== null) { try { return new URL(referer).origin === expected; } catch { return false; } }
   return request.headers.get("sec-fetch-site") === "same-origin";
-}
-async function authorized(request: Request): Promise<boolean> {
-  const env = environment();
-  return await hasTelegramAdminIdentity(request) && isAdminPasswordConfigured(env) && await hasAdminPasswordSession(request, env);
 }
 function text(value: unknown, max = 500): string {
   if (typeof value !== "string") return "";
@@ -282,12 +277,9 @@ async function searchComick(query: string): Promise<MangaSearchItem[]> {
     const hid = text(row.hid ?? row.id, 100);
     const slug = text(row.slug, 180);
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(hid) || !/^[A-Za-z0-9_-]{1,180}$/.test(slug)) return null;
-    let chapters: unknown[] = [];
-    // The legacy public catalog endpoint exposes chapter metadata by language.
-    // Keep only records for which a Russian chapter list can actually be verified.
-    for (const path of ["/comic/" + encodeURIComponent(slug) + "/?lang=ru&limit=1000", "/comic/" + encodeURIComponent(slug) + "/chapters?lang=ru&limit=1000"]) {
-      try { chapters = pickArray(await getJson("https://api.comick.dev" + path)); if (chapters.length) break; } catch { /* Try the alternate public route. */ }
-    }
+    const chapterPayload = await getJson("https://api.comick.dev/comic/" + encodeURIComponent(hid) + "/chapters?lang=ru&chap-order=1&limit=300&page=1");
+    const chapters = chapterPayload && typeof chapterPayload === "object" && Array.isArray((chapterPayload as Record<string, unknown>).chapters)
+      ? (chapterPayload as Record<string, unknown>).chapters as unknown[] : [];
     const ruChapters = chapters.filter(chapter => chapter && typeof chapter === "object" &&
       String((chapter as Record<string, unknown>).lang ?? (chapter as Record<string, unknown>).language ?? "").toLowerCase() === "ru");
     if (!ruChapters.length) return null;
@@ -330,7 +322,7 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
     if (limiter !== "allowed") return json({ error: "Ограничитель запросов временно недоступен." }, 503);
     if (!sameOrigin(request)) return json({ error: "cross_origin_request" }, 403);
   }
-  if (!await authorized(request)) return json({ isAdmin: false, error: "admin_password_required" }, 403);
+  if (!await hasTelegramAdminIdentity(request)) return json({ isAdmin: false, error: "admin_required" }, 403);
   try {
     if (request.method === "GET") {
       const state = await readMangaCatalogState();
