@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMangaCatalogMutation, applyMangaManualMetadata, emptyMangaCatalogState, normalizeMangaCoverUrl, normalizeMangaImportRecord } from "@/data/manga-catalog.shared";
+import { applyMangaCatalogMutation, applyMangaManualMetadata, countMangaLibChapters, emptyMangaCatalogState, normalizeMangaCoverUrl, normalizeMangaImportRecord } from "@/data/manga-catalog.shared";
 
 const record = {
   id: "mangalib:7965", provider: "mangalib", externalId: "7965", title: "Человек-бензопила",
@@ -81,4 +81,20 @@ describe("manual manga metadata overrides", () => {
       title: record.title, description: record.description, genres: record.genres, authors: record.authors,
     });
   });
+});
+
+describe("MangaLib chapter count", () => {
+ it("counts unique chapter and volume pairs instead of translation branches", () => {
+  const payload = [
+   {number:"1",volume:"1",branches:[{branch_id:11},{branch_id:12}]},
+   {number:"1",volume:"1",branches:[{branch_id:13}]},
+   {number:"1",volume:"2",branches:[{branch_id:14}]},
+   {number:"2.5",volume:"2",branches:[{branch_id:15}]},
+   {number:"not-a-number",volume:"2",branches:[{branch_id:16}]},
+  ];
+  expect(countMangaLibChapters(payload)).toBe(3);
+ });
+ it("ignores rows without a readable branch identifier", () => {
+  expect(countMangaLibChapters([{number:"1",branches:[]},{number:"2",branches:[{branch_id:"bad"}]}])).toBe(0);
+ });
 });
