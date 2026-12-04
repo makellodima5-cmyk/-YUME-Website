@@ -386,6 +386,9 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
     const state = await readMangaCatalogState();
     const item = itemFromState(id, state.items);
     if (!item) return json({ error: "manga_not_found" }, 404);
+    if (action === "info") {
+      return json({ isAdmin: true, manga: item });
+    }
     if (action === "chapters") {
       const chapters = await chaptersFor(item);
       return json({ isAdmin: true, manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
