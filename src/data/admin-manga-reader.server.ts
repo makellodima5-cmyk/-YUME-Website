@@ -1,6 +1,7 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { readMangaCatalogState } from "@/data/manga-catalog.server";
-import { applyMangaManualMetadata, type MangaImportRecord, type MangaProvider } from "@/data/manga-catalog.shared";
+import { readCatalogState } from "@/data/catalog-r2.server";
+import { applyMangaManualMetadata, findAnimeForManga, type MangaImportRecord, type MangaProvider } from "@/data/manga-catalog.shared";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -395,7 +396,22 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
     const item = itemFromState(id, state.items);
     if (!item) return json({ error: "manga_not_found" }, 404);
     if (action === "info") {
-      return json({ isAdmin: true, manga: item });
+      const manga = applyMangaManualMetadata(item);
+      let chapterCount = item.chapterCount;
+      try {
+        const liveChapters = await chaptersFor(item);
+        if (liveChapters.length > 0) chapterCount = liveChapters.length;
+      } catch {
+        // Keep the last imported count if the provider's chapter feed is temporarily unavailable.
+      }
+      let animeMatches: ReturnType<typeof findAnimeForManga> = [];
+      try {
+        const animeState = await readCatalogState();
+        animeMatches = findAnimeForManga(item, animeState.items);
+      } catch {
+        // Manga details remain readable if the anime catalogue is temporarily unavailable.
+      }
+      return json({ isAdmin: true, manga: { ...manga, chapterCount }, animeMatches });
     }
     if (action === "chapters") {
       const chapters = await chaptersFor(item);

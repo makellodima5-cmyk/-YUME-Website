@@ -4,7 +4,8 @@ import { Header } from "@/components/yume/Header";
 import { UserAnimeRating } from "@/components/yume/UserAnimeRating";
 import { MangaCatalogCard } from "@/components/yume/MangaCatalog";
 import { findRelatedManga, type MangaRelatedRecord } from "@/data/manga-catalog.shared";
-import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Play } from "lucide-react";
+import type { Anime } from "@/data/anime";
 import { useYumePreferences } from "@/data/preferences";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
 
@@ -43,6 +44,7 @@ function MangaDetailPage() {
   const [progress, setProgress] = useState<Progress>(null);
   const [item, setItem] = useState<MangaRecord | null>(null);
   const [related, setRelated] = useState<MangaRecord[]>([]);
+  const [animeMatches, setAnimeMatches] = useState<Anime[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -70,9 +72,9 @@ function MangaDetailPage() {
     setLoading(true); setError("");
     fetch("/api/admin/manga-reader?action=info&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => {
-        const data = await response.json() as { manga?: MangaRecord; error?: string };
+        const data = await response.json() as { manga?: MangaRecord; animeMatches?: Anime[]; error?: string };
         if (!response.ok) throw new Error(data.error ?? "manga_unavailable");
-        if (!controller.signal.aborted) setItem(data.manga ?? null);
+        if (!controller.signal.aborted) { setItem(data.manga ?? null); setAnimeMatches(Array.isArray(data.animeMatches) ? data.animeMatches : []); }
       })
       .catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "manga_unavailable"); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -135,13 +137,16 @@ function MangaDetailPage() {
           <div className="flex justify-center"><div className="w-[min(58vw,240px)] overflow-hidden rounded-xl bg-card shadow-lg">
             {typeof item.coverUrl === "string" && <img src={item.coverUrl} alt={title} loading="eager" decoding="async" className="block h-auto w-full object-contain" referrerPolicy="no-referrer" />}
           </div></div>
-          <div className="flex min-w-0 items-center gap-3">
-            <h2 className="min-w-0 flex-1 text-xl font-bold sm:text-2xl">{title}</h2>
-            <Link to="/manga/$mangaId" params={{ mangaId }} search={{ read: "1" }} className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[.98]">
-              <BookOpen className="h-4 w-4" />{ru ? "Читать" : "Read"}
+          <div className={animeMatches.length>0 ? "grid grid-cols-2 gap-2" : "grid grid-cols-1 gap-2"}>
+            <Link to="/manga/$mangaId" params={{ mangaId }} search={{ read: "1" }} className="inline-flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[.98]">
+              <BookOpen className="h-4 w-4 shrink-0" />{ru ? "Читать" : "Read"}
               <span className="rounded-md bg-black/15 px-2 py-1 text-xs tabular-nums">{readCount} / {chapterCount}</span>
             </Link>
+            {animeMatches.length>0 ? <button type="button" onClick={()=>document.getElementById("manga-anime")?.scrollIntoView({behavior:"smooth",block:"start"})} className="inline-flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-xl border border-blue-500/40 bg-blue-500/10 px-3 text-sm font-semibold text-blue-300 transition hover:bg-blue-500/15 active:scale-[.98]">
+              <Play className="h-4 w-4 shrink-0" />{ru?"Смотреть аниме":"Watch anime"}
+            </button> : null}
           </div>
+          <h2 className="break-words text-xl font-bold sm:text-2xl">{title}</h2>
           <p className="text-xs text-muted-foreground">{[item.publisher, authors[0], item.artist ?? authors[1]].filter(value => typeof value === "string" && value.trim()).join(" · ")}</p>
           {genres.length > 0 && <p className="text-sm text-muted-foreground">{genres.join(" · ")}</p>}
           <div className="space-y-1 text-xs text-muted-foreground">
@@ -160,6 +165,15 @@ function MangaDetailPage() {
           </section>
           {sourceRating !== null && sourceRating > 0 && <section className="space-y-1 rounded-2xl border border-border bg-card/60 p-4"><h3 className="font-semibold">{ru ? "Оценка источника" : "Source rating"}</h3><p className="text-sm text-muted-foreground">{sourceRating.toFixed(1)}{typeof item.sourceRatingCount === "number" ? " · " + String(item.sourceRatingCount) : ""}</p></section>}
           <UserAnimeRating mangaId={id} language={ru ? "ru" : "en"} />
+          {animeMatches.length > 0 && <section id="manga-anime" className="mt-7 scroll-mt-24 space-y-3">
+            <h2 className="text-xl font-bold">{ru ? "Смотреть аниме" : "Watch anime"}</h2>
+            <div className="yubera-detail-related-row">
+              {animeMatches.map(anime => <Link key={anime.id} to="/anime/$animeId" params={{animeId:anime.id}} className="group w-[124px] shrink-0 overflow-hidden rounded-xl border border-border/70 bg-card/70 transition hover:border-primary/60 sm:w-[144px]">
+                <div className="aspect-[2/3] overflow-hidden bg-black/20">{anime.posterUrl ? <img src={anime.posterUrl} alt={anime.title} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.025]"/> : <div className="grid h-full place-items-center text-xs text-muted-foreground">{ru?"Нет постера":"No poster"}</div>}</div>
+                <div className="p-2"><p className="line-clamp-3 break-words text-xs font-semibold">{anime.title}</p></div>
+              </Link>)}
+            </div>
+          </section>}
           {related.length > 0 && <section id="manga-related" className="mt-7 space-y-3">
             <h2 className="text-xl font-bold">{ru ? "Похожие" : "Similar"}</h2>
             <div className="yubera-detail-related-row">
@@ -330,7 +344,7 @@ function MangaReaderPage() {
           <button type="button" onClick={() => setChapterMenuOpen(value => !value)} aria-expanded={chapterMenuOpen} className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/5 px-3 text-sm">
             <span className="truncate">{currentChapter?.label ?? (ru ? "Выбрать главу" : "Select chapter")}</span><ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${chapterMenuOpen ? "rotate-180" : ""}`} />
           </button>
-          {chapterMenuOpen && <div className="absolute bottom-full left-0 z-[60] mb-2 max-h-[55dvh] w-full overflow-y-auto rounded-xl border border-white/15 bg-[#1c1c22] p-1 shadow-2xl">
+          {chapterMenuOpen && <div className="absolute bottom-full left-0 z-[60] mb-2 max-h-[min(55dvh,calc(100dvh-180px))] w-full touch-pan-y overscroll-y-contain [webkit-overflow-scrolling:touch] overflow-y-auto rounded-xl border border-white/15 bg-[#1c1c22] p-1 shadow-2xl">
             {chapters.map((chapter, index) => <button key={chapter.id} type="button" onClick={() => changeChapter(index)} className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${chapter.id === chapterId ? "bg-primary text-primary-foreground" : "text-white/85 hover:bg-white/10"}`}>{chapter.label}</button>)}
           </div>}
         </div>

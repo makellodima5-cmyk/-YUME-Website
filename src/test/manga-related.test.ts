@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findRelatedManga, normalizeMangaRelatedTitle, type MangaRelatedRecord } from "@/data/manga-catalog.shared";
+import { findAnimeForManga, findRelatedManga, normalizeMangaRelatedTitle, type MangaImportRecord, type MangaRelatedRecord } from "@/data/manga-catalog.shared";
 
 function manga(overrides: Partial<MangaRelatedRecord> & Pick<MangaRelatedRecord, "id" | "title">): MangaRelatedRecord {
   return {
@@ -50,4 +50,23 @@ describe("manga related-title matching", () => {
     const current = manga({ id: "mangalib:1", title: "Без совпадений", genres: ["Драма"] });
     expect(findRelatedManga(current, [manga({ id: "mangalib:2", title: "Другой тайтл", genres: ["Экшен"] })])).toEqual([]);
   });
+});
+
+describe("manga to anime exact-title links", () => {
+ const base = {id:"mangalib:1",provider:"mangalib",externalId:"1",title:"Человек-бензопила",alternativeTitles:["Chainsaw Man"],description:"",coverUrl:null,year:2018,kind:"manga",status:null,genres:[],authors:[],ageRating:null,language:"ru",chapterCount:1,latestChapter:null,sourceUrl:"https://mangalib.me/1",importedAt:"2026-12-04T00:00:00.000Z",sourceUpdatedAt:null,sourceRating:null,sourceRatingCount:null,sourcePopularity:null,sourcePopularityType:null,latestChapterAt:null,sourceAddedAt:null} as MangaImportRecord;
+ it("matches Russian, English and original anime titles exactly, then sorts alphabetically",()=>{
+  const matches=findAnimeForManga(base,[
+   {id:"3",title:"Chainsaw Man: Reze Arc",original:"Chainsaw Man Movie"},
+   {id:"2",title:"Chainsaw Man",original:"Chainsaw Man"},
+   {id:"1",title:"Человек-бензопила",original:"Chainsaw Man"},
+  ]);
+  expect(matches.map(item=>item.id)).toEqual(["1","2"]);
+ });
+ it("does not use fuzzy or sequel/season-prefix matching",()=>{
+  expect(findAnimeForManga(base, [{id:"1",title:"Chainsaw Man Season 2"},{id:"2",title:"The Chainsaw Man"}])).toEqual([]);
+ });
+ it("uses manually selected anime instead of automatic title matches",()=>{
+  const linked={...base,manualAnimeIds:["2"]};
+  expect(findAnimeForManga(linked,[{id:"1",title:"Человек-бензопила"},{id:"2",title:"Другой тайтл"}]).map(item=>item.id)).toEqual(["2"]);
+ });
 });

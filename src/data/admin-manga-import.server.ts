@@ -1,6 +1,7 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { deleteMangaImport, readMangaCatalogState, saveMangaImport } from "@/data/manga-catalog.server";
-import { applyMangaManualMetadata, normalizeMangaCoverUrl, normalizeMangaImportRecord, normalizeMangaStatus, type MangaImportRecord, type MangaKind, type MangaProvider, type MangaSearchItem } from "@/data/manga-catalog.shared";
+import { applyMangaManualMetadata, countMangaLibChapters, normalizeMangaCoverUrl, normalizeMangaImportRecord, normalizeMangaStatus, type MangaImportRecord, type MangaKind, type MangaProvider, type MangaSearchItem } from "@/data/manga-catalog.shared";
+import { readCatalogState } from "@/data/catalog-r2.server";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -158,16 +159,19 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
     const sourceSlug = slug || (id + "--" + String(row.slug ?? ""));
     let chapterCount = number(row.chapters_count ?? row.count_chapters ?? row.chapters) ?? 0;
     let latestChapter: string | null = text(row.last_chapter ?? row.last_chapter_number, 100) || null;
-    if (!chapterCount && sourceSlug) {
+    if (sourceSlug) {
       try {
         const chapterPayload = await getJson("https://api.cdnlibs.org/api/manga/" + encodeURIComponent(sourceSlug) + "/chapters", {
           Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1",
         });
         const chapterRows = pickArray(chapterPayload);
-        chapterCount = chapterRows.length;
+        // The search index counter can lag behind the reader feed. Count distinct
+        // chapter/volume pairs just as the reader does, not translation branches.
+        const liveChapterCount = countMangaLibChapters(chapterPayload);
+        if (liveChapterCount > 0) chapterCount = liveChapterCount;
         const firstChapter = chapterRows[0] && typeof chapterRows[0] === "object" ? chapterRows[0] as Record<string, unknown> : null;
         latestChapter = latestChapter ?? (firstChapter ? text(firstChapter.chapter ?? firstChapter.number, 100) || null : null);
-      } catch { /* The search response remains usable when the chapter endpoint is temporarily unavailable. */ }
+      } catch { /* Fall back to the search index when the chapter endpoint is temporarily unavailable. */ }
     }
     const mapped = resultItem("mangalib", externalId, {
       title: row.rus_name ?? row.name ?? row.title, alternatives: [row.eng_name, row.name, row.slug],
@@ -342,7 +346,16 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
   try {
     if (request.method === "GET") {
       const state = await readMangaCatalogState();
-      return json({ isAdmin: true, revision: state.revision, updatedAt: state.updatedAt, items: state.items.map(applyMangaManualMetadata) });
+      const response: Record<string, unknown> = { isAdmin: true, revision: state.revision, updatedAt: state.updatedAt, items: state.items.map(applyMangaManualMetadata) };
+      if (new URL(request.url).searchParams.get("includeAnime") === "1") {
+        try {
+          const animeState = await readCatalogState();
+          response.animeOptions = animeState.items.map(({ id, title, englishTitle, original }) => ({ id, title, englishTitle, original }));
+        } catch {
+          response.animeOptions = [];
+        }
+      }
+      return json(response);
     }
     const raw = await request.text();
     if (raw.length > 48_000) return json({ error: "request_too_large" }, 413);
@@ -364,7 +377,7 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
       const candidate = normalizeMangaImportRecord({ ...(body.item as Record<string, unknown>), importedAt: new Date().toISOString() });
       if (!candidate || candidate.language !== "ru" || candidate.chapterCount < 1) return json({ error: "invalid_manga_candidate" }, 400);
       const previous = (await readMangaCatalogState()).items.find(item => item.id === candidate.id);
-      const state = await saveMangaImport({ ...candidate, manualMetadata: previous?.manualMetadata });
+      const state = await saveMangaImport({ ...candidate, manualMetadata: previous?.manualMetadata, manualAnimeIds: previous?.manualAnimeIds });
       return json({ isAdmin: true, imported: true, item: applyMangaManualMetadata({ ...candidate, manualMetadata: previous?.manualMetadata }), revision: state.revision, items: state.items.map(applyMangaManualMetadata) });
     }
     if (action === "update-metadata") {
@@ -377,7 +390,14 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
       const genres = list(typeof input.genres === "string" ? (input.genres as string).split(/[\n,;]+/) : input.genres,40);
       const year = input.year === "" || input.year == null ? null : number(input.year);
       const manualMetadata = { ...(raw("title",300)?{title:raw("title",300)}:{}), ...(raw("description",12000)?{description:raw("description",12000)}:{}), ...(genres.length?{genres}:{}), ...(raw("publisher",200)?{publisher:raw("publisher",200)}:{}), ...(raw("author",200)?{author:raw("author",200)}:{}), ...(raw("artist",200)?{artist:raw("artist",200)}:{}), ...(year!==null?{year}:{}), ...(raw("ageRating",50)?{ageRating:raw("ageRating",50)}:{}), ...(raw("extraInfo",4000)?{extraInfo:raw("extraInfo",4000)}:{}) };
-      const updated = normalizeMangaImportRecord({ ...existing, manualMetadata, importedAt: existing.importedAt });
+      const animeIdsInput = Array.isArray(input.animeIds) ? input.animeIds.filter((value): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value)) : [];
+      let manualAnimeIds: string[] = [];
+      if (animeIdsInput.length) {
+        const animeState = await readCatalogState();
+        const availableAnimeIds = new Set(animeState.items.map(anime => anime.id));
+        manualAnimeIds = [...new Set(animeIdsInput)].filter(animeId => availableAnimeIds.has(animeId)).slice(0,50);
+      }
+      const updated = normalizeMangaImportRecord({ ...existing, manualMetadata, manualAnimeIds: manualAnimeIds.length ? manualAnimeIds : undefined, importedAt: existing.importedAt });
       if (!updated) return json({ error: "invalid_manga_metadata" }, 400);
       const saved = await saveMangaImport(updated);
       return json({ isAdmin: true, updated: true, item: updated, revision: saved.revision, items: saved.items.map(applyMangaManualMetadata) });
