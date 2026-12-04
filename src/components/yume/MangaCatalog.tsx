@@ -30,7 +30,8 @@ function MangaCard({item,ru,rating}:{item:MangaItem;ru:boolean;rating:number|nul
 }
 export function MangaCatalog({language}:Props){
  const ru=language==="ru";
- const [items,setItems]=useState<MangaItem[]>([]);\n const [userRatings,setUserRatings]=useState<Record<string,number>>({});
+ const [items,setItems]=useState<MangaItem[]>([]);
+ const [userRatings,setUserRatings]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const [draftQuery,setDraftQuery]=useState("");
