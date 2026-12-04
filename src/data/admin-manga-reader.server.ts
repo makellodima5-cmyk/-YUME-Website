@@ -12,8 +12,8 @@ function environment(): Environment {
   try { return cloudflareEnv as unknown as Environment; }
   catch { return ((globalThis as RuntimeGlobal).__YUME_RUNTIME_ENV__ ?? {}) as Environment; }
 }
-function json(value: unknown, status = 200): Response {
-  return Response.json(value, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+function json(value: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return Response.json(value, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", ...extraHeaders } });
 }
 function sameOrigin(request: Request): boolean {
   const expected = new URL(request.url).origin;
@@ -69,7 +69,9 @@ function clean(value: unknown, max = 180): string {
 function slugFromSource(item: MangaImportRecord): string | null {
   try {
     const url = new URL(item.sourceUrl);
-    const slug = item.provider === "mangalib" ? url.pathname.replace(/^\/+|\/+$/g, "") : "";
+    const segments = url.pathname.split("/").filter(Boolean);
+    const mangaIndex = segments.lastIndexOf("manga");
+    const slug = item.provider === "mangalib" ? segments[mangaIndex >= 0 ? mangaIndex + 1 : segments.length - 1] ?? "" : "";
     return /^[A-Za-z0-9_-]{1,180}$/.test(slug) ? slug : null;
   } catch { return null; }
 }
@@ -99,7 +101,7 @@ function parseMangaLibChapters(payload: unknown): Chapter[] {
     return branches.flatMap(branchValue => {
       const branch = object(branchValue);
       const branchId = clean(branch.branch_id ?? branch.id ?? row.branch_id, 30);
-      if (!/^\\d{1,20}$/.test(branchId)) return [];
+      if (!/^\d{1,20}$/.test(branchId)) return [];
       const teams = Array.isArray(branch.teams) ? branch.teams.map(team => clean(object(team).name, 100)).filter(Boolean) : [];
       const title = [clean(row.name ?? row.title ?? row.chapter_name), ...teams].filter(Boolean).join(" · ");
       const id = [branchId, number, volume ?? ""].join(":");
@@ -111,7 +113,7 @@ async function mangaLibPages(item: MangaImportRecord, chapterId: string): Promis
   const slug = slugFromSource(item);
   if (!slug) throw new Error("Не удалось определить адрес тайтла MangaLib.");
   const [branchId, number, volume] = chapterId.split(":");
-  if (!/^\\d{1,20}$/.test(branchId ?? "") || !/^[0-9]+(?:[.,][0-9]+)?$/.test(number ?? "")) throw new Error("Некорректная глава.");
+  if (!/^\d{1,20}$/.test(branchId ?? "") || !/^[0-9]+(?:[.,][0-9]+)?$/.test(number ?? "")) throw new Error("Некорректная глава.");
   const headers = { Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1" };
   const url = new URL("https://api.cdnlibs.org/api/manga/" + encodeURIComponent(slug) + "/chapter");
   url.searchParams.set("branch_id", branchId!);
