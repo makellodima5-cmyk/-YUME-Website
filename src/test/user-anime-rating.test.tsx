@@ -30,7 +30,7 @@ describe("YUBERA user rating block", () => {
     render(<UserAnimeRating animeId="123" language="ru" />);
 
     expect(screen.getByRole("heading", { name: "Оценка пользователей" })).toBeInTheDocument();
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("0.0")).toBeInTheDocument();
     expect(screen.getByText("(0)")).toBeInTheDocument();
     for (let value = 1; value <= 10; value += 1) {
       expect(screen.getByRole("button", { name: "Оценка " + value + " из 10" })).toBeInTheDocument();

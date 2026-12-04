@@ -93,7 +93,7 @@ export function UserAnimeRating({ animeId, mangaId, language }: Props) {
   const voteCountLabel = stats.voteCount.toLocaleString(ru ? "ru-RU" : "en-US");
   const averageLabel = stats.voteCount > 0 && stats.averageRating !== null
     ? stats.averageRating.toFixed(1)
-    : "—";
+    : "0.0";
 
   const saveRating = async () => {
     if (!authenticated) {

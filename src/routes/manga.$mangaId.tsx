@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Header } from "@/components/yume/Header";
 import { UserAnimeRating } from "@/components/yume/UserAnimeRating";
@@ -8,7 +8,7 @@ import { getTelegramWebApp } from "@/lib/telegram-mini-app";
 
 type Chapter = { id: string; label: string; number: string; volume: string | null; pages?: number; publishedAt?: string | null };
 type Manga = { id: string; title: string; coverUrl: string | null; provider: string; sourceUrl: string };
-type Progress = { chapter_id?: string; chapter_index?: number; page_index?: number; scroll_y?: number } | null;
+type Progress = { chapter_id?: string; chapter_index?: number; page_index?: number; scroll_y?: number; updated_at?: string } | null;
 type MangaRecord = Record<string, unknown> & { id: string; title: string; genres?: string[]; alternativeTitles?: string[]; coverUrl?: string | null; sourceRating?: number | null };
 
 export const Route = createFileRoute("/manga/$mangaId")({
@@ -149,7 +149,7 @@ function MangaDetailPage() {
           <section className="space-y-2 rounded-2xl border border-border bg-card/60 p-4"><h3 className="font-semibold">{ru ? "Информация" : "Information"}</h3>
             <div className="grid grid-cols-2 gap-3 text-sm">{[[ru ? "Тип" : "Type", item.kind], [ru ? "Статус" : "Status", item.status], [ru ? "Количество глав" : "Chapter count", item.chapterCount], [ru ? "Год" : "Year", item.year], [ru ? "Возрастной рейтинг" : "Age rating", item.ageRating], [ru ? "Издательство" : "Publisher", item.publisher], [ru ? "Дополнительно" : "Additional information", item.extraInfo]].filter(([, value]) => value !== null && value !== undefined && value !== "").map(([label, value]) => <div key={String(label)} className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-0.5 break-words">{String(value)}</p></div>)}</div>
           </section>
-          {sourceRating !== null && <section className="space-y-1 rounded-2xl border border-border bg-card/60 p-4"><h3 className="font-semibold">{ru ? "Оценка источника" : "Source rating"}</h3><p className="text-sm text-muted-foreground">{sourceRating.toFixed(1)}{typeof item.sourceRatingCount === "number" ? " · " + String(item.sourceRatingCount) : ""}</p></section>}
+          {sourceRating !== null && sourceRating > 0 && <section className="space-y-1 rounded-2xl border border-border bg-card/60 p-4"><h3 className="font-semibold">{ru ? "Оценка источника" : "Source rating"}</h3><p className="text-sm text-muted-foreground">{sourceRating.toFixed(1)}{typeof item.sourceRatingCount === "number" ? " · " + String(item.sourceRatingCount) : ""}</p></section>}
           <UserAnimeRating mangaId={id} language={ru ? "ru" : "en"} />
           {related.length > 0 && <section className="mt-7 space-y-3"><h2 className="text-xl font-bold">{ru ? "Похожие манги" : "Similar manga"}</h2>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">{related.map(candidate => <Link key={candidate.id} to="/manga/$mangaId" params={{ mangaId: candidate.id }} className="group min-w-0">
@@ -180,6 +180,7 @@ function MangaReaderPage() {
   const [pageError, setPageError] = useState("");
   const [chapterMenuOpen, setChapterMenuOpen] = useState(false);
   const [restorePageIndex, setRestorePageIndex] = useState<number | null>(null);
+  const progressWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const backToDetail = useMemo(() => () => { void navigate({ to: "/manga/$mangaId", params: { mangaId: id } }); }, [navigate, id]);
   useMangaBack(backToDetail);
@@ -196,14 +197,24 @@ function MangaReaderPage() {
         const list = Array.isArray(payload.chapters) ? payload.chapters : [];
         setManga(payload.manga ?? null); setChapters(list);
         let savedChapter = "", savedPage = 0;
+        let serverUpdatedAt = 0;
+        let localProgress: { chapterId?: string; pageIndex?: number; updatedAt?: string } | null = null;
         try {
           const savedResponse = await fetch("/api/manga-progress?mangaId=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" });
           const savedPayload = savedResponse.ok ? await savedResponse.json() as { progress?: Progress } : null;
           savedChapter = savedPayload?.progress?.chapter_id ?? "";
           savedPage = Math.max(0, Number(savedPayload?.progress?.page_index) || 0);
-        } catch { /* Use the first chapter when progress is unavailable. */ }
-        if (!savedChapter) {
-          try { const saved = window.localStorage.getItem("yubera:manga-progress:v2:" + id); const parsed = saved ? JSON.parse(saved) as { chapterId?: string; pageIndex?: number } : {}; savedChapter = parsed.chapterId ?? ""; savedPage = Math.max(0, Number(parsed.pageIndex) || 0); } catch { /* Ignore malformed local progress. */ }
+          const updatedAt = savedPayload?.progress?.updated_at ?? "";
+          serverUpdatedAt = Date.parse(updatedAt.includes("T") ? updatedAt : updatedAt.replace(" ", "T") + "Z") || 0;
+        } catch { /* Use the local progress fallback when the server is unavailable. */ }
+        try {
+          const saved = window.localStorage.getItem("yubera:manga-progress:v2:" + id);
+          localProgress = saved ? JSON.parse(saved) as { chapterId?: string; pageIndex?: number; updatedAt?: string } : null;
+        } catch { /* Ignore malformed local progress. */ }
+        const localUpdatedAt = Date.parse(localProgress?.updatedAt ?? "") || 0;
+        if (localProgress?.chapterId && localUpdatedAt > serverUpdatedAt) {
+          savedChapter = localProgress.chapterId;
+          savedPage = Math.max(0, Number(localProgress.pageIndex) || 0);
         }
         const legacyMangaLibNumber = id.startsWith("mangalib:") ? savedChapter.split(":")[1]?.replace(",", ".") : undefined;
         const legacyMangaLibVolume = id.startsWith("mangalib:") ? savedChapter.split(":")[2] ?? "" : "";
@@ -235,12 +246,29 @@ function MangaReaderPage() {
 
   const chapterIndex = chapters.findIndex(chapter => chapter.id === chapterId);
   const currentChapter = chapters[chapterIndex];
+  useEffect(() => {
+    if (!pages.length) return;
+    for (const index of [pageIndex + 1, pageIndex + 2, pageIndex - 1]) {
+      const source = pages[index];
+      if (!source) continue;
+      const image = new Image();
+      image.decoding = "async";
+      image.src = source;
+    }
+  }, [pages, pageIndex]);
   useEffect(() => { if (pages.length && restorePageIndex !== null) { setPageIndex(Math.min(restorePageIndex, pages.length - 1)); setRestorePageIndex(null); } }, [pages.length, restorePageIndex]);
 
   const saveProgress = (nextPage: number, nextChapterId = chapterId, nextChapterIndex = chapterIndex) => {
     if (!nextChapterId || nextChapterIndex < 0) return;
     try { window.localStorage.setItem("yubera:manga-progress:v2:" + id, JSON.stringify({ chapterId: nextChapterId, chapterIndex: nextChapterIndex + 1, pageIndex: nextPage, updatedAt: new Date().toISOString() })); } catch { /* Optional local fallback. */ }
-    void fetch("/api/manga-progress", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mangaId: id, chapterId: nextChapterId, chapterIndex: nextChapterIndex + 1, pageIndex: nextPage, scrollY: 0 }) }).catch(() => undefined);
+    const payload = JSON.stringify({ mangaId: id, chapterId: nextChapterId, chapterIndex: nextChapterIndex + 1, pageIndex: nextPage, scrollY: 0 });
+    // Preserve navigation order: parallel writes can finish out of order.
+    progressWriteQueueRef.current = progressWriteQueueRef.current
+      .catch(() => undefined)
+      .then(async () => {
+        await fetch("/api/manga-progress", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: payload });
+      })
+      .catch(() => undefined);
   };
   const changeChapter = (nextIndex: number) => {
     const target = chapters[nextIndex];
@@ -259,7 +287,17 @@ function MangaReaderPage() {
 
   return <div className="fixed inset-0 z-40 flex flex-col bg-black text-white" onKeyDown={event => { if (event.key === "ArrowRight") nextPage(); if (event.key === "ArrowLeft") previousPage(); }} tabIndex={-1}>
     {!telegram && <div className="shrink-0"><Header setView={() => navigate({ to: "/manga/$mangaId", params: { mangaId: id } })} variant="detail" /></div>}
-    <main className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${telegram ? "pt-[env(safe-area-inset-top)]" : "pt-[72px]"}`}>
+    <main
+      className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden touch-manipulation ${telegram ? "pt-[env(safe-area-inset-top)]" : "pt-[72px]"}`}
+      onPointerUp={event => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        const target = event.target as HTMLElement;
+        if (target.closest("button")) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX >= bounds.left + bounds.width / 2) nextPage();
+        else previousPage();
+      }}
+    >
       {loading ? <div className="flex items-center gap-2 text-sm text-white/70"><LoaderCircle className="h-5 w-5 animate-spin" />{ru ? "Загружаем главы…" : "Loading chapters…"}</div>
         : error ? <div role="alert" className="m-4 rounded-xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm">{error}</div>
         : chapters.length === 0 ? <p className="p-5 text-sm text-white/70">{ru ? "Главы не найдены." : "No chapters found."}</p>
@@ -267,8 +305,6 @@ function MangaReaderPage() {
         : pageError ? <p role="alert" className="p-5 text-sm text-amber-200">{pageError}</p>
         : pages[pageIndex] ? <>
           <img src={pages[pageIndex]} alt={ru ? "Страница " + (pageIndex + 1) : "Page " + (pageIndex + 1)} draggable={false} decoding="async" className="max-h-full max-w-full select-none object-contain" />
-          <button type="button" aria-label={ru ? "Предыдущая страница" : "Previous page"} onClick={previousPage} className="absolute inset-y-0 left-0 w-1/2 cursor-w-resize" />
-          <button type="button" aria-label={ru ? "Следующая страница" : "Next page"} onClick={nextPage} className="absolute inset-y-0 right-0 w-1/2 cursor-e-resize" />
         </> : null}
     </main>
     {!loading && !error && chapters.length > 0 && <footer className="relative z-50 shrink-0 border-t border-white/10 bg-[#101014]/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl">
