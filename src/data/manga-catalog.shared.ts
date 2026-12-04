@@ -1,7 +1,9 @@
 export const MANGA_CATALOG_KEY = "manga/v1/current.json";
 export type MangaProvider = "mangalib" | "remanga" | "comick" | "mangadex";
 export type MangaKind = "manga" | "manhwa" | "manhua" | "comic" | "unknown";
+export type MangaManualMetadata = { title?:string; description?:string; genres?:string[]; publisher?:string; author?:string; artist?:string; year?:number; ageRating?:string; extraInfo?:string; };
 export type MangaImportRecord = {
+  manualMetadata?: MangaManualMetadata;
   id:string; provider:MangaProvider; externalId:string; title:string; alternativeTitles:string[];
   description:string; coverUrl:string|null; year:number|null; kind:MangaKind; status:string|null;
   genres:string[]; authors:string[]; ageRating:string|null; language:"ru"; chapterCount:number;
@@ -10,6 +12,10 @@ export type MangaImportRecord = {
   sourcePopularityType:"follows"|"views"|"rank"|"trending"|"unknown"|null;
   latestChapterAt:string|null; sourceAddedAt:string|null;
 };
+export function applyMangaManualMetadata(item: MangaImportRecord): MangaImportRecord & { publisher?:string; artist?:string; extraInfo?:string } {
+ const m=item.manualMetadata??{}, authors=[m.author,m.artist].filter((v):v is string=>Boolean(v?.trim()));
+ return {...item,title:m.title?.trim()||item.title,description:m.description?.trim()||item.description,genres:m.genres?.length?m.genres:item.genres,authors:authors.length?authors:item.authors,year:m.year??item.year,ageRating:m.ageRating?.trim()||item.ageRating,publisher:m.publisher?.trim()||undefined,artist:m.artist?.trim()||undefined,extraInfo:m.extraInfo?.trim()||undefined};
+}
 export type MangaCatalogState={schemaVersion:1;revision:number;updatedAt:string;items:MangaImportRecord[]};
 export type MangaSearchItem=Omit<MangaImportRecord,"importedAt">&{imported:boolean};
 export function emptyMangaCatalogState():MangaCatalogState{return{schemaVersion:1,revision:0,updatedAt:new Date(0).toISOString(),items:[]};}
@@ -50,7 +56,8 @@ export function normalizeMangaImportRecord(value:unknown):MangaImportRecord|null
  sourceUpdatedAt:typeof x.sourceUpdatedAt==="string"?x.sourceUpdatedAt.slice(0,80):null,
  sourceRating:finite(x.sourceRating,0,10),sourceRatingCount:finite(x.sourceRatingCount),sourcePopularity:finite(x.sourcePopularity),
  sourcePopularityType:popularityType,latestChapterAt:typeof x.latestChapterAt==="string"?x.latestChapterAt.slice(0,80):null,
- sourceAddedAt:typeof x.sourceAddedAt==="string"?x.sourceAddedAt.slice(0,80):null};
+ sourceAddedAt:typeof x.sourceAddedAt==="string"?x.sourceAddedAt.slice(0,80):null,
+ manualMetadata: x.manualMetadata && typeof x.manualMetadata==="object" ? (()=>{const m=x.manualMetadata as Record<string,unknown>;const clean=(v:unknown,n:number)=>typeof v==="string"?v.trim().slice(0,n):"";const genres=Array.isArray(m.genres)?[...new Set(m.genres.filter((v):v is string=>typeof v==="string").map(v=>v.trim().slice(0,100)).filter(Boolean))].slice(0,40):[];const year=finite(m.year,0,3000);return { ...(clean(m.title,300)?{title:clean(m.title,300)}:{}),...(clean(m.description,12000)?{description:clean(m.description,12000)}:{}),...(genres.length?{genres}:{}),...(clean(m.publisher,200)?{publisher:clean(m.publisher,200)}:{}),...(clean(m.author,200)?{author:clean(m.author,200)}:{}),...(clean(m.artist,200)?{artist:clean(m.artist,200)}:{}),...(year!==null?{year}:{}),...(clean(m.ageRating,50)?{ageRating:clean(m.ageRating,50)}:{}),...(clean(m.extraInfo,4000)?{extraInfo:clean(m.extraInfo,4000)}:{})};})() : undefined};
 }
 export function applyMangaCatalogMutation(state:MangaCatalogState,mutation:{type:"upsert";item:MangaImportRecord}|{type:"delete";id:string},now=new Date().toISOString()):MangaCatalogState{
  const items=state.items.slice();if(mutation.type==="upsert"){const i=items.findIndex(v=>v.id===mutation.item.id);if(i>=0)items[i]=mutation.item;else items.unshift(mutation.item);}

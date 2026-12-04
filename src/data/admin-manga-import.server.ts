@@ -363,8 +363,24 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
     if (action === "import") {
       const candidate = normalizeMangaImportRecord({ ...(body.item as Record<string, unknown>), importedAt: new Date().toISOString() });
       if (!candidate || candidate.language !== "ru" || candidate.chapterCount < 1) return json({ error: "invalid_manga_candidate" }, 400);
-      const state = await saveMangaImport(candidate);
+      const previous = (await readMangaCatalogState()).items.find(item => item.id === candidate.id);
+      const state = await saveMangaImport({ ...candidate, manualMetadata: previous?.manualMetadata });
       return json({ isAdmin: true, imported: true, item: candidate, revision: state.revision, items: state.items });
+    }
+    if (action === "update-metadata") {
+      const mangaId = typeof body.id === "string" ? body.id : "";
+      if (!/^(mangalib|remanga|comick|mangadex):[A-Za-z0-9_-]{1,100}$/.test(mangaId)) return json({ error: "invalid_manga_id" }, 400);
+      const state = await readMangaCatalogState(), existing = state.items.find(item => item.id === mangaId);
+      if (!existing) return json({ error: "manga_not_found" }, 404);
+      const input = body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata as Record<string, unknown> : {};
+      const raw = (key:string,max:number) => typeof input[key] === "string" ? (input[key] as string).replace(/<[^>]*>/g," ").trim().slice(0,max) : "";
+      const genres = list(typeof input.genres === "string" ? (input.genres as string).split(/[\n,;]+/) : input.genres,40);
+      const year = input.year === "" || input.year == null ? null : number(input.year);
+      const manualMetadata = { ...(raw("title",300)?{title:raw("title",300)}:{}), ...(raw("description",12000)?{description:raw("description",12000)}:{}), ...(genres.length?{genres}:{}), ...(raw("publisher",200)?{publisher:raw("publisher",200)}:{}), ...(raw("author",200)?{author:raw("author",200)}:{}), ...(raw("artist",200)?{artist:raw("artist",200)}:{}), ...(year!==null?{year}:{}), ...(raw("ageRating",50)?{ageRating:raw("ageRating",50)}:{}), ...(raw("extraInfo",4000)?{extraInfo:raw("extraInfo",4000)}:{}) };
+      const updated = normalizeMangaImportRecord({ ...existing, manualMetadata, importedAt: existing.importedAt });
+      if (!updated) return json({ error: "invalid_manga_metadata" }, 400);
+      const saved = await saveMangaImport(updated);
+      return json({ isAdmin: true, updated: true, item: updated, revision: saved.revision, items: saved.items });
     }
     if (action === "delete") {
       const id = typeof body.id === "string" ? body.id : "";
