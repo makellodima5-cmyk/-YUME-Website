@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Header } from "@/components/yume/Header";
 import { UserAnimeRating } from "@/components/yume/UserAnimeRating";
-import { ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { useYumePreferences } from "@/data/preferences";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
 
