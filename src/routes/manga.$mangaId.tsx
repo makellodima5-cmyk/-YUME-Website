@@ -204,7 +204,7 @@ function MangaReaderPage() {
           const savedPayload = savedResponse.ok ? await savedResponse.json() as { progress?: Progress } : null;
           savedChapter = savedPayload?.progress?.chapter_id ?? "";
           savedPage = Math.max(0, Number(savedPayload?.progress?.page_index) || 0);
-          serverUpdatedAt = Date.parse(savedPayload?.progress?.updated_at ?? "") || 0;
+          const updatedAt = savedPayload?.progress?.updated_at ?? "";\n          serverUpdatedAt = Date.parse(updatedAt.includes("T") ? updatedAt : updatedAt.replace(" ", "T") + "Z") || 0;
         } catch { /* Use the local progress fallback when the server is unavailable. */ }
         try {
           const saved = window.localStorage.getItem("yubera:manga-progress:v2:" + id);
