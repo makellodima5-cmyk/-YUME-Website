@@ -350,6 +350,11 @@ async function pagesFor(item: MangaImportRecord, chapterId: string): Promise<str
   return [];
 }
 
+function publicMangaRecord(item: MangaImportRecord) {
+  const { manualMetadata: _manualMetadata, manualAnimeIds: _manualAnimeIds, ...visible } = applyMangaManualMetadata(item);
+  return visible;
+}
+
 export async function handleAdminMangaReader(request: Request, allowPublicReadOnly = false): Promise<Response> {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { Allow: "GET" });
   const requestedAction = new URL(request.url).searchParams.get("action");
@@ -434,7 +439,7 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
       } catch {
         // Manga details remain readable if the anime catalogue is temporarily unavailable.
       }
-      return json({ manga: { ...manga, chapterCount }, animeMatches });
+      return json({ manga: { ...publicMangaRecord(item), chapterCount }, animeMatches });
     }
     if (action === "chapters") {
       const chapters = await chaptersFor(item);
