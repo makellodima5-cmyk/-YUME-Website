@@ -59,7 +59,7 @@ function rows(value: unknown): unknown[] {
   if (Array.isArray(root.data)) return root.data;
   const data = object(root.data);
   for (const key of ["items", "list", "results", "content"]) if (Array.isArray(data[key])) return data[key] as unknown[];
-  for (const key of ["items", "list", "results", "content"]) if (Array.isArray(root[key])) return root[key] as unknown[];
+  for (const key of ["items", "list", "results", "content", "chapters"]) if (Array.isArray(root[key])) return root[key] as unknown[];
   return [];
 }
 function clean(value: unknown, max = 180): string {
@@ -273,9 +273,12 @@ async function chaptersFor(item: MangaImportRecord): Promise<Chapter[]> {
   }
   if (item.provider === "remanga") return reMangaChapters(item);
   if (item.provider === "comick") {
-    const slug = (() => { try { const parts = new URL(item.sourceUrl).pathname.split("/").filter(Boolean); const i=parts.lastIndexOf("comic"); return parts[i>=0?i+1:parts.length-1] ?? ""; } catch { return ""; } })();
-    if (!/^[A-Za-z0-9_-]{1,180}$/.test(slug)) throw new Error("Не удалось определить адрес тайтла Comick.");
-    return parseComickChapters(await providerJson("https://api.comick.dev/comic/" + encodeURIComponent(slug) + "/?lang=ru&limit=1000", { Referer:"https://comick.dev/" }));
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(item.externalId)) throw new Error("Некорректный ID тайтла Comick.");
+    const url = new URL("https://api.comick.dev/comic/" + encodeURIComponent(item.externalId) + "/chapters");
+    url.searchParams.set("lang", "ru");
+    url.searchParams.set("chap-order", "1");
+    url.searchParams.set("limit", "300");
+    return parseComickChapters(await providerJson(url.toString(), { Referer:"https://comick.dev/" }));
   }
   if (item.provider === "mangadex") {
     const url = new URL("https://api.mangadex.org/manga/" + encodeURIComponent(item.externalId) + "/feed");
