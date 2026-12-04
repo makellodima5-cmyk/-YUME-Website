@@ -64,3 +64,57 @@ export function applyMangaCatalogMutation(state:MangaCatalogState,mutation:{type
  else return {...state,revision:state.revision+1,updatedAt:now,items:items.filter(v=>v.id!==mutation.id)};
  return {...state,revision:state.revision+1,updatedAt:now,items};
 }
+
+
+export type MangaRelatedRecord = Pick<MangaImportRecord, "id" | "title" | "alternativeTitles" | "kind" | "genres" | "sourceRating" | "coverUrl" | "status">;
+
+export function normalizeMangaRelatedTitle(value: string): string {
+  return value.toLocaleLowerCase("ru-RU").normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[「」『』【】［］()[\]{}]/g, " ")
+    .replace(/(?:^|[^\p{L}\p{N}])(?:тома|том|volume|vol\.?|часть|part|chapter|глава|сезон|season)\s*#?\s*\d+(?:[.,]\d+)?(?=$|[^\p{L}\p{N}])/giu, " ")
+    .replace(/\s+(?:#\s*)?(?:2|3|4|5|ii|iii|iv|v)$/i, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+function mangaRelatedTitleKeys(item: Pick<MangaRelatedRecord, "title" | "alternativeTitles">): string[] {
+  return [...new Set([item.title, ...item.alternativeTitles]
+    .filter((value): value is string => typeof value === "string" && Boolean(value.trim()))
+    .map(normalizeMangaRelatedTitle).filter(Boolean))];
+}
+
+function normalizeRelatedGenre(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase("ru-RU").trim().replace(/\s+/g, " ");
+}
+
+export function findRelatedManga(
+  current: MangaRelatedRecord,
+  catalogue: MangaRelatedRecord[],
+  limit = 12,
+): MangaRelatedRecord[] {
+  if (!isMangaKind(current.kind) || !Number.isSafeInteger(limit) || limit <= 0) return [];
+  const ownTitles = new Set(mangaRelatedTitleKeys(current));
+  const ownGenres = new Set(current.genres.map(normalizeRelatedGenre).filter(Boolean));
+  const sameKind = catalogue.filter(candidate =>
+    candidate.id !== current.id && candidate.kind === current.kind
+  );
+  const exact: MangaRelatedRecord[] = [];
+  const genreMatches: MangaRelatedRecord[] = [];
+  for (const candidate of sameKind) {
+    if (mangaRelatedTitleKeys(candidate).some(key => ownTitles.has(key))) {
+      exact.push(candidate);
+      continue;
+    }
+    if (ownGenres.size > 0 && candidate.genres.some(genre => ownGenres.has(normalizeRelatedGenre(genre)))) {
+      genreMatches.push(candidate);
+    }
+  }
+  const byRating = (a: MangaRelatedRecord, b: MangaRelatedRecord) =>
+    (b.sourceRating ?? 0) - (a.sourceRating ?? 0);
+  const overlap = (item: MangaRelatedRecord) =>
+    new Set(item.genres.map(normalizeRelatedGenre).filter(genre => ownGenres.has(genre))).size;
+  exact.sort(byRating);
+  genreMatches.sort((a, b) => overlap(b) - overlap(a) || byRating(a, b));
+  return [...exact, ...genreMatches].slice(0, limit);
+}
