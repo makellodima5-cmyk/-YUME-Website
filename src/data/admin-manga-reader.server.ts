@@ -169,31 +169,37 @@ async function reMangaPages(chapterId: string): Promise<string[]> {
     return link && imageUrl(link) ? [link] : [];
   }).slice(0,1000);
 }
+async function mangaDexPages(chapterId: string): Promise<string[]> {
+  if (!/^[0-9a-f-]{36}$/i.test(chapterId)) throw new Error("Некорректная глава MangaDex.");
+  const payload = object(await providerJson("https://api.mangadex.org/at-home/server/" + encodeURIComponent(chapterId)));
+  const chapter = object(payload.chapter);
+  const base = clean(payload.baseUrl, 300);
+  const hash = clean(chapter.hash, 200);
+  const files = Array.isArray(chapter.dataSaver) && chapter.dataSaver.length ? chapter.dataSaver : Array.isArray(chapter.data) ? chapter.data : [];
+  if (!/^https:\/\/[a-z0-9.-]+\.mangadex\.network$/i.test(base) && base !== "https://uploads.mangadex.org") throw new Error("Источник вернул недопустимый адрес изображений.");
+  if (!/^[A-Za-z0-9_-]{1,200}$/.test(hash)) throw new Error("Источник вернул некорректные данные главы.");
+  return files.slice(0, 1000).flatMap(file => {
+    const name = clean(file, 300);
+    return /^[A-Za-z0-9._-]{1,300}$/.test(name) ? [base + "/data-saver/" + encodeURIComponent(hash) + "/" + encodeURIComponent(name)] : [];
+  });
+}
 async function comickPages(chapterId: string): Promise<string[]> {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(chapterId)) throw new Error("Некорректная глава Comick.");
-  const candidates = [
-    "https://api.comick.dev/comic/pages?hid=" + encodeURIComponent(chapterId),
-    "https://api.comick.dev/chapter/" + encodeURIComponent(chapterId),
-  ];
-  let lastError: unknown = null;
-  for (const endpoint of candidates) {
-    try {
-      const payload = await providerJson(endpoint, { Referer:"https://comick.dev/" });
-      const root = object(payload), data = object(root.data), chapter = object(root.chapter);
-      const values = Array.isArray(payload) ? payload : Array.isArray(root.pages) ? root.pages : Array.isArray(data.pages) ? data.pages :
-        Array.isArray(chapter.md_images) ? chapter.md_images : Array.isArray(data.md_images) ? data.md_images : [];
-      const urls = values.flatMap(value => {
-        if (typeof value === "string") return imageUrl(value) ? [value] : [];
-        const row = object(value), direct = clean(row.url ?? row.link, 2048);
-        if (direct && imageUrl(direct)) return [direct];
-        const key = clean(row.b2key ?? row.path, 500);
-        const candidate = key ? "https://meo.comick.pictures/" + key.replace(/^\/+/, "") : "";
-        return candidate && imageUrl(candidate) ? [candidate] : [];
-      }).slice(0,1000);
-      if (urls.length) return urls;
-    } catch (error) { lastError = error; }
-  }
-  throw lastError instanceof Error ? lastError : new Error("Comick не вернул страницы главы.");
+  const payload = object(await providerJson("https://api.comick.dev/chapter/" + encodeURIComponent(chapterId), { Referer:"https://comick.dev/" }));
+  const chapter = object(payload.chapter);
+  const values = Array.isArray(chapter.md_images) ? chapter.md_images : [];
+  const urls = values.flatMap(value => {
+    if (typeof value === "string") return imageUrl(value) ? [value] : [];
+    const row = object(value), direct = clean(row.url ?? row.link, 2048);
+    if (direct && imageUrl(direct)) return [direct];
+    const key = clean(row.b2key ?? row.path, 500);
+    const candidate = key ? "https://meo.comick.pictures/" + key.replace(/^\/+/, "") : "";
+    return candidate && imageUrl(candidate) ? [candidate] : [];
+  }).slice(0,1000);
+  if (urls.length) return urls;
+  const mangaDexChapterId = clean(chapter.mdid ?? object(payload.data).mdid, 80);
+  if (/^[0-9a-f-]{36}$/i.test(mangaDexChapterId)) return mangaDexPages(mangaDexChapterId);
+  throw new Error("Comick не вернул страницы главы или связанный MangaDex ID.");
 }
 async function signImageSource(source: string): Promise<string> {
   const secret = environment().YUME_AUTH_SESSION_SECRET ?? "";
@@ -303,20 +309,7 @@ async function pagesFor(item: MangaImportRecord, chapterId: string): Promise<str
   if (item.provider === "mangalib") return mangaLibPages(item, chapterId);
   if (item.provider === "remanga") return reMangaPages(chapterId);
   if (item.provider === "comick") return comickPages(chapterId);
-  if (item.provider === "mangadex") {
-    if (!/^[0-9a-f-]{36}$/i.test(chapterId)) throw new Error("Некорректная глава MangaDex.");
-    const payload = object(await providerJson("https://api.mangadex.org/at-home/server/" + encodeURIComponent(chapterId)));
-    const chapter = object(payload.chapter);
-    const base = clean(payload.baseUrl, 300);
-    const hash = clean(chapter.hash, 200);
-    const files = Array.isArray(chapter.dataSaver) && chapter.dataSaver.length ? chapter.dataSaver : Array.isArray(chapter.data) ? chapter.data : [];
-    if (!/^https:\/\/[a-z0-9.-]+\.mangadex\.network$/i.test(base) && base !== "https://uploads.mangadex.org") throw new Error("Источник вернул недопустимый адрес изображений.");
-    if (!/^[A-Za-z0-9_-]{1,200}$/.test(hash)) throw new Error("Источник вернул некорректные данные главы.");
-    return files.slice(0, 1000).flatMap(file => {
-      const name = clean(file, 300);
-      return /^[A-Za-z0-9._-]{1,300}$/.test(name) ? [base + "/data-saver/" + encodeURIComponent(hash) + "/" + encodeURIComponent(name)] : [];
-    });
-  }
+  if (item.provider === "mangadex") return mangaDexPages(chapterId);
   return [];
 }
 
