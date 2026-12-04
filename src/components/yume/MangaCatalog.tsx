@@ -165,14 +165,14 @@ export function MangaCatalog({ language }: Props) {
             <article key={item.id} className="group min-w-0 overflow-hidden rounded-2xl border border-border/70 bg-card/70 transition-colors hover:border-primary/50">
               <MangaPoster item={item} />
               <div className="p-2.5 sm:p-3">
-                <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-snug text-foreground">{item.title}</h2>
+                <a href={"/manga/" + encodeURIComponent(item.id)} className="block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-snug text-foreground hover:text-primary">{item.title}</h2></a>
                 <p className="mt-1 line-clamp-2 min-h-8 text-[11px] leading-relaxed text-muted-foreground">{item.genres.slice(0, 3).join(" · ") || (ru ? "Жанры не указаны" : "No genres listed")}</p>
                 <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                   <span className="truncate">{PROVIDERS[item.provider]}</span>
                   <span className="shrink-0 tabular-nums">{item.chapterCount} {ru ? "гл." : "ch."}</span>
                 </div>
                 {isCompleted(item) && <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] text-emerald-300"><CheckCircle2 className="h-3 w-3" />{ru ? "Завершена" : "Completed"}</span>}
-                <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="mt-2 block text-[11px] font-semibold text-primary underline-offset-2 hover:underline">{ru ? "Источник" : "Source"}</a>
+                <div className="mt-2 flex items-center justify-between gap-2"><a href={"/manga/" + encodeURIComponent(item.id)} className="text-[11px] font-semibold text-primary underline-offset-2 hover:underline">{ru ? "Читать" : "Read"}</a><a href={item.sourceUrl} target="_blank" rel="noreferrer" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline">{ru ? "Источник" : "Source"}</a></div>
               </div>
             </article>
           ))}
