@@ -351,7 +351,9 @@ async function pagesFor(item: MangaImportRecord, chapterId: string): Promise<str
 }
 
 function publicMangaRecord(item: MangaImportRecord) {
-  const { manualMetadata: _manualMetadata, manualAnimeIds: _manualAnimeIds, ...visible } = applyMangaManualMetadata(item);
+  const visible = applyMangaManualMetadata(item);
+  delete visible.manualMetadata;
+  delete visible.manualAnimeIds;
   return visible;
 }
 
