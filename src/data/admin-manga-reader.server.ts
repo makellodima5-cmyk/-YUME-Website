@@ -128,7 +128,7 @@ async function mangaLibPages(item: MangaImportRecord, chapterId: string): Promis
     return (server.id === "compress" || server.id === "download") && ids.includes(1) && typeof server.url === "string";
   });
   const serverUrl = clean(selectedServer?.url, 300);
-  if (!/^https:\\/\\/[a-z0-9.-]+$/i.test(serverUrl) || !["img3.cdnlibs.org", "img3.mixlib.me", "img3.cdnrulib.link"].includes(new URL(serverUrl).hostname.toLowerCase())) {
+  if (!serverUrl.startsWith("https://") || !["img3.cdnlibs.org", "img3.mixlib.me", "img3.cdnrulib.link"].includes(new URL(serverUrl).hostname.toLowerCase())) {
     throw new Error("Сервер изображений MangaLib временно недоступен.");
   }
   return pageValues.flatMap(value => {
