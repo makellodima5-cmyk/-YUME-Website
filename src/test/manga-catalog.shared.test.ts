@@ -70,6 +70,11 @@ describe("manual manga metadata overrides", () => {
     expect(effective.ageRating).toBe("16+");
   });
 
+  it("splits comma-, semicolon- and newline-separated genres into individual filters", () => {
+    const imported = normalizeMangaImportRecord({ ...record, genres: ["Экшен, Драма", "Фэнтези; Приключения\nРомантика"] })!;
+    expect(imported.genres).toEqual(["Экшен", "Драма", "Фэнтези", "Приключения", "Романтика"]);
+  });
+
   it("keeps source data when every manual field is blank", () => {
     const imported = normalizeMangaImportRecord({ ...record, manualMetadata: {} })!;
     expect(applyMangaManualMetadata(imported)).toMatchObject({
