@@ -70,7 +70,7 @@ function pickArray(payload: unknown): unknown[] {
     const data = root.data as Record<string, unknown>;
     for (const key of ["items", "list", "results", "content"]) if (Array.isArray(data[key])) return data[key] as unknown[];
   }
-  for (const key of ["items", "results", "content", "manga"]) if (Array.isArray(root[key])) return root[key] as unknown[];
+  for (const key of ["items", "results", "content", "manga", "chapters"]) if (Array.isArray(root[key])) return root[key] as unknown[];
   return [];
 }
 async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
@@ -390,7 +390,7 @@ export async function handleAdminMangaImport(request: Request): Promise<Response
       const genres = list(typeof input.genres === "string" ? (input.genres as string).split(/[\n,;]+/) : input.genres,40);
       const year = input.year === "" || input.year == null ? null : number(input.year);
       const manualMetadata = { ...(raw("title",300)?{title:raw("title",300)}:{}), ...(raw("description",12000)?{description:raw("description",12000)}:{}), ...(genres.length?{genres}:{}), ...(raw("publisher",200)?{publisher:raw("publisher",200)}:{}), ...(raw("author",200)?{author:raw("author",200)}:{}), ...(raw("artist",200)?{artist:raw("artist",200)}:{}), ...(year!==null?{year}:{}), ...(raw("ageRating",50)?{ageRating:raw("ageRating",50)}:{}), ...(raw("extraInfo",4000)?{extraInfo:raw("extraInfo",4000)}:{}) };
-      const animeIdsInput = Array.isArray(input.animeIds) ? input.animeIds.filter((value): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value)) : [];
+      const animeIdsInput = Array.isArray(input.animeIds) ? input.animeIds.filter((value): value is string => typeof value === "string" && value.length > 0 && value.length <= 200 && value.trim() === value) : [];
       let manualAnimeIds: string[] = [];
       if (animeIdsInput.length) {
         const animeState = await readCatalogState();

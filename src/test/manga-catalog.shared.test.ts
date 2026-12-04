@@ -26,6 +26,11 @@ describe("manga import record validation", () => {
     });
   });
 
+  it("preserves manual anime IDs that contain provider separators", () => {
+    const imported = normalizeMangaImportRecord({ ...record, manualAnimeIds: ["shikimori:12345", "anilist:67890"] })!;
+    expect(imported.manualAnimeIds).toEqual(["shikimori:12345", "anilist:67890"]);
+  });
+
   it("rejects unsupported providers, empty Russian chapter lists, and untrusted source URLs", () => {
     expect(normalizeMangaImportRecord({ ...record, provider: "unknown", id: "unknown:7965" })).toBeNull();
     expect(normalizeMangaImportRecord({ ...record, chapterCount: 0 })).toBeNull();
@@ -93,6 +98,12 @@ describe("MangaLib chapter count", () => {
    {number:"not-a-number",volume:"2",branches:[{branch_id:16}]},
   ];
   expect(countMangaLibChapters(payload)).toBe(3);
+ });
+ it("supports the root chapters array used by the reader endpoint", () => {
+  expect(countMangaLibChapters({chapters:[
+   {number:"1",volume:null,branches:[{branch_id:11}]},
+   {number:"2",volume:null,branches:[{branch_id:12}]},
+  ]})).toBe(2);
  });
  it("ignores rows without a readable branch identifier", () => {
   expect(countMangaLibChapters([{number:"1",branches:[]},{number:"2",branches:[{branch_id:"bad"}]}])).toBe(0);

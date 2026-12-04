@@ -49,7 +49,7 @@ export function countMangaLibChapters(payload: unknown): number {
   const nested=data as Record<string,unknown>;
   for (const key of ["items","list","results","content"]) if (Array.isArray(nested[key])) { rows=nested[key] as unknown[]; break; }
  }
- if (!rows.length) for (const key of ["items","results","content","manga"]) if (Array.isArray(root[key])) { rows=root[key] as unknown[]; break; }
+ if (!rows.length) for (const key of ["items","results","content","manga","chapters"]) if (Array.isArray(root[key])) { rows=root[key] as unknown[]; break; }
  const keys = new Set<string>();
  for (const value of rows) {
   if (!value || typeof value!=="object" || Array.isArray(value)) continue;
@@ -106,7 +106,7 @@ export function normalizeMangaImportRecord(value:unknown):MangaImportRecord|null
  sourceRating:finite(x.sourceRating,0,10),sourceRatingCount:finite(x.sourceRatingCount),sourcePopularity:finite(x.sourcePopularity),
  sourcePopularityType:popularityType,latestChapterAt:typeof x.latestChapterAt==="string"?x.latestChapterAt.slice(0,80):null,
  sourceAddedAt:typeof x.sourceAddedAt==="string"?x.sourceAddedAt.slice(0,80):null,
- manualAnimeIds: Array.isArray(x.manualAnimeIds) ? [...new Set(x.manualAnimeIds.filter((v):v is string=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(v)))].slice(0,50) : undefined,
+ manualAnimeIds: Array.isArray(x.manualAnimeIds) ? [...new Set(x.manualAnimeIds.filter((v):v is string=>typeof v==="string"&&v.length>0&&v.length<=200&&v.trim()===v))].slice(0,50) : undefined,
  manualMetadata: x.manualMetadata && typeof x.manualMetadata==="object" ? (()=>{const m=x.manualMetadata as Record<string,unknown>;const clean=(v:unknown,n:number)=>typeof v==="string"?v.trim().slice(0,n):"";const genres=Array.isArray(m.genres)?[...new Map(m.genres.filter((v):v is string=>typeof v==="string").flatMap(v=>v.split(/[,;\n]+/)).map(v=>v.trim().slice(0,100)).filter(Boolean).map(v=>[v.toLocaleLowerCase("ru"),v] as const)).values()].slice(0,40):[];const year=finite(m.year,0,3000);return { ...(clean(m.title,300)?{title:clean(m.title,300)}:{}),...(clean(m.description,12000)?{description:clean(m.description,12000)}:{}),...(genres.length?{genres}:{}),...(clean(m.publisher,200)?{publisher:clean(m.publisher,200)}:{}),...(clean(m.author,200)?{author:clean(m.author,200)}:{}),...(clean(m.artist,200)?{artist:clean(m.artist,200)}:{}),...(year!==null?{year}:{}),...(clean(m.ageRating,50)?{ageRating:clean(m.ageRating,50)}:{}),...(clean(m.extraInfo,4000)?{extraInfo:clean(m.extraInfo,4000)}:{})};})() : undefined};
 }
 export function applyMangaCatalogMutation(state:MangaCatalogState,mutation:{type:"upsert";item:MangaImportRecord}|{type:"delete";id:string},now=new Date().toISOString()):MangaCatalogState{
