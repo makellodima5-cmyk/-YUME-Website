@@ -113,6 +113,7 @@ export function YuberaAiFloatingButton() {
       {dragMode && (
         <div
           ref={dismissRef}
+          role="img"
           className={`yubera-ai-dismiss-target${overDismiss ? " is-active" : ""}`}
           aria-label={language === "ru" ? "Перетащите сюда, чтобы скрыть AI чат" : "Drop here to hide AI chat"}
         >

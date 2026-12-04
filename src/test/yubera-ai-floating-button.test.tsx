@@ -32,15 +32,15 @@ describe("YuberaAiFloatingButton hide gesture", () => {
     const first = render(<YuberaAiFloatingButton />);
     await act(async () => { await Promise.resolve(); });
     const button = screen.getByRole("button", { name: /Открыть YUBERA AI/ });
-    fireEvent.pointerDown(button, { pointerId: 1, button: 0, pointerType: "touch", clientX: 24, clientY: 120 });
+    fireEvent(button, new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 24, clientY: 120 }));
     act(() => { vi.advanceTimersByTime(450); });
-    const target = screen.getByLabelText("Перетащите сюда, чтобы скрыть AI чат");
+    const target = screen.getByRole("img", { name: "Перетащите сюда, чтобы скрыть AI чат" });
     expect(target).toBeInTheDocument();
     vi.spyOn(target, "getBoundingClientRect").mockReturnValue({
       x: 0, y: 0, top: 0, left: 0, right: 56, bottom: 56, width: 56, height: 56, toJSON: () => ({}),
     });
-    fireEvent.pointerMove(button, { pointerId: 1, pointerType: "touch", clientX: 28, clientY: 28 });
-    fireEvent.pointerUp(button, { pointerId: 1, pointerType: "touch", clientX: 28, clientY: 28 });
+    fireEvent(button, new MouseEvent("pointermove", { bubbles: true, clientX: 28, clientY: 28 }));
+    fireEvent(button, new MouseEvent("pointerup", { bubbles: true, button: 0, clientX: 28, clientY: 28 }));
     expect(screen.queryByRole("button", { name: /Открыть YUBERA AI/ })).not.toBeInTheDocument();
     expect(router.navigate).not.toHaveBeenCalled();
 
@@ -54,9 +54,9 @@ describe("YuberaAiFloatingButton hide gesture", () => {
     render(<YuberaAiFloatingButton />);
     await act(async () => { await Promise.resolve(); });
     const button = screen.getByRole("button", { name: /Открыть YUBERA AI/ });
-    fireEvent.pointerDown(button, { pointerId: 1, button: 0, pointerType: "touch", clientX: 10, clientY: 10 });
-    fireEvent.pointerMove(button, { pointerId: 1, pointerType: "touch", clientX: 30, clientY: 30 });
-    fireEvent.pointerUp(button, { pointerId: 1, pointerType: "touch", clientX: 30, clientY: 30 });
+    fireEvent(button, new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 10, clientY: 10 }));
+    fireEvent(button, new MouseEvent("pointermove", { bubbles: true, clientX: 30, clientY: 30 }));
+    fireEvent(button, new MouseEvent("pointerup", { bubbles: true, button: 0, clientX: 30, clientY: 30 }));
     expect(router.navigate).not.toHaveBeenCalled();
   });
 });
