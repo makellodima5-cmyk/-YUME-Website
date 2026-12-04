@@ -97,7 +97,7 @@ export function UserAnimeRating({ animeId, mangaId, language }: Props) {
 
   const saveRating = async () => {
     if (!authenticated) {
-      toast.warning(ru ? "Зарегистрируйтесь в YUBERA, чтобы оценивать тайтлы." : "Register with YUBERA to rate this title.", { duration: 3500 });
+      toast.warning(ru ? (mangaId ? "Зарегистрируйтесь в YUBERA, чтобы оценивать мангу." : "Зарегистрируйтесь в YUBERA, чтобы оценивать аниме.") : (mangaId ? "Register with YUBERA to rate manga." : "Register with YUBERA to rate anime."), { duration: 3500 });
       return;
     }
     if (!canSubmit || selected === null || submitLockRef.current) return;
@@ -115,7 +115,7 @@ export function UserAnimeRating({ animeId, mangaId, language }: Props) {
       });
       const payload = await response.json().catch(() => ({})) as ApiRatingResponse;
       if (response.status === 401) {
-        toast.warning(ru ? "Зарегистрируйтесь в YUBERA, чтобы оценивать тайтлы." : "Register with YUBERA to rate this title.", { duration: 3500 });
+        toast.warning(ru ? (mangaId ? "Зарегистрируйтесь в YUBERA, чтобы оценивать мангу." : "Зарегистрируйтесь в YUBERA, чтобы оценивать аниме.") : (mangaId ? "Register with YUBERA to rate manga." : "Register with YUBERA to rate anime."), { duration: 3500 });
         return;
       }
       if (response.status === 404) {
@@ -167,7 +167,7 @@ export function UserAnimeRating({ animeId, mangaId, language }: Props) {
                 disabled={loading || saving}
                 onClick={() => {
                   if (!authenticated) {
-                    toast.warning(ru ? "Зарегистрируйтесь в YUBERA, чтобы оценивать тайтлы." : "Register with YUBERA to rate this title.", { duration: 3500 });
+                    toast.warning(ru ? (mangaId ? "Зарегистрируйтесь в YUBERA, чтобы оценивать мангу." : "Зарегистрируйтесь в YUBERA, чтобы оценивать аниме.") : (mangaId ? "Register with YUBERA to rate manga." : "Register with YUBERA to rate anime."), { duration: 3500 });
                     return;
                   }
                   setSelected(value);
