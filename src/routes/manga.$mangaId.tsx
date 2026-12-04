@@ -71,7 +71,7 @@ function MangaDetailPage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError("");
-    fetch("/api/admin/manga-reader?action=info&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+    fetch("/api/manga-reader?action=info&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => {
         const data = await response.json() as { manga?: MangaRecord; animeMatches?: Anime[]; error?: string };
         if (!response.ok) throw new Error(data.error ?? "manga_unavailable");
@@ -84,7 +84,7 @@ function MangaDetailPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/admin/manga-import", { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+    fetch("/api/manga-catalog", { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(response => response.ok ? response.json() : null)
       .then(data => {
         if (controller.signal.aborted || !item || !Array.isArray(data?.items)) return;
@@ -253,9 +253,9 @@ function MangaReaderPage() {
     const load = async () => {
       setLoading(true); setError("");
       try {
-        const response = await fetch("/api/admin/manga-reader?action=chapters&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" });
-        const payload = await response.json().catch(() => ({})) as { isAdmin?: boolean; manga?: Manga; chapters?: Chapter[]; error?: string };
-        if (!response.ok || payload.isAdmin !== true) throw new Error(payload.error === "admin_required" ? (ru ? "Доступно только администраторам." : "Administrator access is required.") : payload.error || (ru ? "Не удалось загрузить главы." : "Could not load chapters."));
+        const response = await fetch("/api/manga-reader?action=chapters&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" });
+        const payload = await response.json().catch(() => ({})) as { manga?: Manga; chapters?: Chapter[]; error?: string };
+        if (!response.ok || !Array.isArray(payload.chapters)) throw new Error(payload.error || (ru ? "Не удалось загрузить главы." : "Could not load chapters."));
         if (cancelled) return;
         const list = Array.isArray(payload.chapters) ? payload.chapters : [];
         setManga(payload.manga ?? null); setChapters(list);
@@ -298,7 +298,7 @@ function MangaReaderPage() {
     if (!chapterId) return;
     const controller = new AbortController();
     setPages([]); setPagesChapterId(""); setPageError(""); setPagesLoading(true);
-    fetch("/api/admin/manga-reader?action=pages&id=" + encodeURIComponent(id) + "&chapterId=" + encodeURIComponent(chapterId), {
+    fetch("/api/manga-reader?action=pages&id=" + encodeURIComponent(id) + "&chapterId=" + encodeURIComponent(chapterId), {
       credentials: "same-origin", cache: "no-store", signal: controller.signal,
     })
       .then(async response => {
