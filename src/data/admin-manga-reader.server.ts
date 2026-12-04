@@ -383,13 +383,36 @@ export async function handleAdminMangaReader(request: Request): Promise<Response
         if (!imageUrl(target)) return json({ error: "image_redirect_blocked" }, 502);
       }
       if (!response) return json({ error: "image_source_unavailable" }, 502);
-      const contentType = response.headers.get("content-type") ?? "";
-      if (!response.ok || !contentType.toLowerCase().startsWith("image/") || !response.body) { await response.body?.cancel().catch(() => undefined); return json({ error: "image_source_unavailable", status: response.status }, 502); }
-      const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0;
-      try { while (true) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > 15000000) { await reader.cancel().catch(() => undefined); return json({ error: "image_too_large" }, 502); } chunks.push(part.value); } }
-      catch (error) { await reader.cancel().catch(() => undefined); throw error; }
-      const bytes = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-      return new Response(bytes, { status: 200, headers: { "Content-Type": contentType.split(";")[0]!, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+      const contentType = (response.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+      const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"]);
+      const maxImageBytes = 15_000_000;
+      const contentLength = Number(response.headers.get("content-length"));
+      if (!response.ok || !allowedImageTypes.has(contentType) || !response.body ||
+          (Number.isFinite(contentLength) && contentLength > maxImageBytes)) {
+        await response.body?.cancel().catch(() => undefined);
+        return json({ error: contentLength > maxImageBytes ? "image_too_large" : "image_source_unavailable", status: response.status }, 502);
+      }
+
+      // Stream image bytes to the browser instead of buffering the complete page
+      // in Worker memory. Keep the hard size limit even when the origin omits
+      // Content-Length or sends a misleading value.
+      let streamedBytes = 0;
+      const limitedBody = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          streamedBytes += chunk.byteLength;
+          if (streamedBytes > maxImageBytes) {
+            controller.error(new Error("Manga image exceeds the size limit."));
+            return;
+          }
+          controller.enqueue(chunk);
+        },
+      }));
+      return new Response(limitedBody, { status: 200, headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      } });
     }
     const id = url.searchParams.get("id") ?? "";
     const state = await readMangaCatalogState();
