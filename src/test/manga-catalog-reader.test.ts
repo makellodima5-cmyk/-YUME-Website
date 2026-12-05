@@ -29,7 +29,9 @@ describe("manga catalogue read path", () => {
     });
 
     await expect(readMangaCatalogState()).resolves.toMatchObject({ revision: 7, items: [] });
-    await expect(readMangaCatalogState()).resolves.toMatchObject({ revision: 7, items: [] });
+    const concurrentReads = await Promise.all(Array.from({ length: 50 }, () => readMangaCatalogState()));
+    expect(concurrentReads).toHaveLength(50);
+    expect(concurrentReads.every((value) => value.revision === 7)).toBe(true);
     expect(reader.fetch).toHaveBeenCalledTimes(1);
     expect(reader.fetch).toHaveBeenCalledWith(
       "https://catalog-reader.internal/v1/manga-state",
