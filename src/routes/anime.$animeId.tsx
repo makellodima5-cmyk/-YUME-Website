@@ -139,7 +139,7 @@ function AnimeDetailPage() {
   const [episodeSubscribedVoiceover, setEpisodeSubscribedVoiceover] = useState("");
   const [watchMode, setWatchMode] = useState<"trailer" | "episodes">("trailer");
   const [screenshots, setScreenshots] = useState<ShikimoriScreenshot[]>([]);
-  const [franchiseRelatedAnime, setFranchiseRelatedAnime] = useState<Array<{ anime: NonNullable<typeof anime>; relation: string }>>([]);
+  const [franchiseRelatedAnime, setFranchiseRelatedAnime] = useState<Array<{ anime: NonNullable<typeof anime>; relation: string; relationEnglish: string }>>([]);
   const [activeScreenshotIndex, setActiveScreenshotIndex] = useState<number | null>(null);
   const [posterOpen, setPosterOpen] = useState(false);
   const screenshotTriggerRef = useRef<HTMLButtonElement | null>(null);
