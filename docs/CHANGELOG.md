@@ -3,7 +3,7 @@
 - Allow authenticated Telegram users to save their own manga reading progress and ratings; retain same-origin protection, session-derived identity, atomic upserts, and rate limiting.
 - Cache manga chapter and page manifests per Worker isolate, coalesce concurrent provider requests, and use bounded stale fallback during temporary provider failures.
 - Route public manga catalogue reads through the private R2 Reader, with a bounded isolate cache and coordinator fallback; return related manga in the existing detail response to remove a duplicate full-catalog request.
-- Back off comment polling during quiet discussions, stop polling while tabs are hidden, and catch up when users return.
+- Back off comment polling during quiet discussions, stop polling while tabs are hidden, and catch up when users return; add a composite D1 index for incremental cross-thread polling.
 - Render manga detail data and SEO metadata from one server-side loader, remove duplicate client catalogue/detail reads, and include public manga URLs in the workers.dev sitemap.
 
 ## 0.3.136
