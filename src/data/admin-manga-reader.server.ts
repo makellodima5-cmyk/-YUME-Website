@@ -416,6 +416,33 @@ function publicMangaRecord(item: MangaImportRecord) {
   return visible;
 }
 
+export async function getPublicMangaDetail(id: string) {
+  const state = await readMangaCatalogState();
+  const item = itemFromState(id, state.items);
+  if (!item) return null;
+  let animeMatches: ReturnType<typeof findAnimeForManga> = [];
+  try {
+    const animeState = await readCatalogState();
+    animeMatches = findAnimeForManga(item, animeState.items);
+  } catch {
+    // Public manga metadata remains available if the anime catalogue is unavailable.
+  }
+  const relatedRecord = (record: MangaImportRecord): MangaRelatedRecord => {
+    const visible = applyMangaManualMetadata(record);
+    return {
+      id: visible.id,
+      title: visible.title,
+      alternativeTitles: visible.alternativeTitles,
+      kind: visible.kind,
+      genres: visible.genres,
+      sourceRating: visible.sourceRating,
+      coverUrl: visible.coverUrl,
+      status: visible.status,
+    };
+  };
+  const relatedManga = findRelatedManga(relatedRecord(item), state.items.map(relatedRecord));
+  return { manga: publicMangaRecord(item), animeMatches, relatedManga };
+}
 export async function handleAdminMangaReader(request: Request, allowPublicReadOnly = false): Promise<Response> {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { Allow: "GET" });
   const requestedAction = new URL(request.url).searchParams.get("action");
