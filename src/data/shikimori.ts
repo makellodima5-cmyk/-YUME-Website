@@ -675,7 +675,7 @@ export const getShikimoriAnimeDetails = createServerFn({ method: "GET" })
       apiError = "Не удалось обновить данные из Shikimori.";
       anime = { ...stored, nextEpisodeAt: isUpcomingEpisodeDate(stored.nextEpisodeAt) ? stored.nextEpisodeAt : undefined };
     }
-    const ratedItems = await applyPublicAnimeRatings([anime, ...related]);
+    const ratedItems = await applyPublicAnimeRatings([anime, ...related, ...franchiseRelatedAnime.map((entry) => entry.anime)]);
     const filtered = filterCatalogForCurrentRequest({ items: ratedItems }).items;
     const visibleById = new Map(filtered.map((item) => [item.id, item]));
     return {
