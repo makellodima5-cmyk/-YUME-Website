@@ -336,7 +336,7 @@ export function AnimeComments({ animeId, language }: Props) {
         if (!active || document.visibilityState !== "visible") return;
         // Quiet threads back off gradually; active discussions return to the
         // normal 30-second cadence. Hidden tabs never keep a polling timer.
-        pollDelay = changed ? 30_000 : Math.min(120_000, pollDelay + 30_000);
+        pollDelay = changed ? 30_000 : Math.min(90_000, pollDelay + 15_000);
         startPolling();
       }, pollDelay);
     };
