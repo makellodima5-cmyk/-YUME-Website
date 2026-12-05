@@ -278,7 +278,7 @@ export function AnimeComments({ animeId, language }: Props) {
     let active = true;
     const poll = async (): Promise<boolean> => {
       let hadUpdates = false;
-      if (!active || pollLock.current || document.visibilityState === "hidden") return;
+      if (!active || pollLock.current || document.visibilityState === "hidden") return false;
       pollLock.current = true;
       const since = lastUpdateAt.current;
       try {
