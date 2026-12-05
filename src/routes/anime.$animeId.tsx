@@ -13,7 +13,7 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { getShikimoriAnimeDetails, getShikimoriAnimeScreenshots, type ShikimoriScreenshot } from "@/data/shikimori";
+import { getShikimoriAnimeDetails, getShikimoriAnimeRelations, getShikimoriAnimeScreenshots, type ShikimoriScreenshot } from "@/data/shikimori";
 import { Header, type View } from "@/components/yume/Header";
 import {
   CATALOG_RETURN_STORAGE_KEY,
@@ -126,7 +126,7 @@ function AnimeDetailPage() {
   const { language, t } = useYumePreferences();
   const { animeId } = Route.useParams();
   const navigate = useNavigate();
-  const { anime, relatedAnime, franchiseRelatedAnime = [], apiError, ratingEnabled } = Route.useLoaderData();
+  const { anime, relatedAnime, apiError, ratingEnabled } = Route.useLoaderData();
   const playerSectionRef = useRef<HTMLElement | null>(null);
   const autoScrollToPlayerRef = useRef(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -139,6 +139,7 @@ function AnimeDetailPage() {
   const [episodeSubscribedVoiceover, setEpisodeSubscribedVoiceover] = useState("");
   const [watchMode, setWatchMode] = useState<"trailer" | "episodes">("trailer");
   const [screenshots, setScreenshots] = useState<ShikimoriScreenshot[]>([]);
+  const [franchiseRelatedAnime, setFranchiseRelatedAnime] = useState<Array<{ anime: NonNullable<typeof anime>; relation: string }>>([]);
   const [activeScreenshotIndex, setActiveScreenshotIndex] = useState<number | null>(null);
   const [posterOpen, setPosterOpen] = useState(false);
   const screenshotTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -148,6 +149,16 @@ function AnimeDetailPage() {
   useEffect(() => {
     if (anime) document.title = displayAnimeTitle(anime, language) + (language === "en" ? " — watch anime | Yubera" : " — смотреть аниме | Yubera");
   }, [anime, language]);
+
+  useEffect(() => {
+    if (!anime) { setFranchiseRelatedAnime([]); return; }
+    let cancelled = false;
+    setFranchiseRelatedAnime([]);
+    getShikimoriAnimeRelations({ data: { animeId: anime.id } })
+      .then((result) => { if (!cancelled) setFranchiseRelatedAnime(result.items); })
+      .catch(() => { if (!cancelled) setFranchiseRelatedAnime([]); });
+    return () => { cancelled = true; };
+  }, [anime?.id]);
 
   useEffect(() => {
     if (!anime || (anime.catalogSource === "kodik" && !anime.shikimoriId)) {
