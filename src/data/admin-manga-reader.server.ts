@@ -8,6 +8,65 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 type Environment = Record<string, unknown> & { KODIK_RATE_LIMITER?: unknown; YUME_AUTH_SESSION_SECRET?: string };
 type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
 type Chapter = { id: string; label: string; number: string; volume: string | null; branchId?: string; pages?: number; publishedAt?: string | null };
+
+// Provider feeds are shared public metadata. Keep a bounded isolate-local cache and
+// coalesce concurrent misses so a burst of readers does not fan out to the providers.
+const CHAPTER_CACHE_TTL_MS = 10 * 60 * 1000;
+const CHAPTER_STALE_MAX_MS = 6 * 60 * 60 * 1000;
+const PAGE_LIST_CACHE_TTL_MS = 10 * 60 * 1000;
+const chapterCache = new Map<string, { value: Chapter[]; fetchedAt: number }>();
+const chapterLoads = new Map<string, Promise<Chapter[]>>();
+const pageListCache = new Map<string, { value: string[]; fetchedAt: number }>();
+const pageListLoads = new Map<string, Promise<string[]>>();
+
+function cacheKey(item: MangaImportRecord, suffix: string): string {
+  return [item.id, item.sourceUpdatedAt ?? item.importedAt ?? "", suffix].join(":");
+}
+function trimCache<T>(cache: Map<string, T>, maxEntries = 100): void {
+  while (cache.size > maxEntries) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
+async function cachedChaptersFor(item: MangaImportRecord): Promise<Chapter[]> {
+  const key = cacheKey(item, "chapters");
+  const cached = chapterCache.get(key);
+  const now = Date.now();
+  if (cached && now - cached.fetchedAt < CHAPTER_CACHE_TTL_MS) return cached.value;
+  const existing = chapterLoads.get(key);
+  if (existing) return existing;
+  const load = chaptersFor(item).then(value => {
+    chapterCache.set(key, { value, fetchedAt: Date.now() });
+    trimCache(chapterCache);
+    return value;
+  }).catch(error => {
+    const fallback = chapterCache.get(key);
+    if (fallback && Date.now() - fallback.fetchedAt <= CHAPTER_STALE_MAX_MS) return fallback.value;
+    throw error;
+  }).finally(() => chapterLoads.delete(key));
+  chapterLoads.set(key, load);
+  return load;
+}
+async function cachedPagesFor(item: MangaImportRecord, chapterId: string): Promise<string[]> {
+  const key = cacheKey(item, "pages:" + chapterId);
+  const cached = pageListCache.get(key);
+  const now = Date.now();
+  if (cached && now - cached.fetchedAt < PAGE_LIST_CACHE_TTL_MS) return cached.value;
+  const existing = pageListLoads.get(key);
+  if (existing) return existing;
+  const load = pagesFor(item, chapterId).then(value => {
+    pageListCache.set(key, { value, fetchedAt: Date.now() });
+    trimCache(pageListCache);
+    return value;
+  }).catch(error => {
+    const fallback = pageListCache.get(key);
+    if (fallback && Date.now() - fallback.fetchedAt <= CHAPTER_STALE_MAX_MS) return fallback.value;
+    throw error;
+  }).finally(() => pageListLoads.delete(key));
+  pageListLoads.set(key, load);
+  return load;
+}
 function environment(): Environment {
   try { return cloudflareEnv as unknown as Environment; }
   catch { return ((globalThis as RuntimeGlobal).__YUME_RUNTIME_ENV__ ?? {}) as Environment; }
@@ -429,7 +488,7 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
       const manga = applyMangaManualMetadata(item);
       let chapterCount = item.chapterCount;
       try {
-        const liveChapters = await chaptersFor(item);
+        const liveChapters = await cachedChaptersFor(item);
         if (liveChapters.length > 0) chapterCount = liveChapters.length;
       } catch {
         // Keep the last imported count if the provider's chapter feed is temporarily unavailable.
@@ -444,13 +503,13 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
       return json({ manga: { ...publicMangaRecord(item), chapterCount }, animeMatches });
     }
     if (action === "chapters") {
-      const chapters = await chaptersFor(item);
+      const chapters = await cachedChaptersFor(item);
       return json({ manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
     }
     if (action === "pages") {
       const chapterId = url.searchParams.get("chapterId") ?? "";
       if (chapterId.length < 1 || chapterId.length > 120) return json({ error: "invalid_chapter" }, 400);
-      const pages = await pagesFor(item, chapterId);
+      const pages = await cachedPagesFor(item, chapterId);
       if (!pages.length) return json({ error: "chapter_pages_unavailable" }, 502);
       const signedPages = await Promise.all(pages.map(async source => "/api/manga-reader?action=image&id=" + encodeURIComponent(item.id) + "&source=" + encodeURIComponent(source) + "&sig=" + await signImageSource(source)));
       return json({ pages: signedPages });
