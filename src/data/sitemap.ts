@@ -9,9 +9,14 @@ function xmlEscape(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-export function buildSitemapXml(animeIds: readonly string[]): string {
-  const uniqueIds = Array.from(new Set(animeIds.filter((id) => /^\d+$/.test(id))));
-  const urls = [canonicalUrl("/"), ...uniqueIds.map((id) => canonicalUrl("/anime/" + encodeURIComponent(id)))];
+export function buildSitemapXml(animeIds: readonly string[], mangaIds: readonly string[] = []): string {
+  const uniqueAnimeIds = Array.from(new Set(animeIds.filter((id) => /^\\d+$/.test(id))));
+  const uniqueMangaIds = Array.from(new Set(mangaIds.filter((id) => /^(mangalib|remanga|comick|mangadex):[A-Za-z0-9_-]{1,100}$/.test(id))));
+  const urls = [
+    canonicalUrl("/"),
+    ...uniqueAnimeIds.map((id) => canonicalUrl("/anime/" + encodeURIComponent(id))),
+    ...uniqueMangaIds.map((id) => canonicalUrl("/manga/" + encodeURIComponent(id))),
+  ];
   const entries = urls.map((url) => "  <url><loc>" + xmlEscape(url) + "</loc></url>").join("\n");
 
   return [
