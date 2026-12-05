@@ -20,7 +20,7 @@ export const Route = createFileRoute("/manga/$mangaId")({
   staleTime: 60_000,
   loader: ({ params }) => getMangaSeoData({ data: { mangaId: params.mangaId } }),
   head: ({ loaderData }) => {
-    const manga = loaderData ?? null;
+    const manga = loaderData?.manga ?? null;
     const title = manga ? manga.title + " — читать мангу онлайн | Yubera" : "Манга не найдена | Yubera";
     const description = sanitizeMetaDescription(manga?.description, manga ? "Читай мангу " + manga.title + " на Yubera." : "Манга не найдена в каталоге Yubera.");
     const image = absoluteImageUrl(manga?.coverUrl);
@@ -51,13 +51,15 @@ function MangaDetailPage() {
   const { mangaId } = Route.useParams();
   const navigate = useNavigate();
   const id = useMemo(() => { try { return decodeURIComponent(mangaId); } catch { return ""; } }, [mangaId]);
+  const loaderData = Route.useLoaderData();
+  const initialManga = loaderData?.manga as MangaRecord | null | undefined;
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [progress, setProgress] = useState<Progress>(null);
-  const [item, setItem] = useState<MangaRecord | null>(null);
-  const [related, setRelated] = useState<MangaRecord[]>([]);
-  const [animeMatches, setAnimeMatches] = useState<Anime[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [item, setItem] = useState<MangaRecord | null>(initialManga ?? null);
+  const [related, setRelated] = useState<MangaRecord[]>((loaderData?.relatedManga ?? []) as MangaRecord[]);
+  const [animeMatches, setAnimeMatches] = useState<Anime[]>(loaderData?.animeMatches ?? []);
+  const [loading, setLoading] = useState(!initialManga);
+  const [error, setError] = useState(initialManga ? "" : "manga_not_found");
 
   const backToPreviousPage = useMemo(() => () => {
     if (window.history.length > 1) {
@@ -79,18 +81,13 @@ function MangaDetailPage() {
   }, [id]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true); setError("");
-    fetch("/api/manga-reader?action=info&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store", signal: controller.signal })
-      .then(async response => {
-        const data = await response.json() as { manga?: MangaRecord; animeMatches?: Anime[]; relatedManga?: MangaRecord[]; error?: string };
-        if (!response.ok) throw new Error(data.error ?? "manga_unavailable");
-        if (!controller.signal.aborted) { setItem(data.manga ?? null); setAnimeMatches(Array.isArray(data.animeMatches) ? data.animeMatches : []); setRelated(Array.isArray(data.relatedManga) ? data.relatedManga : []); }
-      })
-      .catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "manga_unavailable"); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [id]);
+    const manga = loaderData?.manga as MangaRecord | null | undefined;
+    setItem(manga ?? null);
+    setRelated((loaderData?.relatedManga ?? []) as MangaRecord[]);
+    setAnimeMatches(loaderData?.animeMatches ?? []);
+    setLoading(!manga);
+    setError(manga ? "" : "manga_not_found");
+  }, [loaderData]);
 
   const title = typeof item?.title === "string" ? item.title : "";
   const genres = Array.isArray(item?.genres) ? item.genres.filter((value): value is string => typeof value === "string" && Boolean(value.trim())) : [];
