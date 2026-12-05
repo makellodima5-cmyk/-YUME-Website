@@ -5,7 +5,7 @@ import { retryAfterMilliseconds } from "@/data/retry-after";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
 import { isTelegramAdminIdAllowed } from "@/lib/admin-access";
-import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuShikimoriId, normalizeKitsuBannerCatalogIds, type KitsuMappingPayload } from "@/data/kitsu-banners";
+import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuBannerQuality, getKitsuShikimoriId, normalizeKitsuBannerCatalogIds, type KitsuMappingPayload } from "@/data/kitsu-banners";
 
 type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
 type Environment = Record<string, unknown> & { TELEGRAM_ADMIN_ID?: string; YUME_AUTH_SESSION_SECRET?: string; YUME_ADMIN_PASSWORD?: string; YUME_DB?: D1Database; KODIK_API_TOKEN?: string; KODIK_RATE_LIMITER?: unknown };
@@ -636,7 +636,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       const quality = stats(state.items);
       const qualityFilterRaw=query.get("qualityFilter");
       const qualityFilter=["year","poster","description","banner"].includes(qualityFilterRaw??"")?qualityFilterRaw!:"all";
-      const qualityItems=state.items.map(item=>({id:item.id,title:item.title,year:item.year,missingYear:!item.year,missingPoster:!item.posterUrl,missingDescription:!item.description,missingBanner:!item.bannerUrl||item.bannerUrl===item.posterUrl}));
+      const qualityItems=state.items.map(item=>{const artwork=getKitsuBannerQuality(item);return {id:item.id,title:item.title,year:item.year,missingYear:!item.year,missingPoster:artwork.missingPoster,missingDescription:!item.description,missingBanner:artwork.missingBanner};});
       const missingYear=qualityItems.filter(item=>item.missingYear).length,missingPoster=qualityItems.filter(item=>item.missingPoster).length,missingDescription=qualityItems.filter(item=>item.missingDescription).length,missingBanner=qualityItems.filter(item=>item.missingBanner).length;
       const incompleteItems=qualityItems.filter(item=>item.missingYear||item.missingPoster||item.missingDescription||item.missingBanner);
       const filteredQuality=qualityFilter==="banner"?qualityItems.filter(item=>item.missingBanner):qualityFilter==="year"?qualityItems.filter(item=>item.missingYear):qualityFilter==="poster"?qualityItems.filter(item=>item.missingPoster):qualityFilter==="description"?qualityItems.filter(item=>item.missingDescription):incompleteItems;
@@ -1022,8 +1022,10 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
             const result=extractKitsuBanner(await response.json() as KitsuMappingPayload,target.shikimoriId);
             if(!result){notFound++;continue;}
             const currentItem=latestById.get(target.item.id);if(!currentItem){notFound++;continue;}
-            if(currentItem.bannerUrl===result.bannerUrl){unchanged++;continue;}
-            updates.push({...currentItem,bannerUrl:result.bannerUrl});fetched++;
+            if(currentItem.bannerUrl===result.bannerUrl && currentItem.bannerSource==="kitsu"){unchanged++;continue;}
+            // Kitsu's horizontal cover is the canonical wide banner. Keep the
+            // portrait poster untouched and mark the banner's provenance.
+            updates.push({...currentItem,bannerUrl:result.bannerUrl,bannerSource:"kitsu"});fetched++;
           }catch{errors++;}
         }
       });

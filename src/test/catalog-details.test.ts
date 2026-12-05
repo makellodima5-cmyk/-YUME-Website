@@ -48,6 +48,25 @@ describe("live anime detail merge", () => {
     });
   });
 
+  it("always preserves a stored Kitsu wide banner over refreshed generic artwork", () => {
+    const stored = { ...ANIME[0]!, bannerUrl: "https://media.kitsu.io/anime/cover_images/42/original.jpg", bannerSource: "kitsu" as const };
+    const live = { ...ANIME[0]!, bannerUrl: "https://cdn.example/live-opengraph.jpg", posterUrl: "https://cdn.example/live-poster.jpg" };
+    expect(mergeLiveAnimeDetails(stored, live)).toMatchObject({
+      bannerUrl: "https://media.kitsu.io/anime/cover_images/42/original.jpg",
+      bannerSource: "kitsu",
+      posterUrl: stored.posterUrl,
+    });
+  });
+
+  it("prefers a live Kitsu wide banner over a stored generic banner", () => {
+    const stored = { ...ANIME[0]!, bannerUrl: "https://cdn.example/old-opengraph.jpg" };
+    const live = { ...ANIME[0]!, bannerUrl: "https://media.kitsu.io/anime/cover_images/43/original.jpg" };
+    expect(mergeLiveAnimeDetails(stored, live)).toMatchObject({
+      bannerUrl: "https://media.kitsu.io/anime/cover_images/43/original.jpg",
+      bannerSource: "kitsu",
+    });
+  });
+
   it("uses live artwork and rating only when the stored values are missing", () => {
     const stored = { ...ANIME[0]!, posterUrl: undefined, rating: null };
     const live = { ...ANIME[0]!, posterUrl: "https://cdn.example/live.jpg", rating: 8.2 };
