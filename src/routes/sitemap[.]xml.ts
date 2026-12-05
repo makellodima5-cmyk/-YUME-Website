@@ -1,20 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getShikimoriCatalog } from "@/data/shikimori";
 import { buildSitemapXml } from "@/data/sitemap";
+import { readMangaCatalogState } from "@/data/manga-catalog.server";
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        let animeIds: string[] = [];
-        try {
-          const catalog = await getShikimoriCatalog({ data: {} });
-          animeIds = catalog.items.map((anime) => anime.id);
-        } catch {
-          // Always keep a valid sitemap containing the homepage if the catalogue source is unavailable.
-        }
+        const [animeResult, mangaResult] = await Promise.allSettled([
+          getShikimoriCatalog({ data: {} }),
+          readMangaCatalogState(),
+        ]);
+        const animeIds = animeResult.status === "fulfilled"
+          ? animeResult.value.items.map((anime) => anime.id)
+          : [];
+        const mangaIds = mangaResult.status === "fulfilled"
+          ? mangaResult.value.items.map((manga) => manga.id)
+          : [];
 
-        return new Response(buildSitemapXml(animeIds), {
+        return new Response(buildSitemapXml(animeIds, mangaIds), {
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
             "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
