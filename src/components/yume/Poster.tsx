@@ -24,9 +24,11 @@ export function PosterArt({ anime, className = "", showAgeRating = true, ageRati
           "))",
       }}
     >
-      <span className="absolute inset-0 flex select-none items-center justify-center font-display text-6xl font-bold text-foreground/25">
-        {anime.glyph}
-      </span>
+      {!anime.posterUrl && (
+        <span className="absolute inset-0 flex select-none items-center justify-center font-display text-6xl font-bold text-foreground/25">
+          {anime.glyph}
+        </span>
+      )}
       {anime.posterUrl && (
         <img
           src={toSameOriginShikimoriImage(anime.posterUrl)}

@@ -321,16 +321,16 @@ function Index() {
 
 
   useEffect(() => {
-    if (catalogMode === "full" || view === "catalog" || (view === "collections" && Boolean(urlCollection))) {
-      setCatalogAnime(loadedAnime);
-      catalogAnimeRef.current = loadedAnime;
-    }
-    if (catalogMode === "full") {
-      setPopularAnime(initialPopularAnime);
-      setSectionFeeds(initialSectionFeeds);
-      setCatalogProgress(initialCatalogProgress);
-    }
-  }, [loadedAnime, initialPopularAnime, initialSectionFeeds, initialCatalogProgress, view, catalogMode, urlCollection]);
+    // Only a full catalogue loader result is authoritative. Personal sections
+    // deliberately return an empty paged payload; adopting it during a section
+    // transition used to erase the retained catalogue for one render.
+    if (catalogMode !== "full") return;
+    setCatalogAnime(loadedAnime);
+    catalogAnimeRef.current = loadedAnime;
+    setPopularAnime(initialPopularAnime);
+    setSectionFeeds(initialSectionFeeds);
+    setCatalogProgress(initialCatalogProgress);
+  }, [loadedAnime, initialPopularAnime, initialSectionFeeds, initialCatalogProgress, catalogMode]);
   useEffect(() => { catalogAnimeRef.current = catalogAnime; }, [catalogAnime]);
 
   const [catalogLoadState, setCatalogLoadState] = useState<"idle" | "loading" | "loaded" | "error">("idle");
@@ -1572,15 +1572,21 @@ function Index() {
     (view === "home" && (Boolean(submittedQuery.trim()) || activeFilterCount > 0 || filtersOpen));
   // Searches and filters operate on the dataset returned from D1.
   // Do not poll Shikimori or trigger imports during normal user navigation.
+  const hasCatalogSnapshot = catalogMode === "full" || catalogAnime.length > 0;
+  const catalogDataPending = (view === "catalog" || needsFullCatalog) && !hasCatalogSnapshot && catalogLoadState !== "error";
   useEffect(() => {
-    if (view === "catalog") {
-      setCatalogLoadState(apiError ? "error" : "loaded");
+    if (view !== "catalog" && !needsFullCatalog) return;
+    if (apiError) {
+      setCatalogLoadState("error");
       setCatalogLoadError(apiError);
-      return;
+    } else if (hasCatalogSnapshot) {
+      setCatalogLoadState("loaded");
+      setCatalogLoadError(null);
+    } else {
+      setCatalogLoadState("loading");
+      setCatalogLoadError(null);
     }
-    setCatalogLoadState(apiError ? "error" : "loaded");
-    setCatalogLoadError(apiError);
-  }, [apiError, view]);
+  }, [apiError, view, needsFullCatalog, hasCatalogSnapshot]);
 
   const writeCatalogUrl = (overrides: { q?: string; page?: number; sort?: string; genres?: string; status?: string; from?: number; to?: number; rating?: number; kind?: string; age?: string } = {}) => {
     const has = (key: keyof typeof overrides) => Object.prototype.hasOwnProperty.call(overrides, key);
@@ -1778,10 +1784,10 @@ function Index() {
       ) : searching ? (
         <main id="main-content" className="yubera-with-bottom-nav yubera-home-search-results px-3 pb-8 pt-0 sm:px-4 md:px-6 lg:px-8">
           <div className="mb-6 flex items-center justify-between">
-            <h1 className="text-xl font-semibold">{submittedQuery ? `${t("catalog.results")}: «${submittedQuery}»` : t("catalog.filterResults")} <span className="text-muted-foreground">· {needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error" ? "…" : catalogResults.length}</span></h1>
+            <h1 className="text-xl font-semibold">{submittedQuery ? `${t("catalog.results")}: «${submittedQuery}»` : t("catalog.filterResults")} <span className="text-muted-foreground">· {catalogDataPending ? "…" : catalogResults.length}</span></h1>
             <button onClick={() => { setQuery(""); setSubmittedQuery(""); setDraftFilters(EMPTY_CATALOG_FILTERS); setActiveFilters(EMPTY_CATALOG_FILTERS); setFiltersOpen(false); setCatalogPage(1); }} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><X className="h-4 w-4" />{t("catalog.reset")}</button>
           </div>
-          {needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error" ? (
+          {catalogDataPending ? (
             <CatalogSkeleton count={8} />
           ) : (
             <>
@@ -1953,7 +1959,7 @@ function Index() {
       ) : view === "popular" ? (
         <main id="main-content" className="yubera-with-bottom-nav mx-auto w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
           <SectionBanner title={t("home.popular")} />
-          {needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error" ? (
+          {catalogDataPending ? (
             <CatalogSkeleton count={12} />
           ) : (
             <>
@@ -1972,7 +1978,7 @@ function Index() {
       ) : view === "new-releases" ? (
         <main id="main-content" className="yubera-with-bottom-nav mx-auto w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
           <SectionBanner title={t("home.newReleases")} subtitle={t("home.newReleasesDescription")} />
-          {needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error" ? (
+          {catalogDataPending ? (
             <CatalogSkeleton count={12} />
           ) : (
             <>
@@ -1991,7 +1997,7 @@ function Index() {
       ) : view === "announcements" ? (
         <main id="main-content" className="yubera-with-bottom-nav mx-auto w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
           <SectionBanner title={t("home.announcements")} subtitle={t("home.announcementsDescription")} />
-          {needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error" ? (
+          {catalogDataPending ? (
             <CatalogSkeleton count={12} />
           ) : (
             <>
@@ -2010,7 +2016,7 @@ function Index() {
       ) : view === "airing" ? (
         <main id="main-content" className="yubera-with-bottom-nav mx-auto w-full max-w-[1600px] px-3 pb-8 pt-[78px] sm:px-4 md:px-6 lg:px-8">
           <SectionBanner title={t("home.airing")} subtitle={t("home.airingDescription")} />
-          {needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error" ? (
+          {catalogDataPending ? (
             <CatalogSkeleton count={12} />
           ) : (
             <>
@@ -2052,21 +2058,21 @@ function Index() {
           <div data-filter-anchor className="relative z-30 mt-5 max-w-xl">
             <form onSubmit={(event) => { event.preventDefault(); submitCatalogSearch(); }} role="search" className="flex h-11 items-center rounded-xl border border-white/10 bg-card shadow-lg shadow-black/10 backdrop-blur-xl focus-within:border-primary/60">
               <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground" />
-              <input ref={catalogSearchInputRef} value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} placeholder={t("search.placeholder")} aria-label={t("catalog.search")} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground" />
+              <input ref={catalogSearchInputRef} value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} disabled={catalogDataPending} placeholder={t("search.placeholder")} aria-label={t("catalog.search")} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground" />
               {catalogQuery && <button type="button" aria-label={t("search.clear")} onClick={() => { setCatalogQuery(""); setCatalogPage(1); catalogSearchInputRef.current?.blur(); writeCatalogUrl({ q: undefined, page: 1 }); }} className="rounded-full p-1.5 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
-              <button type="button" disabled={needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error"} onClick={() => { setDraftFilters({ ...activeFilters, genres: [...activeFilters.genres] }); setFiltersOpen((open) => !open); }} aria-label={t("filters.open")} aria-expanded={filtersOpen} data-filter-trigger className={`relative mr-1.5 flex h-8 w-9 shrink-0 items-center justify-center rounded-lg transition ${filtersOpen || activeFilterCount ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+              <button type="button" disabled={catalogDataPending} onClick={() => { setDraftFilters({ ...activeFilters, genres: [...activeFilters.genres] }); setFiltersOpen((open) => !open); }} aria-label={t("filters.open")} aria-expanded={filtersOpen} data-filter-trigger className={`relative mr-1.5 flex h-8 w-9 shrink-0 items-center justify-center rounded-lg transition ${filtersOpen || activeFilterCount ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
                 <SlidersHorizontal className="h-4 w-4" />
                 {activeFilterCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-neon px-1 text-[10px] font-bold text-primary-foreground">{activeFilterCount}</span>}
               </button>
             </form>
             <p className="mt-2 px-1 text-xs text-muted-foreground" role="status" aria-live="polite" aria-atomic="true">
-              {(catalogMode !== "full" && catalogMode !== "paged") || (needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error")
+              {catalogDataPending
                 ? (language === "ru" ? "Загружаем каталог…" : "Loading catalogue…")
                 : language === "ru"
                   ? <>Найдено тайтлов: <span className="font-semibold tabular-nums text-foreground">{catalogResults.length.toLocaleString("ru-RU")}</span></>
                   : <>Titles found: <span className="font-semibold tabular-nums text-foreground">{catalogResults.length.toLocaleString("en-US")}</span></>}
             </p>
-            <CatalogFilters open={filtersOpen && (!needsFullCatalog || catalogLoadState === "loaded" || catalogLoadState === "error")} draft={draftFilters} setDraft={setDraftFilters} onApply={applyCatalogFilters} onReset={resetCatalogFilters} onClose={() => setFiltersOpen(false)} genres={availableGenres} statuses={availableStatuses} types={availableTypes} ageRatings={availableAgeRatings} yearMin={catalogYearRange.min} yearMax={catalogYearRange.max} />
+            <CatalogFilters open={filtersOpen && !catalogDataPending} draft={draftFilters} setDraft={setDraftFilters} onApply={applyCatalogFilters} onReset={resetCatalogFilters} onClose={() => setFiltersOpen(false)} genres={availableGenres} statuses={availableStatuses} types={availableTypes} ageRatings={availableAgeRatings} yearMin={catalogYearRange.min} yearMax={catalogYearRange.max} />
           </div>
           <div className="mb-5 mt-7 flex flex-wrap items-center justify-end gap-3">
             <label className="flex h-9 items-center gap-2 rounded-lg border border-border bg-secondary/80 px-3 text-sm">
@@ -2078,7 +2084,7 @@ function Index() {
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
             </label>
           </div>
-          {(catalogMode !== "full" && catalogMode !== "paged") || (needsFullCatalog && catalogLoadState !== "loaded" && catalogLoadState !== "error") ? (
+          {(catalogMode !== "full" && catalogMode !== "paged") || (catalogDataPending) ? (
             <CatalogSkeleton count={12} />
           ) : (
             <>

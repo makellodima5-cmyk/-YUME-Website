@@ -1,3 +1,9 @@
+## 0.3.135
+- Prevent personal-section loader payloads from replacing the retained full anime catalogue during navigation.
+- Keep catalogue loading pending until a full catalogue snapshot is available; show a retained snapshot immediately when present.
+- Remove the global route-enter opacity/translate animation that caused a brief visual flash on pathname changes.
+- Hide the large poster glyph placeholder whenever a real poster URL exists, avoiding a distracting glyph-to-poster swap while lazy images decode.
+
 ## 0.3.134
 - Defer profile avatar frames, XP level emblems, and support-status badges with native lazy loading.
 - Decode decorative profile artwork asynchronously and mark it low priority so manga covers, reader pages, and other primary content keep network priority.
