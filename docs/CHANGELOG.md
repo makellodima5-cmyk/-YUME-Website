@@ -4,7 +4,7 @@
 - Cache manga chapter and page manifests per Worker isolate, coalesce concurrent provider requests, and use bounded stale fallback during temporary provider failures.
 - Route public manga catalogue reads through the private R2 Reader, with a bounded isolate cache and coordinator fallback; return related manga in the existing detail response to remove a duplicate full-catalog request.
 - Back off comment polling during quiet discussions, stop polling while tabs are hidden, and catch up when users return.
-- Add canonical, descriptive metadata for public manga pages and include manga detail URLs in the workers.dev sitemap.
+- Render manga detail data and SEO metadata from one server-side loader, remove duplicate client catalogue/detail reads, and include public manga URLs in the workers.dev sitemap.
 
 ## 0.3.136
 - Add a dedicated anime detail-page Related shelf using Shikimori's explicit anime relationship labels and IDs; only entries already present in the Yubera catalogue are shown.
