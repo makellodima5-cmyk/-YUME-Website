@@ -5,6 +5,7 @@ import { retryAfterMilliseconds } from "@/data/retry-after";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
 import { isTelegramAdminIdAllowed } from "@/lib/admin-access";
+import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuShikimoriId, type KitsuMappingPayload } from "@/data/kitsu-banners";
 
 type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
 type Environment = Record<string, unknown> & { TELEGRAM_ADMIN_ID?: string; YUME_AUTH_SESSION_SECRET?: string; YUME_ADMIN_PASSWORD?: string; YUME_DB?: D1Database; KODIK_API_TOKEN?: string; KODIK_RATE_LIMITER?: unknown };
@@ -633,16 +634,22 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
         return { posterCandidates, posterRefresh };
       })() : {};
       const quality = stats(state.items);
-      const qualityOffset=Math.max(0,Math.min(state.items.length,Number(query.get("qualityOffset")??0)||0));
-      const qualityItems=state.items.map((item)=>({id:item.id,title:item.title,year:item.year,missingYear:!item.year,missingPoster:!item.posterUrl,missingDescription:!item.description})).filter((item)=>item.missingYear||item.missingPoster||item.missingDescription);
-      const qualitySummary={total:state.items.length,incomplete:qualityItems.length,missingYear:qualityItems.filter(item=>item.missingYear).length,missingPoster:qualityItems.filter(item=>item.missingPoster).length,missingDescription:qualityItems.filter(item=>item.missingDescription).length};
+      const qualityFilterRaw=query.get("qualityFilter");
+      const qualityFilter=["year","poster","description","banner"].includes(qualityFilterRaw??"")?qualityFilterRaw!:"all";
+      const qualityItems=state.items.map(item=>({id:item.id,title:item.title,year:item.year,missingYear:!item.year,missingPoster:!item.posterUrl,missingDescription:!item.description,missingBanner:!item.bannerUrl||item.bannerUrl===item.posterUrl}));
+      const missingYear=qualityItems.filter(item=>item.missingYear).length,missingPoster=qualityItems.filter(item=>item.missingPoster).length,missingDescription=qualityItems.filter(item=>item.missingDescription).length,missingBanner=qualityItems.filter(item=>item.missingBanner).length;
+      const incompleteItems=qualityItems.filter(item=>item.missingYear||item.missingPoster||item.missingDescription||item.missingBanner);
+      const filteredQuality=qualityFilter==="banner"?qualityItems.filter(item=>item.missingBanner):qualityFilter==="year"?qualityItems.filter(item=>item.missingYear):qualityFilter==="poster"?qualityItems.filter(item=>item.missingPoster):qualityFilter==="description"?qualityItems.filter(item=>item.missingDescription):incompleteItems;
+      const qualitySummary={total:state.items.length,incomplete:incompleteItems.length,missingYear,missingPoster,missingDescription,missingBanner};
+      const qualityOffset=Math.max(0,Math.min(filteredQuality.length,Number(query.get("qualityOffset")??0)||0));
+      const qualityPageSize=100;
       const screenshotFailures=Object.keys(state.metadata).filter((key)=>key.startsWith("screenshot_last_error:")&&Boolean(state.metadata[key])).length;
       const screenshotRetries=Object.keys(state.metadata).filter((key)=>key.startsWith("screenshot_attempts:")&&Number(state.metadata[key])>0&&Number(state.metadata[key])<3).length;
       const metadataCursor=Math.max(0,Number(state.metadata.metadata_refresh_cursor??0)||0);
       const metadataRefresh={autoEnabled:false,phase:state.metadata.metadata_refresh_state??"metadata",metadataOffset:metadataCursor,screenshotOffset:metadataCursor,total:state.items.length,screenshotFailures,screenshotRetries,done:metadataCursor>=state.items.length,stats:{total:state.items.length,screenshotFailed:screenshotFailures,screenshotRetry:screenshotRetries}};
       let auditLog:Array<{id:number;action:string;status:string;details:Record<string,unknown>;created_at:string}>=[];
       try{const parsed=JSON.parse(state.metadata.admin_audit_log??"[]");if(Array.isArray(parsed))auditLog=parsed;}catch{/* Ignore malformed optional audit projection. */}
-      return json({isAdmin:true,...current,...quality,catalogTotal:state.items.length,catalogWithTrailer:quality.hasTrailer,revision:state.revision,quality:qualityItems.slice(qualityOffset,qualityOffset+50),qualitySummary,qualityOffset,qualityHasMore:qualityOffset+50<qualityItems.length,...posterRefreshData,auditLog,metadataRefresh,maintenance:{ok:true,catalogRecords:state.items.length,checkedAt:new Date().toISOString()}});
+      return json({isAdmin:true,...current,...quality,catalogTotal:state.items.length,catalogWithTrailer:quality.hasTrailer,revision:state.revision,quality:filteredQuality.slice(qualityOffset,qualityOffset+qualityPageSize),qualitySummary,qualityFilter,qualityOffset,qualityHasMore:qualityOffset+qualityPageSize<filteredQuality.length,...posterRefreshData,auditLog,metadataRefresh,maintenance:{ok:true,catalogRecords:state.items.length,checkedAt:new Date().toISOString()}});
     }
 
     let body: Record<string,unknown>;
@@ -998,6 +1005,32 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       for (let offset=0;offset<updates.length;offset+=100) await submitCatalogMutation({type:"upsert",items:updates.slice(offset,offset+100)});
       await audit(db,"catalog.poster.refresh","success",{source,requested:targets.length,refreshed:updates.length,unchanged,notFound},actor);
       return json({isAdmin:true,requested:targets.length,refreshed:updates.length,unchanged,notFound,message:"Обновление постеров завершено."});
+    }
+    if (action === "fetch_banners") {
+      const ids=normalizeAdminCatalogIds(body.ids).slice(0,100);
+      if(!ids.length)return json({error:"no_valid_ids"},400);
+      const selected=ids.map(id=>state.items.find(item=>item.id===id)).filter((item):item is Anime=>Boolean(item));
+      const targets=selected.flatMap(item=>{const shikimoriId=getKitsuShikimoriId(item);return shikimoriId?[{item,shikimoriId}]:[];});
+      const latest=await readAdminCatalogState(true),latestById=new Map(latest.items.map(item=>[item.id,item]));
+      const updates:Anime[]=[];let fetched=0,notFound=0,errors=0,unchanged=0,nextIndex=0;
+      const workers=Array.from({length:Math.min(4,targets.length)},async()=>{
+        while(nextIndex<targets.length){
+          const target=targets[nextIndex++]!;
+          try{
+            const response=await fetch(buildKitsuMappingUrl(target.shikimoriId),{headers:{Accept:"application/vnd.api+json","User-Agent":"Yubera/0.3.129 (anime catalogue banners)"},signal:AbortSignal.timeout(9000)});
+            if(response.status===404){notFound++;continue;} if(!response.ok){errors++;continue;}
+            const result=extractKitsuBanner(await response.json() as KitsuMappingPayload,target.shikimoriId);
+            if(!result){notFound++;continue;}
+            const currentItem=latestById.get(target.item.id);if(!currentItem){notFound++;continue;}
+            if(currentItem.bannerUrl===result.bannerUrl){unchanged++;continue;}
+            updates.push({...currentItem,bannerUrl:result.bannerUrl});fetched++;
+          }catch{errors++;}
+        }
+      });
+      await Promise.all(workers);
+      if(updates.length)await submitCatalogMutation({type:"upsert",items:updates});
+      await audit(db,"catalog.banner.kitsu","success",{requested:ids.length,eligible:targets.length,fetched,notFound,errors,unchanged},actor);
+      return json({isAdmin:true,requested:ids.length,eligible:targets.length,fetched,notFound,errors,unchanged,message:"Kitsu banners processed."});
     }
     if (action === "repair") {
       const ids = normalizeAdminCatalogIds(body.ids);

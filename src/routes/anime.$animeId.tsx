@@ -763,7 +763,8 @@ function AnimeDetailPage() {
         )}
         <div className="mx-auto max-w-[1600px]">
           <section id="overview" className="relative isolate scroll-mt-24" aria-label={displayAnimeTitle(anime, language) + " — " + t("anime.sectionLabel")}>
-            <div className="yubera-anime-overview">
+            {anime.bannerUrl && anime.bannerUrl !== anime.posterUrl && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[-1.5rem] z-0 h-[min(76vw,560px)] overflow-hidden opacity-45 sm:top-[-2rem] sm:h-[min(48vw,620px)]"><img src={anime.bannerUrl} alt="" className="h-full w-full scale-105 object-cover object-center blur-[1.5px]" referrerPolicy="no-referrer" /><div className="absolute inset-0 bg-gradient-to-b from-background/10 via-background/35 to-background" /><div className="absolute inset-0 bg-gradient-to-r from-background/35 via-transparent to-background/25" /></div>}
+            <div className="yubera-anime-overview relative z-10">
               <div className="yubera-anime-poster">
                 <button
                   ref={posterTriggerRef}
@@ -791,7 +792,7 @@ function AnimeDetailPage() {
                 </button>
               </div>
             </div>
-            <div className="yubera-anime-actions">
+            <div className="yubera-anime-actions relative z-10">
               {favoriteButton}
               {listButton}
               {episodeSubscriptionButton}

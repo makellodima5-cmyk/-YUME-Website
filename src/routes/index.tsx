@@ -398,11 +398,11 @@ function Index() {
   const [metadataRefreshProgress, setMetadataRefreshProgress] = useState({ offset: 0, total: 0, updated: 0, screenshotsSaved: 0, bannersFound: 0, bannersMatched: 0, bannersSaved: 0, bannersAdded: 0, bannerErrors: 0, bannersStored: 0, phase: "metadata", metadataOffset: 0, screenshotOffset: 0, screenshotFailures: 0, screenshotRetries: 0 });
   const [metadataRefreshMessage, setMetadataRefreshMessage] = useState("");
   const [metadataCatalogStats, setMetadataCatalogStats] = useState<MetadataCatalogStats | null>(null);
-  const [catalogQuality, setCatalogQuality] = useState<{id:string;title:string;year:number;missingYear:boolean;missingPoster:boolean;missingDescription:boolean}[]>([]);
+  const [catalogQuality, setCatalogQuality] = useState<{id:string;title:string;year:number;missingYear:boolean;missingPoster:boolean;missingDescription:boolean;missingBanner:boolean}[]>([]);
   const [catalogQualityOffset, setCatalogQualityOffset] = useState(0);
   const [catalogQualityHasMore, setCatalogQualityHasMore] = useState(false);
-  const [catalogQualitySummary, setCatalogQualitySummary] = useState({total:0,incomplete:0,missingYear:0,missingPoster:0,missingDescription:0});
-  const [catalogFilter, setCatalogFilter] = useState<"all"|"year"|"poster"|"description">("all");
+  const [catalogQualitySummary, setCatalogQualitySummary] = useState({total:0,incomplete:0,missingYear:0,missingPoster:0,missingDescription:0,missingBanner:0});
+  const [catalogFilter, setCatalogFilter] = useState<"all"|"year"|"poster"|"description"|"banner">("all");
   const [catalogSelected, setCatalogSelected] = useState<string[]>([]);
   const [catalogQualityBusy, setCatalogQualityBusy] = useState(false);
   const [adminAuditLog, setAdminAuditLog] = useState<{id:number;action:string;status:string;details:Record<string,unknown>;created_at:string}[]>([]);
@@ -884,8 +884,8 @@ function Index() {
     void poll();
     return () => { cancelled = true; if (timer !== undefined) window.clearTimeout(timer); };
   }, [isAdmin, adminPasswordConfirmed, language]);
-  const refreshCatalogQuality = async (offset = catalogQualityOffset) => {
-    const response = await fetch("/api/admin/catalog-import?qualityOffset=" + Math.max(0,offset), {credentials:"same-origin",cache:"no-store"});
+  const refreshCatalogQuality = async (offset = catalogQualityOffset, filter = catalogFilter) => {
+    const response = await fetch("/api/admin/catalog-import?qualityFilter=" + encodeURIComponent(filter) + "&qualityOffset=" + Math.max(0,offset), {credentials:"same-origin",cache:"no-store"});
     const payload = await response.json().catch(() => ({})) as {isAdmin?:boolean;error?:string;quality?:typeof catalogQuality;qualitySummary?:typeof catalogQualitySummary;qualityOffset?:number;qualityHasMore?:boolean;auditLog?:typeof adminAuditLog};
     if (!response.ok || payload.isAdmin !== true) throw new Error(payload.error ?? (language === "ru" ? "Не удалось обновить список." : "Could not refresh catalog."));
     setCatalogQuality(payload.quality ?? []);
@@ -895,7 +895,7 @@ function Index() {
     setAdminAuditLog(payload.auditLog ?? []);
   };
 
-  const runCatalogQualityAction = async (action: "repair" | "delete") => {
+  const runCatalogQualityAction = async (action: "repair" | "delete" | "fetch_banners") => {
     if (!isAdmin || catalogQualityBusy || catalogSelected.length === 0) return;
     const ids = catalogSelected.slice(0,100);
     if (action === "delete" && !window.confirm(language === "ru" ? "Удалить выбранные записи (" + ids.length + ")? Это действие нельзя отменить." : "Delete " + ids.length + " selected records? This cannot be undone.")) return;
@@ -903,12 +903,14 @@ function Index() {
     setAdminImportMessage("");
     try {
       const response = await fetch("/api/admin/catalog-import", {method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,ids})});
-      const payload = await response.json().catch(() => ({})) as {isAdmin?:boolean;error?:string;message?:string;deleted?:number;repaired?:number;notFound?:number;stillIncomplete?:number};
+      const payload = await response.json().catch(() => ({})) as {isAdmin?:boolean;error?:string;message?:string;deleted?:number;repaired?:number;notFound?:number;stillIncomplete?:number;fetched?:number;errors?:number;unchanged?:number};
       if (!response.ok || payload.isAdmin !== true) throw new Error(payload.message ?? payload.error ?? (language === "ru" ? "Операция не выполнена." : "Operation failed."));
       setCatalogSelected([]);
       setAdminImportMessage(action === "delete"
         ? (language === "ru" ? "Удалено записей: " + (payload.deleted ?? 0) + "." : "Records deleted: " + (payload.deleted ?? 0) + ".")
-        : (language === "ru" ? "Обновлено: " + (payload.repaired ?? 0) + "; не найдено в Shikimori: " + (payload.notFound ?? 0) + "; всё ещё неполных по данным источника: " + (payload.stillIncomplete ?? 0) + "." : "Updated: " + (payload.repaired ?? 0) + "; not found on Shikimori: " + (payload.notFound ?? 0) + "; still incomplete at source: " + (payload.stillIncomplete ?? 0) + "."));
+        : action === "fetch_banners"
+          ? (language === "ru" ? "Получено баннеров: " + (payload.fetched ?? 0) + "; без баннера в Kitsu: " + (payload.notFound ?? 0) + "; ошибок: " + (payload.errors ?? 0) + "." : "Banners found: " + (payload.fetched ?? 0) + "; missing in Kitsu: " + (payload.notFound ?? 0) + "; errors: " + (payload.errors ?? 0) + ".")
+          : (language === "ru" ? "Обновлено: " + (payload.repaired ?? 0) + "; не найдено в Shikimori: " + (payload.notFound ?? 0) + "; всё ещё неполных по данным источника: " + (payload.stillIncomplete ?? 0) + "." : "Updated: " + (payload.repaired ?? 0) + "; not found on Shikimori: " + (payload.notFound ?? 0) + "; still incomplete at source: " + (payload.stillIncomplete ?? 0) + "."));
       await refreshCatalogQuality();
     } catch (error) {
       setAdminImportMessage(error instanceof Error ? error.message : (language === "ru" ? "Операция не удалась." : "Operation failed."));
@@ -1008,11 +1010,7 @@ function Index() {
     } finally { setMaintenanceBusy(false); }
   };
 
-  const visibleCatalogQuality = catalogQuality.filter(item =>
-    catalogFilter === "year" ? item.missingYear :
-    catalogFilter === "poster" ? item.missingPoster :
-    catalogFilter === "description" ? item.missingDescription : true
-  );
+  const visibleCatalogQuality = catalogQuality;
   const trailerQueueTotal = (adminStats?.checked ?? 0) + (adminStats?.pending ?? 0);
   const trailerQueueProgress = trailerQueueTotal > 0 ? Math.min(100, (adminStats?.checked ?? 0) / trailerQueueTotal * 100) : 0;
   const adminOperationRunning = adminRunning || adminImportRunning || adminImport.state === "running" || metadataRefreshRunning || metadataAutoBusy || maintenanceBusy || sectionMetadataBusy || catalogQualityBusy || notificationPublishBusy || notificationSearchBusy || adminTitleSearchBusy || Boolean(adminTitleImportBusy) || adminDeleteSearchBusy || Boolean(adminDeleteBusy) || posterRefreshJobStatus === "running";
@@ -2501,15 +2499,16 @@ function Index() {
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                 </summary>
                 <div className="border-t border-border/70 p-3 sm:p-4">
-                  <p className="mb-3 text-xs leading-relaxed text-muted-foreground">{language === "ru" ? "Найди записи без года, постера или описания. Сводка охватывает весь каталог; список разбит на страницы по 500 записей." : "Find records missing year, poster or description. Summary covers the whole catalog; the list is paginated in groups of 500."}</p>
-                  <div className="mb-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-                    <button type="button" onClick={() => setCatalogFilter("all")} className={"rounded-lg border p-2 text-left " + (catalogFilter==="all" ? "border-primary bg-primary/10" : "border-border bg-background/60")}><span className="block text-muted-foreground">{language === "ru" ? "Неполные" : "Incomplete"}</span><strong className="mt-1 block text-base tabular-nums">{catalogQualitySummary.incomplete}</strong></button>
-                    <button type="button" onClick={() => setCatalogFilter("year")} className={"rounded-lg border p-2 text-left " + (catalogFilter==="year" ? "border-primary bg-primary/10" : "border-border bg-background/60")}><span className="block text-muted-foreground">{language === "ru" ? "Без года" : "No year"}</span><strong className="mt-1 block text-base tabular-nums">{catalogQualitySummary.missingYear}</strong></button>
-                    <button type="button" onClick={() => setCatalogFilter("poster")} className={"rounded-lg border p-2 text-left " + (catalogFilter==="poster" ? "border-primary bg-primary/10" : "border-border bg-background/60")}><span className="block text-muted-foreground">{language === "ru" ? "Без постера" : "No poster"}</span><strong className="mt-1 block text-base tabular-nums">{catalogQualitySummary.missingPoster}</strong></button>
-                    <button type="button" onClick={() => setCatalogFilter("description")} className={"rounded-lg border p-2 text-left " + (catalogFilter==="description" ? "border-primary bg-primary/10" : "border-border bg-background/60")}><span className="block text-muted-foreground">{language === "ru" ? "Без описания" : "No description"}</span><strong className="mt-1 block text-base tabular-nums">{catalogQualitySummary.missingDescription}</strong></button>
+                  <p className="mb-3 text-xs leading-relaxed text-muted-foreground">{language === "ru" ? "Проверь записи без года, постера, описания или широкоформатного баннера. Список обновляется по выбранному фильтру, по 100 тайтлов на страницу." : "Find records missing year, poster, description or a wide banner. Results are filtered server-side, 100 titles per page."}</p>
+                  <div className="mb-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+                    <button type="button" onClick={() => {setCatalogFilter("all");setCatalogSelected([]);setCatalogQualityBusy(true);refreshCatalogQuality(0,"all").catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}} className={"rounded-lg border p-2 text-left " + (catalogFilter==="all" ? "border-primary bg-primary/10" : "border-border bg-background/60")}><span className="block text-muted-foreground">{language === "ru" ? "Неполные" : "Incomplete"}</span><strong className="mt-1 block text-base tabular-nums">{catalogQualitySummary.incomplete}</strong></button>
+                    <button type="button" onClick={() => {setCatalogFilter("year");setCatalogSelected([]);setCatalogQualityBusy(true);refreshCatalogQuality(0,"year").catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}}} className={"rounded-lg border p-2 text-left " + (catalogFilter==="year" ? "border-primary bg-primary/10" : "border-border bg-background/60")}><span className="block text-muted-foreground">{language === "ru" ? "Без года" : "No year"}</span><strong className="mt-1 block text-base tabular-nums">{catalogQualitySummary.missingYear}</strong></button>
+                    <button type="button" onClick={() => {setCatalogFilter("poster");setCatalogSelected([]);setCatalogQualityBusy(true);refreshCatalogQuality(0,"poster").catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}}} className={"rounded-lg border p-2 text-left " + (catalogFilter==="poster" ? "border-primary bg-primary/10" : "border-border bg-background/60")}><span className="block text-muted-foreground">{language === "ru" ? "Без постера" : "No poster"}</span><strong className="mt-1 block text-base tabular-nums">{catalogQualitySummary.missingPoster}</strong></button>
+                    <button type="button" onClick={() => {setCatalogFilter("description");setCatalogSelected([]);setCatalogQualityBusy(true);refreshCatalogQuality(0,"description").catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}} className={"rounded-lg border p-2 text-left " + (catalogFilter==="description" ? "border-primary bg-primary/10" : "border-border bg-background/60")}><span className="block text-muted-foreground">{language === "ru" ? "Без описания" : "No description"}</span><strong className="mt-1 block text-base tabular-nums">{catalogQualitySummary.missingDescription}</strong></button>
+                    <button type="button" onClick={() => {setCatalogFilter("banner");setCatalogSelected([]);setCatalogQualityBusy(true);refreshCatalogQuality(0,"banner").catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}} className={"rounded-lg border p-2 text-left " + (catalogFilter==="banner" ? "border-primary bg-primary/10" : "border-border bg-background/60")}><span className="block text-muted-foreground">{language === "ru" ? "Без баннера" : "No banner"}</span><strong className="mt-1 block text-base tabular-nums">{catalogQualitySummary.missingBanner}</strong></button>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" disabled={catalogQualityBusy || catalogSelected.length===0} onClick={() => runCatalogQualityAction("repair")} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">{catalogQualityBusy ? (language==="ru"?"Обработка…":"Working…") : (language==="ru"?"Перезаполнить":"Repair selected")}</button>
+                    <button type="button" disabled={catalogQualityBusy || catalogSelected.length===0} onClick={() => runCatalogQualityAction(catalogFilter==="banner"?"fetch_banners":"repair")} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">{catalogQualityBusy ? (language==="ru"?"Обработка…":"Working…") : (catalogFilter==="banner" ? (language==="ru"?"Получить баннеры":"Fetch banners") : (language==="ru"?"Перезаполнить":"Repair selected"))}</button>
                     <button type="button" disabled={catalogQualityBusy || catalogSelected.length===0} onClick={() => runCatalogQualityAction("delete")} className="rounded-lg border border-destructive/50 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{language==="ru"?"Удалить выбранные":"Delete selected"}</button>
                     <button type="button" disabled={catalogQualityBusy} onClick={() => {setCatalogQualityBusy(true); refreshCatalogQuality().catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}} className="rounded-lg border border-border px-3 py-2 text-xs">{language==="ru"?"Обновить список":"Refresh list"}</button>
                     <button type="button" disabled={catalogQualityBusy || visibleCatalogQuality.length===0 || catalogSelected.length>=100} onClick={() => setCatalogSelected(current => Array.from(new Set([...current,...visibleCatalogQuality.map(item=>item.id)])).slice(0,100))} className="rounded-lg border border-border px-3 py-2 text-xs disabled:opacity-40">{language==="ru"?"Выбрать страницу":"Select page"}</button>
@@ -2517,10 +2516,10 @@ function Index() {
                     <span className="text-xs text-muted-foreground">{language==="ru" ? "Выбрано: " : "Selected: "}{catalogSelected.length}/100</span>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>{language==="ru" ? "Показано " : "Showing "}{catalogQualityOffset+1}-{catalogQualityOffset+catalogQuality.length} / {catalogQualitySummary.incomplete}</span>
+                    <span>{language==="ru" ? "Показано " : "Showing "}{catalogQuality.length===0?0:catalogQualityOffset+1}-{catalogQualityOffset+catalogQuality.length} / {(catalogFilter==="banner"?catalogQualitySummary.missingBanner:catalogFilter==="year"?catalogQualitySummary.missingYear:catalogFilter==="poster"?catalogQualitySummary.missingPoster:catalogFilter==="description"?catalogQualitySummary.missingDescription:catalogQualitySummary.incomplete)}</span>
                     <div className="flex gap-2">
-                      <button type="button" disabled={catalogQualityBusy || catalogQualityOffset===0} onClick={() => {setCatalogQualityBusy(true);refreshCatalogQuality(Math.max(0,catalogQualityOffset-500)).catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}} className="rounded-lg border border-border px-2.5 py-1.5 disabled:opacity-40">{language==="ru"?"Назад":"Previous"}</button>
-                      <button type="button" disabled={catalogQualityBusy || !catalogQualityHasMore} onClick={() => {setCatalogQualityBusy(true);refreshCatalogQuality(catalogQualityOffset+500).catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}} className="rounded-lg border border-border px-2.5 py-1.5 disabled:opacity-40">{language==="ru"?"Далее":"Next"}</button>
+                      <button type="button" disabled={catalogQualityBusy || catalogQualityOffset===0} onClick={() => {setCatalogQualityBusy(true);refreshCatalogQuality(Math.max(0,catalogQualityOffset-100)).catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}} className="rounded-lg border border-border px-2.5 py-1.5 disabled:opacity-40">{language==="ru"?"Назад":"Previous"}</button>
+                      <button type="button" disabled={catalogQualityBusy || !catalogQualityHasMore} onClick={() => {setCatalogQualityBusy(true);refreshCatalogQuality(catalogQualityOffset+100).catch(error=>setAdminImportMessage(error instanceof Error?error.message:"Refresh failed")).finally(()=>setCatalogQualityBusy(false));}} className="rounded-lg border border-border px-2.5 py-1.5 disabled:opacity-40">{language==="ru"?"Далее":"Next"}</button>
                     </div>
                   </div>
                   <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">

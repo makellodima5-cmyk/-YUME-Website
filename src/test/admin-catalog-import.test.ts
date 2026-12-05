@@ -1,3 +1,4 @@
+import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuShikimoriId, isSafeKitsuBannerUrl } from "@/data/kitsu-banners";
 import { describe, expect, it } from "vitest";
 import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus, shouldRetryAdminCatalogImport, nextAdminCatalogImportConsecutiveErrors } from "@/data/admin-catalog-import.server";
 
@@ -394,5 +395,22 @@ describe("high-resolution Shikimori poster selection", () => {
   it("limits poster refresh selections to 100 unique catalogue records", () => {
     const items = Array.from({ length: 110 }, (_, index) => ({ id: String(index + 1), title: "Title", original: "Title", year: 2020, episodes: 1, rating: 8, genres: [], status: "Вышел" as const, description: "", hue: 0, glyph: "T" }));
     expect(normalizeAdminPosterRefreshIds(items.map(item => item.id), items)).toHaveLength(100);
+  });
+});
+
+describe("Kitsu wide banner mapping", () => {
+  it("uses the exact MAL anime external ID", () => { const url = new URL(buildKitsuMappingUrl("1535")); expect(url.searchParams.get("filter[externalSite]")).toBe("myanimelist/anime"); expect(url.searchParams.get("filter[externalId]")).toBe("1535"); expect(url.searchParams.get("include")).toBe("item"); });
+  it("extracts a cover only from the matching anime mapping", () => {
+    const payload = { data: [{ attributes: { externalSite: "myanimelist/anime", externalId: "1535" }, relationships: { item: { data: { type: "anime", id: "1376" } } } }], included: [{ id: "1376", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.io/anime/cover_images/1376/original.jpg" } } }] };
+    expect(extractKitsuBanner(payload, "1535")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.io/anime/cover_images/1376/original.jpg" });
+  });
+  it("rejects mismatched IDs and untrusted image hosts", () => {
+    const payload = { data: [{ attributes: { externalSite: "myanimelist/anime", externalId: "20" }, relationships: { item: { data: { type: "anime", id: "11" } } } }], included: [{ id: "11", type: "anime", attributes: { coverImage: { original: "https://evil.example/banner.jpg" } } }] };
+    expect(extractKitsuBanner(payload, "2")).toBeNull(); expect(extractKitsuBanner(payload, "20")).toBeNull(); expect(isSafeKitsuBannerUrl("http://media.kitsu.io/banner.jpg")).toBe(false);
+  });
+  it("requires explicit Shikimori ID for World Art/Kodik titles", () => {
+    expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik", shikimoriId: "200" })).toBe("200");
+    expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik" })).toBeNull();
+    expect(getKitsuShikimoriId({ id: "1535" })).toBe("1535");
   });
 });
