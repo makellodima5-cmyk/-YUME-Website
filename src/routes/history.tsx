@@ -4,6 +4,7 @@ import type { View } from "@/components/yume/Header";
 import type { Anime } from "@/data/anime";
 
 export const Route = createFileRoute("/history")({
+  head: () => ({ meta: [{ name: "robots", content: "noindex, nofollow" }] }),
   component: ViewingHistoryRoute,
 });
 
