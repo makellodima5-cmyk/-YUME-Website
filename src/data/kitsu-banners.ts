@@ -68,7 +68,7 @@ export function extractKitsuBannerFromAnime(payload: KitsuAnimePayload, expected
 export function getKitsuShikimoriId(item: { id: string; shikimoriId?: string; catalogSource?: string; worldArtId?: string }): string | null {
   // Kodik records must carry an explicit Shikimori ID. Their numeric catalogue
   // IDs may belong to World Art and must never be guessed as MAL/Shikimori IDs.
-  const candidate = item.catalogSource === "kodik" ? item.shikimoriId : (item.shikimoriId || item.id);
+  const candidate = item.shikimoriId || (item.catalogSource === "kodik" || (item.worldArtId && item.id === item.worldArtId) ? "" : item.id);
   return typeof candidate === "string" && /^[1-9]\d{0,11}$/.test(candidate) ? candidate : null;
 }
 export function getKitsuBannerQuality(item: {

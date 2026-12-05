@@ -917,7 +917,7 @@ function Index() {
           const payload = await response.json().catch(() => ({})) as {
             isAdmin?: boolean; error?: string; message?: string; fetched?: number;
             notFound?: number; errors?: number; unchanged?: number; failedIds?: string[];
-            retryAfterMs?: number; rateLimited?: boolean;
+            retryAfterMs?: number; rateLimited?: boolean; paused?: boolean;
           };
           if (!response.ok || payload.isAdmin !== true) {
             throw new Error(payload.message ?? payload.error ?? (language === "ru" ? "Импорт баннеров не выполнен." : "Banner import failed."));
@@ -932,12 +932,13 @@ function Index() {
           setAdminImportMessage(language === "ru"
             ? "Импорт баннеров: обработано " + processed + "/" + ids.length + "; получено " + totals.fetched + "."
             : "Banner import: processed " + processed + "/" + ids.length + "; fetched " + totals.fetched + ".");
-          if (payload.rateLimited && payload.retryAfterMs) {
-            const waitMs = Math.min(Math.max(1000, payload.retryAfterMs), 60000);
+          if (payload.paused) {
+            failedIds.push(...ids.slice(offset + batch.length));
+            setCatalogSelected(Array.from(new Set(failedIds)));
             setAdminImportMessage(language === "ru"
-              ? "Kitsu ограничил частоту запросов. Продолжение через " + Math.ceil(waitMs / 1000) + " сек."
-              : "Kitsu rate limited the requests. Continuing in " + Math.ceil(waitMs / 1000) + " seconds.");
-            await new Promise(resolve => window.setTimeout(resolve, waitMs));
+              ? "Импорт остановлен из-за временной ошибки Kitsu. Уже полученные баннеры сохранены; оставшиеся записи выделены для повторного запуска" + (payload.retryAfterMs ? " через " + Math.ceil(payload.retryAfterMs / 1000) + " сек." : ".")
+              : "Import paused after a temporary Kitsu error. Retrieved banners were saved; remaining records stay selected for retry" + (payload.retryAfterMs ? " in " + Math.ceil(payload.retryAfterMs / 1000) + " seconds." : "."));
+            break;
           }
         }
         const remainingFailed = Array.from(new Set(failedIds));

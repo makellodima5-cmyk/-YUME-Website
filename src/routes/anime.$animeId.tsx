@@ -763,7 +763,7 @@ function AnimeDetailPage() {
         )}
         <div className="mx-auto max-w-[1600px]">
           <section id="overview" className="relative isolate scroll-mt-24" aria-label={displayAnimeTitle(anime, language) + " — " + t("anime.sectionLabel")}>
-            {anime.bannerUrl && anime.bannerUrl !== anime.posterUrl && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[-1.5rem] z-0 h-[min(76vw,560px)] overflow-hidden opacity-45 sm:top-[-2rem] sm:h-[min(48vw,620px)]"><img src={toSameOriginKitsuImage(anime.bannerUrl) ?? anime.bannerUrl} alt="" className="h-full w-full scale-105 object-cover object-center blur-[1.5px]" referrerPolicy="no-referrer"
+            {anime.bannerUrl && anime.bannerUrl !== anime.posterUrl && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[-1.5rem] z-0 h-[min(76vw,560px)] overflow-hidden opacity-45 sm:top-[-2rem] sm:h-[min(48vw,620px)]"><img src={toSameOriginKitsuImage(anime.bannerUrl) ?? toSameOriginShikimoriImage(anime.posterUrl)} alt="" className="h-full w-full scale-105 object-cover object-center blur-[1.5px]" referrerPolicy="no-referrer"
                   onError={event => {
                     const fallback = toSameOriginShikimoriImage(anime.posterUrl);
                     if (fallback && event.currentTarget.dataset.fallback !== "poster") {

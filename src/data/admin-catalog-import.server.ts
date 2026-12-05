@@ -1026,6 +1026,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       let unchanged = 0;
       let retryAfterMs = 0;
       let rateLimited = false;
+      let paused = false;
 
       const fetchBannerWithRetry = async (shikimoriId: string) => {
         for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -1139,6 +1140,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
           const failure = error as { retryable?: boolean; retryAfterMs?: number; rateLimited?: boolean };
           if (failure.retryAfterMs) retryAfterMs = Math.max(retryAfterMs, failure.retryAfterMs);
           if (failure.retryable) {
+            paused = true;
             rateLimited = Boolean(failure.rateLimited);
             failedIds.push(...targets.slice(index + 1).map(item => item.itemId));
             break;
@@ -1175,7 +1177,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       return json({
         isAdmin: true, requested: ids.length, eligible: targets.length, fetched, notFound,
         errors: failedIds.length, unchanged, failedIds: Array.from(new Set(failedIds)),
-        retryAfterMs, rateLimited, message: "Kitsu banners processed.",
+        retryAfterMs, rateLimited, paused, message: "Kitsu banners processed.",
       });
     }
     if (action === "repair") {

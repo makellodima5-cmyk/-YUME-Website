@@ -443,6 +443,7 @@ describe("Kitsu wide banner mapping", () => {
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik" })).toBeNull();
     expect(getKitsuShikimoriId({ id: "200", catalogSource: "kodik" })).toBeNull();
     expect(getKitsuShikimoriId({ id: "200", worldArtId: "200", catalogSource: "kodik" })).toBeNull();
+    expect(getKitsuShikimoriId({ id: "200", worldArtId: "200" })).toBeNull();
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", worldArtId: "10", shikimoriId: "200", catalogSource: "kodik" })).toBe("200");
     expect(normalizeKitsuBannerCatalogIds(["1535", "wa-cinema-10", "bad/id", "1535"])).toEqual(["1535", "wa-cinema-10"]);
     expect(getKitsuShikimoriId({ id: "1535" })).toBe("1535");
