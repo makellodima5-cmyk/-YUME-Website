@@ -126,7 +126,7 @@ function AnimeDetailPage() {
   const { language, t } = useYumePreferences();
   const { animeId } = Route.useParams();
   const navigate = useNavigate();
-  const { anime, relatedAnime, apiError, ratingEnabled } = Route.useLoaderData();
+  const { anime, relatedAnime, franchiseRelatedAnime = [], apiError, ratingEnabled } = Route.useLoaderData();
   const playerSectionRef = useRef<HTMLElement | null>(null);
   const autoScrollToPlayerRef = useRef(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -1031,15 +1031,34 @@ function AnimeDetailPage() {
           </section>
 
 
+          {franchiseRelatedAnime.length > 0 && (
+            <section id="related" className="mt-7 scroll-mt-24">
+              <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-xl font-bold md:text-2xl">{language === "en" ? "Related" : "Связанные"}</h2></div>
+              <div className="yubera-detail-related-row">
+                {franchiseRelatedAnime.map(({ anime: item, relation }) => (
+                  <button key={item.id} type="button" onClick={() => navigate({ to: "/anime/$animeId", params: { animeId: item.id } })} className="yubera-detail-related-card">
+                    <div className="yubera-detail-related-poster">
+                      <PosterArt anime={item} showAgeRating={false} className="h-full w-full" />
+                      {item.rating !== null && item.status !== "Анонс" && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-1 text-[10px] font-bold text-white"><Star className="h-3 w-3 fill-[#FFC044] text-[#FFC044]" />{item.rating.toFixed(1)}</span>}
+                      {item.ageRating?.trim() && <span className="absolute right-2 top-2 text-[11px] font-extrabold leading-none text-white [text-shadow:0_1px_4px_rgba(0,0,0,.95),0_0_8px_rgba(0,0,0,.8)]">{item.ageRating.trim()}</span>}
+                      <span className="absolute inset-x-1.5 bottom-2 line-clamp-2 text-left text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.95),0_0_7px_rgba(0,0,0,.85)]">{displayAnimeTitle(item, language)}</span>
+                    </div>
+                    <span className="yubera-detail-related-type">{relation}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <section id="similar" className="mt-7 scroll-mt-24">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-xl font-bold md:text-2xl">{t("anime.similar")}</h2>
-            </div>
+            <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-xl font-bold md:text-2xl">{t("anime.similar")}</h2></div>
             <div className="yubera-detail-related-row">
               {relatedAnime.map(item => <button key={item.id} type="button" onClick={() => navigate({ to: "/anime/$animeId", params: { animeId: item.id } })} className="yubera-detail-related-card">
-                <PosterArt anime={item} className="aspect-[2/3] w-full rounded-[12px]" />
-                {item.rating !== null && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-1.5 py-1 text-[10px] font-bold text-white"><Star className="h-3 w-3 fill-[#FFC044] text-[#FFC044]" />{item.rating.toFixed(1)}</span>}
-                <span className="mt-1.5 line-clamp-2 text-[11px] font-semibold leading-tight">{displayAnimeTitle(item, language)}</span>
+                <div className="yubera-detail-related-poster">
+                  <PosterArt anime={item} showAgeRating={false} className="h-full w-full" />
+                  {item.rating !== null && item.status !== "Анонс" && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-1 text-[10px] font-bold text-white"><Star className="h-3 w-3 fill-[#FFC044] text-[#FFC044]" />{item.rating.toFixed(1)}</span>}
+                  {item.ageRating?.trim() && <span className="absolute right-2 top-2 text-[11px] font-extrabold leading-none text-white [text-shadow:0_1px_4px_rgba(0,0,0,.95),0_0_8px_rgba(0,0,0,.8)]">{item.ageRating.trim()}</span>}
+                  <span className="absolute inset-x-1.5 bottom-2 line-clamp-2 text-left text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.95),0_0_7px_rgba(0,0,0,.85)]">{displayAnimeTitle(item, language)}</span>
+                </div>
               </button>)}
             </div>
           </section>

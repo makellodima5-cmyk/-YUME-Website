@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ANIME } from "@/data/anime";
-import { isUpcomingEpisodeDate, mergeLiveAnimeDetails, selectRelatedAnime } from "@/data/catalog-details";
+import { isUpcomingEpisodeDate, matchShikimoriRelatedAnime, mergeLiveAnimeDetails, selectRelatedAnime } from "@/data/catalog-details";
 
 describe("live anime detail merge", () => {
   it("keeps the stored identity and poster while using fresh Shikimori metadata", () => {
@@ -140,5 +140,39 @@ describe("related anime selection", () => {
     const originalIds = candidates.map((item) => item.id);
     expect(selectRelatedAnime(anime, candidates, 1).map((item) => item.id)).toEqual(["second"]);
     expect(candidates.map((item) => item.id)).toEqual(originalIds);
+  });
+});
+
+describe("Shikimori franchise relation matching", () => {
+  const catalog = [
+    { ...ANIME[0]!, id: "catalog-10", shikimoriId: "10", catalogSource: "kodik" as const },
+    { ...ANIME[1]!, id: "20" },
+    { ...ANIME[2]!, id: "catalog-30", shikimoriId: "30", catalogSource: "kodik" as const },
+    { ...ANIME[3]!, id: "40" },
+  ];
+  it("matches only anime entries in the catalogue by Shikimori ID and keeps relation labels", () => {
+    const payload = [
+      { relation: "sequel", relation_russian: "Сиквел", anime: { id: 20 } },
+      { relation: "prequel", relation_russian: "Приквел", anime: { id: 30 } },
+      { relation: "adaptation", relation_russian: "Адаптация", manga: { id: 50 } },
+      { relation: "side_story", relation_russian: "Побочная история", anime: { id: 999 } },
+      { relation: "sequel", relation_russian: "Сиквел", anime: { id: 10 } },
+    ];
+    expect(matchShikimoriRelatedAnime(payload, catalog, "10").map(entry => [entry.anime.id, entry.relation])).toEqual([["20", "Сиквел"], ["catalog-30", "Приквел"]]);
+  });
+  it("excludes duplicate, malformed and current-title relations", () => {
+    const payload = [
+      { relation: "sequel", relation_russian: "Сиквел", anime: { id: "20" } },
+      { relation: "sequel", relation_russian: "Сиквел", anime: { id: 20 } },
+      { relation: "prequel", relation_russian: "Приквел", anime: { id: "10" } },
+      { relation: "unknown", anime: { id: "not-an-id" } },
+      { relation: "missing", anime: null, manga: { id: 30 } },
+    ];
+    expect(matchShikimoriRelatedAnime(payload, catalog, "10").map(entry => entry.anime.id)).toEqual(["20"]);
+  });
+  it("does not mistake namespaced catalogue IDs for Shikimori IDs", () => {
+    const worldArtOnly = { ...ANIME[0]!, id: "wa-cinema-10", catalogSource: "kodik" as const };
+    const payload = [{ relation: "sequel", relation_russian: "Сиквел", anime: { id: 10 } }];
+    expect(matchShikimoriRelatedAnime(payload, [worldArtOnly], "99")).toEqual([]);
   });
 });
