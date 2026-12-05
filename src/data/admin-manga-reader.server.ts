@@ -15,9 +15,7 @@ const CHAPTER_CACHE_TTL_MS = 10 * 60 * 1000;
 const CHAPTER_STALE_MAX_MS = 6 * 60 * 60 * 1000;
 const PAGE_LIST_CACHE_TTL_MS = 10 * 60 * 1000;
 const chapterCache = new Map<string, { value: Chapter[]; fetchedAt: number }>();
-const chapterLoads = new Map<string, Promise<Chapter[]>>();
 const pageListCache = new Map<string, { value: string[]; fetchedAt: number }>();
-const pageListLoads = new Map<string, Promise<string[]>>();
 
 function cacheKey(item: MangaImportRecord, suffix: string): string {
   return [item.id, item.sourceUpdatedAt ?? item.importedAt ?? "", suffix].join(":");
@@ -40,39 +38,35 @@ async function cachedChaptersFor(item: MangaImportRecord): Promise<Chapter[]> {
   const cached = chapterCache.get(key);
   const now = Date.now();
   if (cached && now - cached.fetchedAt < CHAPTER_CACHE_TTL_MS) return cached.value;
-  const existing = chapterLoads.get(key);
-  if (existing) return existing;
-  const load = chaptersFor(item).then(value => {
+  try {
+    const value = await chaptersFor(item);
     chapterCache.set(key, { value, fetchedAt: Date.now() });
     trimCache(chapterCache);
     return value;
-  }).catch(error => {
+  } catch (error) {
     const fallback = chapterCache.get(key);
     if (fallback && Date.now() - fallback.fetchedAt <= CHAPTER_STALE_MAX_MS) return fallback.value;
     throw error;
-  }).finally(() => chapterLoads.delete(key));
-  chapterLoads.set(key, load);
-  return load;
+  }
 }
+
 async function cachedPagesFor(item: MangaImportRecord, chapterId: string): Promise<string[]> {
   const key = cacheKey(item, "pages:" + chapterId);
   const cached = pageListCache.get(key);
   const now = Date.now();
   if (cached && now - cached.fetchedAt < PAGE_LIST_CACHE_TTL_MS) return cached.value;
-  const existing = pageListLoads.get(key);
-  if (existing) return existing;
-  const load = pagesFor(item, chapterId).then(value => {
+  try {
+    const value = await pagesFor(item, chapterId);
     pageListCache.set(key, { value, fetchedAt: Date.now() });
     trimCache(pageListCache);
     return value;
-  }).catch(error => {
+  } catch (error) {
     const fallback = pageListCache.get(key);
     if (fallback && Date.now() - fallback.fetchedAt <= CHAPTER_STALE_MAX_MS) return fallback.value;
     throw error;
-  }).finally(() => pageListLoads.delete(key));
-  pageListLoads.set(key, load);
-  return load;
+  }
 }
+
 function environment(): Environment {
   try { return cloudflareEnv as unknown as Environment; }
   catch { return ((globalThis as RuntimeGlobal).__YUME_RUNTIME_ENV__ ?? {}) as Environment; }
@@ -510,7 +504,7 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
       }));
       return new Response(limitedBody, { status: 200, headers: {
         "Content-Type": contentType,
-        "Cache-Control": "private, max-age=3600",
+        "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
       } });
@@ -543,7 +537,9 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
     }
     if (action === "chapters") {
       const chapters = await cachedChaptersFor(item);
-      return json({ manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
+      const response = json({ manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
+      response.headers.set("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+      return response;
     }
     if (action === "pages") {
       const chapterId = url.searchParams.get("chapterId") ?? "";
@@ -551,7 +547,9 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
       const pages = await cachedPagesFor(item, chapterId);
       if (!pages.length) return json({ error: "chapter_pages_unavailable" }, 502);
       const signedPages = await Promise.all(pages.map(async source => "/api/manga-reader?action=image&id=" + encodeURIComponent(item.id) + "&source=" + encodeURIComponent(source) + "&sig=" + await signImageSource(source)));
-      return json({ pages: signedPages });
+      const response = json({ pages: signedPages });
+      response.headers.set("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+      return response;
     }
     return json({ error: "unknown_action" }, 400);
   } catch (error) {
