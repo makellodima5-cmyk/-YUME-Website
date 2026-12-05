@@ -18,7 +18,7 @@ export type KitsuAnimePayload = {
 };
 export function normalizeKitsuMalId(value: unknown): string | null {
   const candidate = typeof value === "number" && Number.isSafeInteger(value) ? String(value) : typeof value === "string" ? value.trim() : "";
-  return /^[1-9]\\d{0,11}$/.test(candidate) ? candidate : null;
+  return /^[1-9]\d{0,11}$/.test(candidate) ? candidate : null;
 }
 export function buildKitsuMappingUrl(malId: string): string {
   const externalId = normalizeKitsuMalId(malId);
