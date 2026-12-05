@@ -1,6 +1,5 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { readMangaCatalogState } from "@/data/manga-catalog.server";
-import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -29,7 +28,6 @@ export async function handleMangaProgress(request:Request):Promise<Response>{
   if(limit!=="allowed")return json({error:"rate_limiter_unavailable"},503);
   if(!isSameOriginRequest(request))return json({error:"cross_origin_request"},403);
  }
- if(!await hasTelegramAdminIdentity(request))return json({error:"admin_required"},403);
  const db=env().YUME_DB;if(!db)return json({error:"database_unavailable"},503);
  const userId=await currentUserId(request,db);if(!userId)return json({error:"authentication_required"},401);
  if(request.method==="GET"){
