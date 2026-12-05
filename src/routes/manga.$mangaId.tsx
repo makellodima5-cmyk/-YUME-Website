@@ -18,7 +18,8 @@ type MangaRecord = Record<string, unknown> & { id: string; title: string; genres
 
 export const Route = createFileRoute("/manga/$mangaId")({
   staleTime: 60_000,
-  loader: ({ params }) => getMangaSeoData({ data: { mangaId: params.mangaId } }),
+  loaderDeps: ({ search }) => ({ readerMode: search.read === "1" }),
+  loader: ({ params, deps }) => getMangaSeoData({ data: { mangaId: params.mangaId, includeRelated: !deps.readerMode } }),
   head: ({ loaderData }) => {
     const manga = loaderData?.manga ?? null;
     const title = manga ? manga.title + " — читать мангу онлайн | Yubera" : "Манга не найдена | Yubera";
