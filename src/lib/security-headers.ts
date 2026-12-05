@@ -84,6 +84,8 @@ export async function applySecurityHeaders(response: Response, requestUrl: strin
     headers.set("Cache-Control", "private, no-store");
   }
   if (contentType.toLowerCase().includes("text/html")) {
+    // SSR HTML contains per-response CSP nonces and must never be replayed from a shared cache.
+    headers.set("Cache-Control", "private, no-store");
     if (!headers.has("Content-Security-Policy")) {
       const nonce = createNonce();
       response = await addNonceToHtml(response, nonce);
