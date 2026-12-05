@@ -484,7 +484,29 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
     const state = await readMangaCatalogState();
     const item = itemFromState(id, state.items);
     if (!item) return json({ error: "manga_not_found" }, 404);
-    if (action === "info") {\n      let chapterCount = item.chapterCount;\n      try {\n        const liveChapters = await cachedChaptersFor(item);\n        if (liveChapters.length > 0) chapterCount = liveChapters.length;\n      } catch {\n        // Keep the last imported count if the provider chapter feed is temporarily unavailable.\n      }\n      let animeMatches: ReturnType<typeof findAnimeForManga> = [];\n      try {\n        const animeState = await readCatalogState();\n        animeMatches = findAnimeForManga(item, animeState.items);\n      } catch {\n        // Manga details remain readable if the anime catalogue is temporarily unavailable.\n      }\n      const relatedRecord = (record: MangaImportRecord): MangaRelatedRecord => {\n        const visible = applyMangaManualMetadata(record);\n        return { id: visible.id, title: visible.title, alternativeTitles: visible.alternativeTitles, kind: visible.kind, genres: visible.genres, sourceRating: visible.sourceRating, coverUrl: visible.coverUrl, status: visible.status };\n      };\n      const relatedManga = findRelatedManga(relatedRecord(item), state.items.map(relatedRecord));\n      return json({ manga: { ...publicMangaRecord(item), chapterCount }, animeMatches, relatedManga });\n    }\n    if (action === "chapters") {
+    if (action === "info") {
+      let chapterCount = item.chapterCount;
+      try {
+        const liveChapters = await cachedChaptersFor(item);
+        if (liveChapters.length > 0) chapterCount = liveChapters.length;
+      } catch {
+        // Keep the last imported count if the provider chapter feed is temporarily unavailable.
+      }
+      let animeMatches: ReturnType<typeof findAnimeForManga> = [];
+      try {
+        const animeState = await readCatalogState();
+        animeMatches = findAnimeForManga(item, animeState.items);
+      } catch {
+        // Manga details remain readable if the anime catalogue is temporarily unavailable.
+      }
+      const relatedRecord = (record: MangaImportRecord): MangaRelatedRecord => {
+        const visible = applyMangaManualMetadata(record);
+        return { id: visible.id, title: visible.title, alternativeTitles: visible.alternativeTitles, kind: visible.kind, genres: visible.genres, sourceRating: visible.sourceRating, coverUrl: visible.coverUrl, status: visible.status };
+      };
+      const relatedManga = findRelatedManga(relatedRecord(item), state.items.map(relatedRecord));
+      return json({ manga: { ...publicMangaRecord(item), chapterCount }, animeMatches, relatedManga });
+    }
+    if (action === "chapters") {
       const chapters = await cachedChaptersFor(item);
       return json({ manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
     }
