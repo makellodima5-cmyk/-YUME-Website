@@ -69,6 +69,7 @@ describe("applySecurityHeaders", () => {
 
     expect(response.headers.get("Content-Security-Policy")).toBe("default-src 'none'");
     expect(response.headers.get("Content-Security-Policy-Report-Only")).toBe("default-src 'none'");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("does not add HSTS to non-HTTPS URLs", async () => {
