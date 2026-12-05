@@ -110,7 +110,7 @@ async function createTemporaryCredentials(env: Env): Promise<TemporaryCredential
   const payload = base64Url(encoder.encode(JSON.stringify({
     bucket: "yume-catalog",
     actions: ["GetObject", "HeadObject"],
-    paths: { prefixPaths: ["catalog/v1/"] },
+    paths: { prefixPaths: ["catalog/v1/", "manga/v1/"] },
     sub: env.R2_ACCOUNT_ID,
     iss: env.R2_ACCESS_KEY_ID,
     aud: host,
