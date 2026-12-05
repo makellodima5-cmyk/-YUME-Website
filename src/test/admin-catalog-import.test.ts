@@ -1,4 +1,4 @@
-import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuShikimoriId, isSafeKitsuBannerUrl } from "@/data/kitsu-banners";
+import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuShikimoriId, isSafeKitsuBannerUrl, normalizeKitsuBannerCatalogIds } from "@/data/kitsu-banners";
 import { describe, expect, it } from "vitest";
 import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus, shouldRetryAdminCatalogImport, nextAdminCatalogImportConsecutiveErrors } from "@/data/admin-catalog-import.server";
 
@@ -411,6 +411,8 @@ describe("Kitsu wide banner mapping", () => {
   it("requires explicit Shikimori ID for World Art/Kodik titles", () => {
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik", shikimoriId: "200" })).toBe("200");
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik" })).toBeNull();
+    expect(getKitsuShikimoriId({ id: "200", catalogSource: "kodik" })).toBe("200");
+    expect(normalizeKitsuBannerCatalogIds(["1535", "wa-cinema-10", "bad/id", "1535"])).toEqual(["1535", "wa-cinema-10"]);
     expect(getKitsuShikimoriId({ id: "1535" })).toBe("1535");
   });
 });
