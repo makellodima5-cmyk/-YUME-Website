@@ -399,7 +399,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
             ? <div className={`absolute ${adminFrame ? "inset-[17%] h-[66%] w-[66%]" : "inset-[14%] h-[72%] w-[72%]"} grid place-items-center rounded-full text-2xl text-white/50`}><Users /></div>
             : <div className="grid h-full w-full place-items-center rounded-full text-2xl text-white/50"><Users /></div>}
         />
-        {p?.avatarFrame && <img src={`/images/yubera/${p.avatarFrame}`} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
+        {p?.avatarFrame && <img src={`/images/yubera/${p.avatarFrame}`} alt="" loading="lazy" decoding="async" fetchPriority="low" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
       </div>
     );
   };
@@ -536,8 +536,8 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
       </section>
       <section aria-label="Уровень и поддержка проекта" className="mt-3 w-full rounded-[22px] border border-white/10 bg-[#17181e] p-3 sm:max-w-[720px] sm:p-4">
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => changeScreen("level")} aria-label={`Уровень ${profile.xp.level}: ${levelTitle}`} className="flex min-w-0 items-center gap-2 text-left"><img src={`/images/yubera/${levelAsset}`} alt="" className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"/><span className="min-w-0"><b className="block text-sm leading-tight sm:text-base">Уровень {profile.xp.level}</b><span className="mt-0.5 block line-clamp-2 text-xs leading-snug text-white/60">{levelTitle}</span></span></button>
-          <button type="button" onClick={() => changeScreen("support-status")} aria-label={`Статус поддержки: ${profile.support.title}`} className="flex min-w-0 items-center gap-2 border-l border-white/10 pl-3 text-left">{profile.support.asset ? <img src={`/images/yubera/${profile.support.asset}`} alt="" className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"/> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#FF5738]/15 text-[#FF704F]"><Star className="h-5 w-5"/></span>}<span className="min-w-0"><b className="block text-sm leading-tight sm:text-base">Поддержка проекта</b><span className="mt-0.5 block line-clamp-2 text-xs leading-snug text-[#FF9A77]">{profile.support.level > 0 ? profile.support.title : "Без статуса"}</span><span className="mt-0.5 block text-[10px] text-white/45">Статус поддержки</span></span></button>
+          <button type="button" onClick={() => changeScreen("level")} aria-label={`Уровень ${profile.xp.level}: ${levelTitle}`} className="flex min-w-0 items-center gap-2 text-left"><img src={`/images/yubera/${levelAsset}`} alt="" loading="lazy" decoding="async" fetchPriority="low" className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"/><span className="min-w-0"><b className="block text-sm leading-tight sm:text-base">Уровень {profile.xp.level}</b><span className="mt-0.5 block line-clamp-2 text-xs leading-snug text-white/60">{levelTitle}</span></span></button>
+          <button type="button" onClick={() => changeScreen("support-status")} aria-label={`Статус поддержки: ${profile.support.title}`} className="flex min-w-0 items-center gap-2 border-l border-white/10 pl-3 text-left">{profile.support.asset ? <img src={`/images/yubera/${profile.support.asset}`} alt="" loading="lazy" decoding="async" fetchPriority="low" className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"/> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#FF5738]/15 text-[#FF704F]"><Star className="h-5 w-5"/></span>}<span className="min-w-0"><b className="block text-sm leading-tight sm:text-base">Поддержка проекта</b><span className="mt-0.5 block line-clamp-2 text-xs leading-snug text-[#FF9A77]">{profile.support.level > 0 ? profile.support.title : "Без статуса"}</span><span className="mt-0.5 block text-[10px] text-white/45">Статус поддержки</span></span></button>
         </div>
         {nextXpThreshold !== null && xpProgress !== null && <div className="mt-3"><div data-testid="profile-xp-progress" className="h-2 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-[#FF5738] transition-[width] duration-300" style={{width:`${xpProgress}%`}}/></div><div className="mt-2 flex items-start justify-between gap-2 text-[11px] leading-snug text-white/65 sm:text-xs"><span>{xpTotal.toLocaleString("ru-RU")} / {nextXpThreshold.toLocaleString("ru-RU")} XP</span><span className="text-right">До {profile.xp.nextLevel ?? profile.xp.level + 1} уровня: {Math.max(0, nextXpThreshold - xpTotal).toLocaleString("ru-RU")} XP</span></div></div>}
         {nextXpThreshold === null && <p className="mt-3 text-xs text-[#FF9A77]">Максимальный уровень достигнут</p>}
@@ -594,7 +594,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
               const supportLevel=YUBERA_SUPPORT_LEVELS[index+1];
               const caption=frameCategory==="support"?(supportLevel?`От ${supportLevel.min.toLocaleString("ru-RU")} ⭐`:"Поддержка"):frameCategory==="plus"?"YUBERA Plus":"Администратор";
               return <button key={asset} type="button" aria-pressed={frame===asset} disabled={!unlocked} onClick={()=>setFrame(asset)} className={"relative flex w-[112px] shrink-0 snap-start flex-col items-center rounded-2xl border p-3 transition-all duration-200 sm:w-[128px] "+(frame===asset?"-translate-y-0.5 scale-[1.02] border-[#FF6847] bg-[#FF5738]/[0.12] shadow-[0_0_18px_rgba(255,87,56,0.14)]":"border-white/10 bg-white/[0.025]")+(unlocked?" hover:border-white/25":" cursor-not-allowed opacity-45")}>
-                <span className="relative grid h-[82px] w-[82px] place-items-center"><span className="absolute inset-[10%] rounded-full bg-black/35"/><img src={`/images/yubera/${asset}`} alt="" className="absolute inset-0 h-full w-full object-contain"/></span>
+                <span className="relative grid h-[82px] w-[82px] place-items-center"><span className="absolute inset-[10%] rounded-full bg-black/35"/><img src={`/images/yubera/${asset}`} alt="" loading="lazy" decoding="async" fetchPriority="low" className="absolute inset-0 h-full w-full object-contain"/></span>
                 <span className="mt-2 text-center text-[11px] font-semibold leading-tight text-white/85">{caption}</span>
                 {!unlocked&&<LockKeyhole className="absolute right-2 top-2 h-4 w-4 text-white/75 drop-shadow"/>}
                 {frame===asset&&<span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-[#FF5738] text-white shadow-lg"><Check className="h-3.5 w-3.5"/></span>}
@@ -702,7 +702,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
           <YuberaCard className="p-3 sm:p-5">
             <div className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-5">
               <div className="flex items-center justify-center">
-                <img src={`/images/yubera/${levelAssets[profile.xp.level - 1] || levelAssets[0]}`} alt={`Эмблема уровня ${profile.xp.level}`} className="h-[72px] w-[72px] object-contain sm:h-[104px] sm:w-[104px]" />
+                <img src={`/images/yubera/${levelAssets[profile.xp.level - 1] || levelAssets[0]}`} alt={`Эмблема уровня ${profile.xp.level}`} loading="lazy" decoding="async" fetchPriority="low" className="h-[72px] w-[72px] object-contain sm:h-[104px] sm:w-[104px]" />
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-[#FF704F] sm:text-xs">Текущий уровень</p>
@@ -760,7 +760,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
                 const range = max === null ? `${min.toLocaleString("ru-RU")}+ XP` : `${min.toLocaleString("ru-RU")} – ${(max+1).toLocaleString("ru-RU")} XP`;
                 return <div key={level} className={`flex min-w-0 items-center gap-2 rounded-2xl border px-2.5 py-2 sm:gap-3 sm:px-4 sm:py-2.5 ${current ? "border-[#FF704F]/80 bg-[#FF5738]/[0.12] shadow-[0_0_18px_rgba(255,87,56,0.10)]" : "border-white/[0.08] bg-black/[0.08]"}`}>
                   <span className="grid h-11 w-11 shrink-0 place-items-center sm:h-14 sm:w-14">
-                    <img src={`/images/yubera/${levelAssets[level-1] || levelAssets[0]}`} alt="" className={`h-full w-full object-contain ${unlocked ? "" : "grayscale opacity-65"}`}/>
+                    <img src={`/images/yubera/${levelAssets[level-1] || levelAssets[0]}`} alt="" loading="lazy" decoding="async" fetchPriority="low" className={`h-full w-full object-contain ${unlocked ? "" : "grayscale opacity-65"}`}/>
                   </span>
                   <span className="min-w-0 flex-1">
                     <b className={`block break-words text-sm font-semibold leading-tight sm:text-base ${current ? "text-white" : "text-white/85"}`}>{title}</b>
@@ -801,7 +801,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
           <section className="relative isolate overflow-hidden rounded-[24px] border border-[#ff704f]/85 bg-[linear-gradient(135deg,#211714_0%,#151418_55%,#261512_100%)] p-4 shadow-[0_0_24px_rgba(255,91,59,.18),inset_0_0_28px_rgba(255,100,60,.08)] sm:p-5">
             <div aria-hidden="true" className="pointer-events-none absolute -right-7 -top-5 opacity-[.12]"><img src="/images/yubera/yubera_logo.webp" alt="" className="h-36 w-36 object-contain"/></div>
             <div className="relative flex min-w-0 items-center gap-3">
-              <div className="grid h-[74px] w-[74px] shrink-0 place-items-center rounded-[19px] bg-[#28272a] text-white/65 shadow-inner">{current.asset ? <img src={`/images/yubera/${current.asset}`} alt="" className="h-[66px] w-[66px] object-contain"/> : <Star className="h-12 w-12" strokeWidth={1.8}/>}</div>
+              <div className="grid h-[74px] w-[74px] shrink-0 place-items-center rounded-[19px] bg-[#28272a] text-white/65 shadow-inner">{current.asset ? <img src={`/images/yubera/${current.asset}`} alt="" loading="lazy" decoding="async" fetchPriority="low" className="h-[66px] w-[66px] object-contain"/> : <Star className="h-12 w-12" strokeWidth={1.8}/>}</div>
               <span className="h-[68px] w-px shrink-0" style={{backgroundColor: currentLevel === 0 ? "#85858d" : accents[currentLevel - 1].line}}/>
               <div className="min-w-0 flex-1"><h2 className="text-[clamp(18px,5vw,24px)] font-extrabold leading-tight text-white">{current.title}</h2><p className="mt-1.5 max-w-[440px] text-[13px] leading-[1.4] text-white/65">Статус присваивается за подтверждённую поддержку проекта в Telegram Stars.</p></div>
             </div>
@@ -815,7 +815,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
             const reached = currentLevel >= level.level;
             return <a key={level.level} href={href} aria-label={`${level.level}. ${level.title}, от ${level.min.toLocaleString("ru-RU")} Stars. Перейти к поддержке`} className="group relative isolate flex min-h-[108px] min-w-0 items-center gap-3 overflow-hidden rounded-[23px] border px-3 py-3 transition-transform active:scale-[.99] sm:min-h-[116px] sm:px-4" style={{borderColor:tone.border+"88",background:`radial-gradient(ellipse at 92% 100%, ${tone.fill}, transparent 58%),linear-gradient(110deg,#1b1b21 0%,#15161c 68%,#211a1c 100%)`,boxShadow:`0 0 17px ${tone.glow},inset 0 -18px 34px ${tone.fill}`}}>
               <span aria-hidden="true" className="pointer-events-none absolute -bottom-10 -right-5 h-24 w-44 rotate-[-12deg] rounded-[50%] border-t-2 opacity-50" style={{borderColor:tone.border,boxShadow:`0 -7px 19px ${tone.glow}`}}/>
-              <img src={`/images/yubera/${level.asset}`} alt="" className="relative z-10 h-[76px] w-[76px] shrink-0 object-contain sm:h-[84px] sm:w-[84px]"/>
+              <img src={`/images/yubera/${level.asset}`} alt="" loading="lazy" decoding="async" fetchPriority="low" className="relative z-10 h-[76px] w-[76px] shrink-0 object-contain sm:h-[84px] sm:w-[84px]"/>
               <span aria-hidden="true" className="relative z-10 h-[66px] w-px shrink-0" style={{backgroundColor:tone.line}}/>
               <span className="relative z-10 min-w-0 flex-1"><b className="block whitespace-nowrap text-[clamp(14px,4.25vw,20px)] font-extrabold leading-tight text-white">{level.level}. {level.title}</b><span className="mt-1.5 block whitespace-nowrap text-[clamp(12px,3.6vw,16px)] text-white/65">От {level.min.toLocaleString("ru-RU")} ⭐</span></span>
               <ChevronRight className="relative z-10 h-6 w-6 shrink-0 text-white/75 transition-transform group-hover:translate-x-0.5"/>
@@ -850,7 +850,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
         <div className="space-y-2.5 px-3 pb-3 pt-2">
           <div className="grid grid-cols-2 gap-2">
             <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/10 bg-[#202127] px-2.5 py-2.5">
-              <img src={"/images/yubera/" + levelAssets[publicProfile.xp.level - 1]} alt="" className="h-10 w-10 shrink-0 object-contain" />
+              <img src={"/images/yubera/" + levelAssets[publicProfile.xp.level - 1]} alt="" loading="lazy" decoding="async" fetchPriority="low" className="h-10 w-10 shrink-0 object-contain" />
               <span className="min-w-0">
                 <b className="block break-words text-[12px] font-bold leading-tight text-white">{publicProfile.xp.title}</b>
                 <span className="mt-1 block text-[10px] leading-tight text-white/60">Уровень {publicProfile.xp.level}</span>
@@ -858,7 +858,7 @@ export function YuberaProfileHub({ animeList, onSelect, onBack, onSettings, sett
             </div>
             <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/10 bg-[#202127] px-2.5 py-2.5">
               {publicProfile.support.asset
-                ? <img src={"/images/yubera/" + publicProfile.support.asset} alt="" className="h-10 w-10 shrink-0 object-contain" />
+                ? <img src={"/images/yubera/" + publicProfile.support.asset} alt="" loading="lazy" decoding="async" fetchPriority="low" className="h-10 w-10 shrink-0 object-contain" />
                 : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#FF5738]/15 text-[#FF704F]"><Star className="h-5 w-5" /></span>}
               <span className="min-w-0">
                 <b className="block break-words text-[12px] font-bold leading-tight text-white">{publicProfile.support.title}</b>
