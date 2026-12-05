@@ -1046,7 +1046,7 @@ function AnimeDetailPage() {
             <section id="related" className="mt-7 scroll-mt-24">
               <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-xl font-bold md:text-2xl">{language === "en" ? "Related" : "Связанные"}</h2></div>
               <div className="yubera-detail-related-row">
-                {franchiseRelatedAnime.map(({ anime: item, relation }) => (
+                {franchiseRelatedAnime.map(({ anime: item, relation, relationEnglish }) => (
                   <button key={item.id} type="button" onClick={() => navigate({ to: "/anime/$animeId", params: { animeId: item.id } })} className="yubera-detail-related-card">
                     <div className="yubera-detail-related-poster">
                       <PosterArt anime={item} showAgeRating={false} className="h-full w-full" />
@@ -1054,7 +1054,7 @@ function AnimeDetailPage() {
                       {item.ageRating?.trim() && <span className="absolute right-2 top-2 text-[11px] font-extrabold leading-none text-white [text-shadow:0_1px_4px_rgba(0,0,0,.95),0_0_8px_rgba(0,0,0,.8)]">{item.ageRating.trim()}</span>}
                       <span className="absolute inset-x-1.5 bottom-2 line-clamp-2 text-left text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.95),0_0_7px_rgba(0,0,0,.85)]">{displayAnimeTitle(item, language)}</span>
                     </div>
-                    <span className="yubera-detail-related-type">{relation}</span>
+                    <span className="yubera-detail-related-type">{language === "en" ? relationEnglish : relation}</span>
                   </button>
                 ))}
               </div>

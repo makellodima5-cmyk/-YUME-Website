@@ -78,7 +78,7 @@ export function selectRelatedAnime(anime: Anime, candidates: readonly Anime[], l
 }
 
 
-export type RelatedAnimeEntry = { anime: Anime; relation: string };
+export type RelatedAnimeEntry = { anime: Anime; relation: string; relationEnglish: string };
 type ShikimoriRelatedPayloadEntry = { relation?: unknown; relation_russian?: unknown; anime?: { id?: unknown } | null; manga?: unknown; ranobe?: unknown };
 export function matchShikimoriRelatedAnime(payload: unknown, catalog: readonly Anime[], currentShikimoriId: string): RelatedAnimeEntry[] {
   if (!Array.isArray(payload) || !/^\d+$/.test(currentShikimoriId)) return [];
@@ -90,7 +90,7 @@ export function matchShikimoriRelatedAnime(payload: unknown, catalog: readonly A
     if (!/^\d+$/.test(id) || id === currentShikimoriId || seen.has(id)) continue;
     const anime = byShikimoriId.get(id); if (!anime) continue;
     const relation = typeof entry.relation_russian === "string" && entry.relation_russian.trim() ? entry.relation_russian.trim() : typeof entry.relation === "string" ? entry.relation.trim() : "";
-    if (!relation) continue; seen.add(id); result.push({ anime, relation });
+    if (!relation) continue; seen.add(id); result.push({ anime, relation, relationEnglish: typeof entry.relation === "string" && entry.relation.trim() ? entry.relation.trim() : relation });
   }
   return result;
 }
