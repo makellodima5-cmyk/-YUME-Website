@@ -1,27 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import type { Anime } from "@/data/anime";
-import { getShikimoriAnimeScreenshots } from "@/data/shikimori";
 import { toSameOriginKitsuImage, toSameOriginShikimoriImage } from "@/lib/shikimori-image-proxy";
 import { displayAnimeTitle, useYumePreferences } from "@/data/preferences";
 import { PosterArt } from "./Poster";
-
-type Screenshot = { originalUrl: string; previewUrl: string };
-
-function screenshotCacheKey(animeId: string): string {
-  const recommendationWeek = Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000));
-  return "yubera-home-recommendation-frame-v1:" + recommendationWeek + ":" + animeId;
-}
-
-function readCachedScreenshot(animeId: string): Screenshot[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const url = window.localStorage.getItem(screenshotCacheKey(animeId));
-    return url ? [{ originalUrl: url, previewUrl: url }] : [];
-  } catch {
-    return [];
-  }
-}
+import { isSafeKitsuBannerUrl } from "@/data/kitsu-banners";
 
 export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]; onSelect: (anime: Anime) => void }) {
   const { language } = useYumePreferences();
@@ -29,41 +12,9 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [screenshots, setScreenshots] = useState<Record<string, Screenshot[]>>({});
   const [failedBannerIds, setFailedBannerIds] = useState<Set<string>>(() => new Set());
-  const [failedScreenshotIds, setFailedScreenshotIds] = useState<Set<string>>(() => new Set());
-  const requestedIds = useRef(new Set<string>());
+  const [failedPosterIds, setFailedPosterIds] = useState<Set<string>>(() => new Set());
   const pauseAutoAdvance = useRef(false);
-
-  useEffect(() => {
-    items.forEach((anime) => {
-      if (anime.bannerUrl && anime.bannerUrl !== anime.posterUrl) return;
-      if (requestedIds.current.has(anime.id)) return;
-      requestedIds.current.add(anime.id);
-      const cached = readCachedScreenshot(anime.id);
-      if (cached.length) {
-        setScreenshots((current) => current[anime.id]?.length ? current : ({ ...current, [anime.id]: cached }));
-        return;
-      }
-      getShikimoriAnimeScreenshots({ data: { animeId: anime.id } })
-        .then((result) => {
-          const candidates = result.items ?? [];
-          if (!candidates.length) {
-            setScreenshots((current) => ({ ...current, [anime.id]: [] }));
-            return;
-          }
-          const selected = candidates[Math.floor(Math.random() * candidates.length)]!;
-          const selectedUrl = selected.previewUrl || selected.originalUrl;
-          if (selectedUrl && typeof window !== "undefined") {
-            try { window.localStorage.setItem(screenshotCacheKey(anime.id), selectedUrl); } catch { /* Continue without persistent frame cache. */ }
-          }
-          setScreenshots((current) => ({ ...current, [anime.id]: [selected] }));
-        })
-        .catch(() => {
-          setScreenshots((current) => ({ ...current, [anime.id]: [] }));
-        });
-    });
-  }, [items]);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -112,14 +63,10 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
     <section className="yubera-home-section yubera-home-recommendations" aria-label={ru ? "Рекомендуем" : "Recommendations"}>
       <div ref={trackRef} className="yubera-home-recommendations-track" aria-label={ru ? "Карусель рекомендаций" : "Recommendation carousel"}>
         {items.map((anime, index) => {
-          const hasWideBanner = Boolean(anime.bannerUrl && anime.bannerUrl !== anime.posterUrl && !failedBannerIds.has(anime.id));
-          const screenshot = failedScreenshotIds.has(anime.id) ? undefined : screenshots[anime.id]?.[0]?.previewUrl || screenshots[anime.id]?.[0]?.originalUrl;
-          const bannerSrc = hasWideBanner ? toSameOriginKitsuImage(anime.bannerUrl) : undefined;
-          const screenshotSrc = screenshot ? toSameOriginShikimoriImage(screenshot) : undefined;
-          // If a saved banner URL cannot be proxied, show the actual poster image
-          // instead of leaving the card on its decorative placeholder.
-          const imageSrc = bannerSrc ?? screenshotSrc ?? toSameOriginShikimoriImage(anime.posterUrl);
-          const imageIsBanner = Boolean(bannerSrc);
+          const hasWideBanner = Boolean(isSafeKitsuBannerUrl(anime.bannerUrl) && !failedBannerIds.has(anime.id));
+          const posterSrc = failedPosterIds.has(anime.id) ? undefined : toSameOriginShikimoriImage(anime.posterUrl);
+          const imageSrc = hasWideBanner ? toSameOriginKitsuImage(anime.bannerUrl) : posterSrc;
+          const imageIsBanner = hasWideBanner;
           const isActive = activeIndex === index;
           return (
             <button
@@ -137,8 +84,8 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
                   <img src={imageSrc} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer"
                     className="absolute inset-0 h-full w-full object-cover"
                     onError={() => {
-                      if (imageIsBanner || hasWideBanner) setFailedBannerIds(current => new Set(current).add(anime.id));
-                      else setFailedScreenshotIds(current => new Set(current).add(anime.id));
+                      if (imageIsBanner) setFailedBannerIds(current => new Set(current).add(anime.id));
+                      else setFailedPosterIds(current => new Set(current).add(anime.id));
                     }} />
                 )}
               </span>
