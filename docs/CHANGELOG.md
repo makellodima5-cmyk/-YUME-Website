@@ -1,3 +1,8 @@
+## 0.3.136
+- Add a dedicated anime detail-page Related shelf using Shikimori's explicit anime relationship labels and IDs; only entries already present in the Yubera catalogue are shown.
+- Cache normalized Shikimori relations for six hours and match them to the catalogue by exact Shikimori IDs, excluding manga/ranobe, current titles, duplicates, and titles absent from the catalogue.
+- Restyle Related and Similar detail-page cards with poster-overlay titles, top-left scores, top-right age ratings, and aligned relationship labels beneath posters; no title scrim is added.
+
 ## 0.3.135
 - Prevent personal-section loader payloads from replacing the retained full anime catalogue during navigation.
 - Keep catalogue loading pending until a full catalogue snapshot is available; show a retained snapshot immediately when present.

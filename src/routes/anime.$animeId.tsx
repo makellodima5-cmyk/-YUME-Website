@@ -13,7 +13,7 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { getShikimoriAnimeDetails, getShikimoriAnimeScreenshots, type ShikimoriScreenshot } from "@/data/shikimori";
+import { getShikimoriAnimeDetails, getShikimoriAnimeRelations, getShikimoriAnimeScreenshots, type ShikimoriScreenshot } from "@/data/shikimori";
 import { Header, type View } from "@/components/yume/Header";
 import {
   CATALOG_RETURN_STORAGE_KEY,
@@ -139,6 +139,7 @@ function AnimeDetailPage() {
   const [episodeSubscribedVoiceover, setEpisodeSubscribedVoiceover] = useState("");
   const [watchMode, setWatchMode] = useState<"trailer" | "episodes">("trailer");
   const [screenshots, setScreenshots] = useState<ShikimoriScreenshot[]>([]);
+  const [franchiseRelatedAnime, setFranchiseRelatedAnime] = useState<Array<{ anime: NonNullable<typeof anime>; relation: string; relationEnglish: string }>>([]);
   const [activeScreenshotIndex, setActiveScreenshotIndex] = useState<number | null>(null);
   const [posterOpen, setPosterOpen] = useState(false);
   const screenshotTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -148,6 +149,16 @@ function AnimeDetailPage() {
   useEffect(() => {
     if (anime) document.title = displayAnimeTitle(anime, language) + (language === "en" ? " — watch anime | Yubera" : " — смотреть аниме | Yubera");
   }, [anime, language]);
+
+  useEffect(() => {
+    if (!anime) { setFranchiseRelatedAnime([]); return; }
+    let cancelled = false;
+    setFranchiseRelatedAnime([]);
+    getShikimoriAnimeRelations({ data: { animeId: anime.id } })
+      .then((result) => { if (!cancelled) setFranchiseRelatedAnime(result.items); })
+      .catch(() => { if (!cancelled) setFranchiseRelatedAnime([]); });
+    return () => { cancelled = true; };
+  }, [anime?.id]);
 
   useEffect(() => {
     if (!anime || (anime.catalogSource === "kodik" && !anime.shikimoriId)) {
@@ -1031,15 +1042,34 @@ function AnimeDetailPage() {
           </section>
 
 
+          {franchiseRelatedAnime.length > 0 && (
+            <section id="related" className="mt-7 scroll-mt-24">
+              <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-xl font-bold md:text-2xl">{language === "en" ? "Related" : "Связанные"}</h2></div>
+              <div className="yubera-detail-related-row">
+                {franchiseRelatedAnime.map(({ anime: item, relation, relationEnglish }) => (
+                  <button key={item.id} type="button" onClick={() => navigate({ to: "/anime/$animeId", params: { animeId: item.id } })} className="yubera-detail-related-card">
+                    <div className="yubera-detail-related-poster">
+                      <PosterArt anime={item} showAgeRating={false} className="h-full w-full" />
+                      {item.rating !== null && item.status !== "Анонс" && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-1 text-[10px] font-bold text-white"><Star className="h-3 w-3 fill-[#FFC044] text-[#FFC044]" />{item.rating.toFixed(1)}</span>}
+                      {item.ageRating?.trim() && <span className="absolute right-2 top-2 text-[11px] font-extrabold leading-none text-white [text-shadow:0_1px_4px_rgba(0,0,0,.95),0_0_8px_rgba(0,0,0,.8)]">{item.ageRating.trim()}</span>}
+                      <span className="absolute inset-x-1.5 bottom-2 line-clamp-2 text-left text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.95),0_0_7px_rgba(0,0,0,.85)]">{displayAnimeTitle(item, language)}</span>
+                    </div>
+                    <span className="yubera-detail-related-type">{language === "en" ? relationEnglish : relation}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <section id="similar" className="mt-7 scroll-mt-24">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-xl font-bold md:text-2xl">{t("anime.similar")}</h2>
-            </div>
+            <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-xl font-bold md:text-2xl">{t("anime.similar")}</h2></div>
             <div className="yubera-detail-related-row">
               {relatedAnime.map(item => <button key={item.id} type="button" onClick={() => navigate({ to: "/anime/$animeId", params: { animeId: item.id } })} className="yubera-detail-related-card">
-                <PosterArt anime={item} className="aspect-[2/3] w-full rounded-[12px]" />
-                {item.rating !== null && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-1.5 py-1 text-[10px] font-bold text-white"><Star className="h-3 w-3 fill-[#FFC044] text-[#FFC044]" />{item.rating.toFixed(1)}</span>}
-                <span className="mt-1.5 line-clamp-2 text-[11px] font-semibold leading-tight">{displayAnimeTitle(item, language)}</span>
+                <div className="yubera-detail-related-poster">
+                  <PosterArt anime={item} showAgeRating={false} className="h-full w-full" />
+                  {item.rating !== null && item.status !== "Анонс" && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-1 text-[10px] font-bold text-white"><Star className="h-3 w-3 fill-[#FFC044] text-[#FFC044]" />{item.rating.toFixed(1)}</span>}
+                  {item.ageRating?.trim() && <span className="absolute right-2 top-2 text-[11px] font-extrabold leading-none text-white [text-shadow:0_1px_4px_rgba(0,0,0,.95),0_0_8px_rgba(0,0,0,.8)]">{item.ageRating.trim()}</span>}
+                  <span className="absolute inset-x-1.5 bottom-2 line-clamp-2 text-left text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,.95),0_0_7px_rgba(0,0,0,.85)]">{displayAnimeTitle(item, language)}</span>
+                </div>
               </button>)}
             </div>
           </section>

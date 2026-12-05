@@ -3,7 +3,7 @@ import { readShikimoriSharedCache, writeShikimoriSharedCache } from "@/data/shik
 import { normalizeAnimeAgeRating, type Anime } from "@/data/anime";
 import { isNewRelease } from "@/data/anime-sections";
 import { getR2Catalog, readCatalogState, getR2Screenshots } from "@/data/catalog-r2.server";
-import { selectRelatedAnime, mergeLiveAnimeDetails, isUpcomingEpisodeDate } from "@/data/catalog-details";
+import { selectRelatedAnime, mergeLiveAnimeDetails, isUpcomingEpisodeDate, matchShikimoriRelatedAnime, type RelatedAnimeEntry } from "@/data/catalog-details";
 import { retryAfterMilliseconds } from "@/data/retry-after";
 export { retryAfterMilliseconds };
 import { filterCatalogForCurrentRequest } from "@/data/territorial-restrictions.server";
@@ -11,9 +11,12 @@ import { applyPublicAnimeRatings } from "@/data/anime-ratings.server";
 import { isValidCatalogId } from "@/data/catalog-r2.shared";
 
 const API_URL = "https://shikimori.io/api/graphql";
-const SCREENSHOT_API_URL = "https://shikimori.one/api/animes/";
+const SHIKIMORI_REST_API_URL = "https://shikimori.one/api/animes/";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const SCREENSHOT_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const RELATED_ANIME_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const relatedAnimeCache = new Map<string, { expiresAt: number; items: ShikimoriRelatedApiItem[] }>();
+const relatedAnimeInFlight = new Map<string, Promise<ShikimoriRelatedApiItem[]>>();
 
 export type ShikimoriScreenshot = { originalUrl: string; previewUrl: string };
 const screenshotCache = new Map<string, { expiresAt: number; items: ShikimoriScreenshot[] }>();
@@ -648,7 +651,8 @@ export const getShikimoriAnimeDetails = createServerFn({ method: "GET" })
     const storedRecord = state.items.find((item) => item.id === data.animeId);
     if (!storedRecord) return empty;
     const stored = normalizeAnimeAgeRating(storedRecord);
-    const related = selectRelatedAnime(stored, state.items.map(normalizeAnimeAgeRating));
+    const catalogItems = state.items.map(normalizeAnimeAgeRating);
+    const related = selectRelatedAnime(stored, catalogItems);
     let anime = stored;
     let apiError: string | null = null;
     try {
@@ -680,6 +684,53 @@ export const getShikimoriAnimeDetails = createServerFn({ method: "GET" })
     };
   });
 
+type ShikimoriRelatedApiItem = { relation?: unknown; relation_russian?: unknown; anime?: { id?: unknown } | null };
+function normalizeShikimoriRelatedPayload(value: unknown): ShikimoriRelatedApiItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => { if (!entry || typeof entry !== "object") return []; const row = entry as ShikimoriRelatedApiItem;
+    const id = typeof row.anime?.id === "number" || typeof row.anime?.id === "string" ? String(row.anime.id) : "";
+    if (!/^\d+$/.test(id)) return [];
+    return [{ relation: typeof row.relation === "string" ? row.relation.slice(0, 80) : "", relation_russian: typeof row.relation_russian === "string" ? row.relation_russian.slice(0, 100) : "", anime: { id } }];
+  });
+}
+async function fetchShikimoriRelatedAnime(sourceId: string, catalog: readonly Anime[]): Promise<RelatedAnimeEntry[]> {
+  if (!/^\d+$/.test(sourceId) || Date.now() < shikimoriCooldownUntil) return [];
+  const cached = relatedAnimeCache.get(sourceId); if (cached && cached.expiresAt > Date.now()) return matchShikimoriRelatedAnime(cached.items, catalog, sourceId);
+  const shared = await readShikimoriSharedCache<ShikimoriRelatedApiItem[]>("anime-related:" + sourceId);
+  if (shared) { relatedAnimeCache.set(sourceId, { expiresAt: Date.now() + RELATED_ANIME_CACHE_TTL_MS, items: shared }); return matchShikimoriRelatedAnime(shared, catalog, sourceId); }
+  const existing = relatedAnimeInFlight.get(sourceId); if (existing) return existing.then(items => matchShikimoriRelatedAnime(items, catalog, sourceId));
+  const request = (async () => { try {
+    const response = await fetch(SHIKIMORI_REST_API_URL + encodeURIComponent(sourceId) + "/related", { headers: { Accept: "application/json", "User-Agent": "YUME/1.0" }, signal: AbortSignal.timeout(8000) });
+    if (response.status === 429) { const delay = retryAfterMilliseconds(response.headers.get("Retry-After")) ?? SHIKIMORI_429_COOLDOWN_MS; shikimoriCooldownUntil = Math.max(shikimoriCooldownUntil, Date.now() + delay); return []; }
+    if (!response.ok) return []; const items = normalizeShikimoriRelatedPayload(await response.json());
+    relatedAnimeCache.set(sourceId, { expiresAt: Date.now() + RELATED_ANIME_CACHE_TTL_MS, items });
+    await writeShikimoriSharedCache("anime-related:" + sourceId, items, RELATED_ANIME_CACHE_TTL_MS); return items;
+  } catch (error) { console.warn("[YUME] Could not load Shikimori anime relations:", error instanceof Error ? error.message : "Unknown Shikimori error"); return []; } })();
+  relatedAnimeInFlight.set(sourceId, request); try { return matchShikimoriRelatedAnime(await request, catalog, sourceId); } finally { if (relatedAnimeInFlight.get(sourceId) === request) relatedAnimeInFlight.delete(sourceId); }
+}
+
+export const getShikimoriAnimeRelations = createServerFn({ method: "GET" })
+  .validator((input: { animeId?: unknown }) => ({ animeId: isValidCatalogId(input?.animeId) ? input.animeId : "" }))
+  .handler(async ({ data }) => {
+    if (!data.animeId) return { items: [] as RelatedAnimeEntry[] };
+    try {
+      const state = await readCatalogState();
+      const current = state.items.find((item) => item.id === data.animeId);
+      if (!current) return { items: [] as RelatedAnimeEntry[] };
+      const sourceId = current.shikimoriId ?? (current.catalogSource === "kodik" ? "" : current.id);
+      if (!sourceId) return { items: [] as RelatedAnimeEntry[] };
+      const catalog = state.items.map(normalizeAnimeAgeRating);
+      const related = await fetchShikimoriRelatedAnime(sourceId, catalog);
+      if (!related.length) return { items: [] as RelatedAnimeEntry[] };
+      const rated = await applyPublicAnimeRatings(related.map((entry) => entry.anime));
+      const visible = new Map(filterCatalogForCurrentRequest({ items: rated }).items.map((item) => [item.id, item]));
+      return { items: related.flatMap((entry) => { const anime = visible.get(entry.anime.id); return anime ? [{ anime, relation: entry.relation }] : []; }) };
+    } catch (error) {
+      console.warn("[YUME] Could not resolve catalogue anime relations:", error instanceof Error ? error.message : "Unknown catalogue error");
+      return { items: [] as RelatedAnimeEntry[] };
+    }
+  });
+
 /**
  * Screenshot URLs are stored in the R2 catalogue snapshot. Missing screenshots
  * may be fetched from Shikimori for this response and then published via coordinator.
@@ -707,7 +758,7 @@ export const getShikimoriAnimeScreenshots = createServerFn({ method: "GET" })
       const futureRelease = typeof airedOn === "string" && /^\d{4}-\d{2}-\d{2}/.test(airedOn)
         && airedOn.slice(0, 10) > new Date().toISOString().slice(0, 10);
       if (anime?.status === "Анонс" || futureRelease) return { items: [] as ShikimoriScreenshot[] };
-      const response = await fetch(SCREENSHOT_API_URL + encodeURIComponent(data.animeId) + "/screenshots", {
+      const response = await fetch(SHIKIMORI_REST_API_URL + encodeURIComponent(data.animeId) + "/screenshots", {
         headers: { Accept: "application/json", "User-Agent": "YUME/0.2.0" },
         signal: AbortSignal.timeout(8000),
       });
