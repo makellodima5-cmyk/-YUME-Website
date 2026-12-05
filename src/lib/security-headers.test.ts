@@ -36,7 +36,7 @@ describe("applySecurityHeaders", () => {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
-  it("does not add a document CSP to JSON responses", async () => {
+  it("defaults JSON responses to private no-store", async () => {
     const response = await applySecurityHeaders(
       new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json" } }),
       "https://example.com/api",
@@ -45,6 +45,15 @@ describe("applySecurityHeaders", () => {
     expect(response.headers.get("Content-Security-Policy")).toBeNull();
     expect(response.headers.get("Content-Security-Policy-Report-Only")).toBeNull();
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("preserves explicit public caching when a route opts in", async () => {
+    const response = await applySecurityHeaders(
+      new Response(JSON.stringify({ items: [] }), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } }),
+      "https://example.com/api/public-catalog",
+    );
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=60");
   });
 
   it("preserves a route's explicit enforcing CSP", async () => {
