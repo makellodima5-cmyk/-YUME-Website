@@ -1,5 +1,5 @@
 const SHIKIMORI_IMAGE_HOSTS = new Set(["shikimori.io", "shikimori.one"]);
-const KITSU_IMAGE_HOSTS = new Set(["media.kitsu.io", "static.hummingbird.me"]);
+const KITSU_IMAGE_HOSTS = new Set(["media.kitsu.app", "media.kitsu.io", "static.hummingbird.me"]);
 const SHIKIMORI_IMAGE_PATH_PATTERN = /^\/(?:system|uploads)\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+\.(?:avif|gif|jpe?g|png|webp)$/i;
 const KITSU_IMAGE_PATH_PATTERN = /^\/(?:[A-Za-z0-9._~-]+\/)*cover_images\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+\.(?:avif|gif|jpe?g|png|webp)$/i;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;

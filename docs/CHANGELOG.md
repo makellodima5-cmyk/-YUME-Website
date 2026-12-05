@@ -1,3 +1,8 @@
+## 0.3.133
+- Fix Kitsu image host validation for current `media.kitsu.app` cover URLs; the previous allowlist rejected every current Kitsu cover.
+- Anime detail backdrops now prefer a validated Kitsu wide cover and otherwise use the anime's own poster.
+- Recommendation cards use the Kitsu cover when available, otherwise center-crop the existing poster; catalog poster cards remain unchanged.
+
 ## 0.3.132
 - Resolve Kitsu mappings through Shikimori's actual `malId` field; Shikimori IDs and MyAnimeList IDs are no longer treated as interchangeable.
 - Persist resolved MAL IDs, report records without a MAL ID separately, and keep Kitsu requests serial with shared pacing and bounded Retry-After handling.

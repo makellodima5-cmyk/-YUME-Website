@@ -405,12 +405,12 @@ describe("Kitsu wide banner mapping", () => {
     expect(worldArtOnly).toEqual({ requiresShikimoriArtwork: false, missingPoster: false, missingBanner: false });
     const shikimoriWithoutArtwork = getKitsuBannerQuality({ id: "1535", posterUrl: "", bannerUrl: "https://cdn.example.org/opengraph.jpg" });
     expect(shikimoriWithoutArtwork).toEqual({ requiresShikimoriArtwork: true, missingPoster: true, missingBanner: true });
-    const complete = getKitsuBannerQuality({ id: "1535", posterUrl: "https://cdn.example.org/poster.jpg", bannerUrl: "https://media.kitsu.io/anime/cover_images/1/original.jpg" });
+    const complete = getKitsuBannerQuality({ id: "1535", posterUrl: "https://cdn.example.org/poster.jpg", bannerUrl: "https://media.kitsu.app/anime/cover_images/1/original.jpg" });
     expect(complete).toEqual({ requiresShikimoriArtwork: true, missingPoster: false, missingBanner: false });
   });
   it("extracts a cover only from the matching anime mapping", () => {
-    const payload = { data: [{ attributes: { externalSite: "myanimelist/anime", externalId: "1535" }, relationships: { item: { data: { type: "anime", id: "1376" } } } }], included: [{ id: "1376", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.io/anime/cover_images/1376/original.jpg" } } }] };
-    expect(extractKitsuBanner(payload, "1535")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.io/anime/cover_images/1376/original.jpg" });
+    const payload = { data: [{ attributes: { externalSite: "myanimelist/anime", externalId: "1535" }, relationships: { item: { data: { type: "anime", id: "1376" } } } }], included: [{ id: "1376", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.app/anime/cover_images/1376/original.jpg" } } }] };
+    expect(extractKitsuBanner(payload, "1535")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.app/anime/cover_images/1376/original.jpg" });
   });
   it("rejects mismatched IDs and untrusted image hosts", () => {
     const payload = { data: [{ attributes: { externalSite: "myanimelist/anime", externalId: "20" }, relationships: { item: { data: { type: "anime", id: "11" } } } }], included: [{ id: "11", type: "anime", attributes: { coverImage: { original: "https://evil.example/banner.jpg" } } }] };
@@ -422,10 +422,10 @@ describe("Kitsu wide banner mapping", () => {
     };
     expect(extractKitsuMappingId(mapping, "1535")).toBe("1376");
     expect(extractKitsuBannerFromAnime({
-      data: { id: "1376", type: "anime", attributes: { coverImage: { large: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" } } },
-    }, "1376")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" });
+      data: { id: "1376", type: "anime", attributes: { coverImage: { large: "https://media.kitsu.app/anime/cover_images/1376/large.jpg" } } },
+    }, "1376")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.app/anime/cover_images/1376/large.jpg" });
     expect(extractKitsuBannerFromAnime({
-      data: { id: "wrong", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.io/anime/cover_images/1376/original.jpg" } } },
+      data: { id: "wrong", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.app/anime/cover_images/1376/original.jpg" } } },
     }, "1376")).toBeNull();
     expect(extractKitsuMappingId({
       data: [
@@ -434,18 +434,19 @@ describe("Kitsu wide banner mapping", () => {
       ],
     }, "1535")).toBeNull();
   });
-  it("prefers the large cover variant to avoid unnecessarily large original images", () => { expect(extractKitsuBannerFromAnime({ data: { id: "1376", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.io/anime/cover_images/1376/original.jpg", large: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" } } } }, "1376")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" }); });
+  it("prefers the large cover variant to avoid unnecessarily large original images", () => { expect(extractKitsuBannerFromAnime({ data: { id: "1376", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.app/anime/cover_images/1376/original.jpg", large: "https://media.kitsu.app/anime/cover_images/1376/large.jpg" } } } }, "1376")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.app/anime/cover_images/1376/large.jpg" }); });
   it("uses a valid large cover when the original URL is malformed", () => {
     expect(extractKitsuBannerFromAnime({
       data: { id: "1376", type: "anime", attributes: { coverImage: {
         original: "https://evil.example/cover_images/1376/original.jpg",
-        large: "https://media.kitsu.io/anime/cover_images/1376/large.jpg",
+        large: "https://media.kitsu.app/anime/cover_images/1376/large.jpg",
       } } },
-    }, "1376")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" });
+    }, "1376")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.app/anime/cover_images/1376/large.jpg" });
   });
   it("rejects poster paths when validating Kitsu wide banners", () => {
     expect(isSafeKitsuBannerUrl("https://media.kitsu.io/anime/poster_images/1/original.jpg")).toBe(false);
     expect(isSafeKitsuBannerUrl("https://media.kitsu.io/anime/cover_images/1/original.jpg")).toBe(true);
+    expect(isSafeKitsuBannerUrl("https://media.kitsu.app/anime/cover_images/7442/large.jpg")).toBe(true);
   });
   it("requires explicit Shikimori ID for World Art/Kodik titles", () => {
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik", shikimoriId: "200" })).toBe("200");

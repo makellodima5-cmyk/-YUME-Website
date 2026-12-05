@@ -35,7 +35,7 @@ export function isSafeKitsuBannerUrl(value: unknown): value is string {
   try {
     const url = new URL(value);
     return url.protocol === "https:" &&
-      (url.hostname === "media.kitsu.io" || url.hostname === "static.hummingbird.me") &&
+      (url.hostname === "media.kitsu.app" || url.hostname === "media.kitsu.io" || url.hostname === "static.hummingbird.me") &&
       !url.username && !url.password &&
       /\/cover_images\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+\.(?:avif|gif|jpe?g|png|webp)$/i.test(url.pathname) &&
       !/%(?:2f|5c)/i.test(url.pathname) &&
