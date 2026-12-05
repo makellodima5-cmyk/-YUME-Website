@@ -2,7 +2,8 @@ const SHIKIMORI_IMAGE_HOSTS = new Set(["shikimori.io", "shikimori.one"]);
 const KITSU_IMAGE_HOSTS = new Set(["media.kitsu.io", "static.hummingbird.me"]);
 const SHIKIMORI_IMAGE_PATH_PATTERN = /^\/(?:system|uploads)\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+\.(?:avif|gif|jpe?g|png|webp)$/i;
 const KITSU_IMAGE_PATH_PATTERN = /^\/(?:[A-Za-z0-9._~-]+\/)*cover_images\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+\.(?:avif|gif|jpe?g|png|webp)$/i;
-const MAX_IMAGE_BYTES = 16 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_KITSU_IMAGE_BYTES = 16 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"]);
 
 function parseAllowedSource(value: string | null | undefined, allowedHosts: Set<string>, imagePathPattern: RegExp): URL | null {
@@ -63,7 +64,7 @@ export function toSameOriginKitsuImage(value: string | null | undefined): string
   if (!url) return undefined;
   return `/api/media/kitsu?src=${encodeURIComponent(url.origin + url.pathname)}`;
 }
-async function serveValidatedImage(url: URL | null): Promise<Response> {
+async function serveValidatedImage(url: URL | null, maxImageBytes = MAX_IMAGE_BYTES): Promise<Response> {
   const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
   if (!url) return new Response("Invalid image source.", { status: 400, headers });
   let upstream: Response;
@@ -82,7 +83,7 @@ async function serveValidatedImage(url: URL | null): Promise<Response> {
   }
   const contentType = (upstream.headers.get("Content-Type") ?? "").split(";")[0]!.trim().toLowerCase();
   const contentLength = Number(upstream.headers.get("Content-Length") ?? "0");
-  if (!ALLOWED_IMAGE_TYPES.has(contentType) || contentLength > MAX_IMAGE_BYTES) {
+  if (!ALLOWED_IMAGE_TYPES.has(contentType) || contentLength > maxImageBytes) {
     await upstream.body?.cancel().catch(() => undefined);
     return new Response("Unsupported image.", { status: 502, headers });
   }
@@ -95,7 +96,7 @@ async function serveValidatedImage(url: URL | null): Promise<Response> {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > MAX_IMAGE_BYTES) {
+      if (total > maxImageBytes) {
         await reader.cancel().catch(() => undefined);
         return new Response("Image too large.", { status: 502, headers });
       }
@@ -122,5 +123,5 @@ export async function handleShikimoriImageProxy(source: string | null): Promise<
   return serveValidatedImage(parseShikimoriSource(source));
 }
 export async function handleKitsuImageProxy(source: string | null): Promise<Response> {
-  return serveValidatedImage(parseKitsuSource(source));
+  return serveValidatedImage(parseKitsuSource(source), MAX_KITSU_IMAGE_BYTES);
 }
