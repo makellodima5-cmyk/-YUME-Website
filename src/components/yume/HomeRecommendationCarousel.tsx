@@ -114,8 +114,12 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
         {items.map((anime, index) => {
           const hasWideBanner = Boolean(anime.bannerUrl && anime.bannerUrl !== anime.posterUrl && !failedBannerIds.has(anime.id));
           const screenshot = failedScreenshotIds.has(anime.id) ? undefined : screenshots[anime.id]?.[0]?.previewUrl || screenshots[anime.id]?.[0]?.originalUrl;
-          const image = hasWideBanner ? anime.bannerUrl! : screenshot;
-          const imageSrc = hasWideBanner ? toSameOriginKitsuImage(image) : toSameOriginShikimoriImage(image);
+          const bannerSrc = hasWideBanner ? toSameOriginKitsuImage(anime.bannerUrl) : undefined;
+          const screenshotSrc = screenshot ? toSameOriginShikimoriImage(screenshot) : undefined;
+          // If a saved banner URL cannot be proxied, show the actual poster image
+          // instead of leaving the card on its decorative placeholder.
+          const imageSrc = bannerSrc ?? screenshotSrc ?? toSameOriginShikimoriImage(anime.posterUrl);
+          const imageIsBanner = Boolean(bannerSrc);
           const isActive = activeIndex === index;
           return (
             <button
@@ -133,7 +137,7 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
                   <img src={imageSrc} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer"
                     className="absolute inset-0 h-full w-full object-cover"
                     onError={() => {
-                      if (hasWideBanner) setFailedBannerIds(current => new Set(current).add(anime.id));
+                      if (imageIsBanner || hasWideBanner) setFailedBannerIds(current => new Set(current).add(anime.id));
                       else setFailedScreenshotIds(current => new Set(current).add(anime.id));
                     }} />
                 )}
