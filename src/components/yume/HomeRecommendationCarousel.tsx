@@ -128,14 +128,14 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
               aria-current={isActive ? "true" : undefined}
             >
               <span className="yubera-home-recommendation-image">
-                {imageSrc ? (
+                <PosterArt anime={anime} showAgeRating={false} className="absolute inset-0 h-full w-full" />
+                {imageSrc && (
                   <img src={imageSrc} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer"
+                    className="absolute inset-0 h-full w-full object-cover"
                     onError={() => {
                       if (hasWideBanner) setFailedBannerIds(current => new Set(current).add(anime.id));
                       else setFailedScreenshotIds(current => new Set(current).add(anime.id));
                     }} />
-                ) : (
-                  <PosterArt anime={anime} showAgeRating={false} className="h-full w-full" />
                 )}
               </span>
               <span className="yubera-home-recommendation-scrim" />
