@@ -29,6 +29,12 @@ function trimCache<T>(cache: Map<string, T>, maxEntries = 100): void {
     cache.delete(oldest);
   }
 }
+function cachedChapterCount(item: MangaImportRecord): number {
+  const cached = chapterCache.get(cacheKey(item, "chapters"));
+  return cached && Date.now() - cached.fetchedAt <= CHAPTER_STALE_MAX_MS
+    ? cached.value.length
+    : item.chapterCount;
+}
 async function cachedChaptersFor(item: MangaImportRecord): Promise<Chapter[]> {
   const key = cacheKey(item, "chapters");
   const cached = chapterCache.get(key);
@@ -441,7 +447,7 @@ export async function getPublicMangaDetail(id: string) {
     };
   };
   const relatedManga = findRelatedManga(relatedRecord(item), state.items.map(relatedRecord));
-  return { manga: publicMangaRecord(item), animeMatches, relatedManga };
+  return { manga: { ...publicMangaRecord(item), chapterCount: cachedChapterCount(item) }, animeMatches, relatedManga };
 }
 export async function handleAdminMangaReader(request: Request, allowPublicReadOnly = false): Promise<Response> {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { Allow: "GET" });
