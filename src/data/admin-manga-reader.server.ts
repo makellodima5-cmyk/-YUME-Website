@@ -10,7 +10,7 @@ type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
 type Chapter = { id: string; label: string; number: string; volume: string | null; branchId?: string; pages?: number; publishedAt?: string | null };
 
 // Provider feeds are shared public metadata. Keep bounded isolate-local caches;
-// public chapter/page/image responses also use short-lived Workers Cache entries.
+// public chapter/page/image responses expose short-lived browser cache headers.
 const CHAPTER_CACHE_TTL_MS = 10 * 60 * 1000;
 const CHAPTER_STALE_MAX_MS = 6 * 60 * 60 * 1000;
 const PAGE_LIST_CACHE_TTL_MS = 10 * 60 * 1000;
