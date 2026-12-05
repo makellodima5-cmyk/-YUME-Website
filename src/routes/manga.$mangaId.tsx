@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { getMangaSeoData } from "@/data/manga-seo.functions";
+import { absoluteImageUrl, canonicalUrl, sanitizeMetaDescription } from "@/data/seo";
 import { Header } from "@/components/yume/Header";
 import { UserAnimeRating } from "@/components/yume/UserAnimeRating";
 import { MangaCatalogCard } from "@/components/yume/MangaCatalog";
-import { findRelatedManga, type MangaRelatedRecord } from "@/data/manga-catalog.shared";
 import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Play, Settings2, Check } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { useYumePreferences } from "@/data/preferences";
@@ -16,7 +17,16 @@ type Progress = { chapter_id?: string; chapter_index?: number; page_index?: numb
 type MangaRecord = Record<string, unknown> & { id: string; title: string; genres?: string[]; alternativeTitles?: string[]; coverUrl?: string | null; sourceRating?: number | null };
 
 export const Route = createFileRoute("/manga/$mangaId")({
-  head: () => ({ meta: [{ title: "Манга — Yubera" }, { name: "robots", content: "noindex,nofollow" }] }),
+  staleTime: 60_000,
+  loader: ({ params }) => getMangaSeoData({ data: { mangaId: params.mangaId } }),
+  head: ({ loaderData }) => {
+    const manga = loaderData ?? null;
+    const title = manga ? manga.title + " — читать мангу онлайн | Yubera" : "Манга не найдена | Yubera";
+    const description = sanitizeMetaDescription(manga?.description, manga ? "Читай мангу " + manga.title + " на Yubera." : "Манга не найдена в каталоге Yubera.");
+    const image = absoluteImageUrl(manga?.coverUrl);
+    const canonical = manga ? canonicalUrl("/manga/" + encodeURIComponent(manga.id)) : canonicalUrl("/");
+    return { meta: [{ title }, { name: "description", content: description }, { property: "og:title", content: title }, { property: "og:description", content: description }, { property: "og:type", content: "article" }, { property: "og:url", content: canonical }, ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []), { name: "twitter:card", content: image ? "summary_large_image" : "summary" }, { name: "robots", content: manga ? "index,follow" : "noindex,follow" }], links: [{ rel: "canonical", href: canonical }] };
+  },
   component: MangaPage,
 });
 
