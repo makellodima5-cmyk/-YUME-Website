@@ -109,7 +109,8 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
     <section className="yubera-home-section yubera-home-recommendations" aria-label={ru ? "Рекомендуем" : "Recommendations"}>
       <div ref={trackRef} className="yubera-home-recommendations-track" aria-label={ru ? "Карусель рекомендаций" : "Recommendation carousel"}>
         {items.map((anime, index) => {
-          const image = screenshots[anime.id]?.[0]?.previewUrl || screenshots[anime.id]?.[0]?.originalUrl;
+          const hasWideBanner = Boolean(anime.bannerUrl && anime.bannerUrl !== anime.posterUrl);
+          const image = hasWideBanner ? anime.bannerUrl! : screenshots[anime.id]?.[0]?.previewUrl || screenshots[anime.id]?.[0]?.originalUrl;
           const isActive = activeIndex === index;
           return (
             <button
@@ -123,7 +124,7 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
             >
               <span className="yubera-home-recommendation-image">
                 {image ? (
-                  <img src={toSameOriginShikimoriImage(image)} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" />
+                  <img src={hasWideBanner ? image : toSameOriginShikimoriImage(image)} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" />
                 ) : Object.prototype.hasOwnProperty.call(screenshots, anime.id) ? (
                   <PosterArt anime={anime} showAgeRating={false} className="h-full w-full" />
                 ) : (

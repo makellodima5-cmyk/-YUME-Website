@@ -15,6 +15,7 @@ export function mergeLiveAnimeDetails(stored: Anime, live: Anime): Anime {
     englishTitle: stored.englishTitle ?? live.englishTitle,
     original: stored.original || live.original,
     posterUrl: stored.posterUrl || live.posterUrl,
+    bannerUrl: stored.bannerUrl && stored.bannerUrl !== stored.posterUrl ? stored.bannerUrl : live.bannerUrl || stored.bannerUrl,
     rating: live.rating ?? stored.rating,
   };
 }
