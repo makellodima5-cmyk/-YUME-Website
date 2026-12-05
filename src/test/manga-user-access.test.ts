@@ -19,8 +19,8 @@ const SESSION_TOKEN = "manga-session-token-12345678901234567890";
 
 class MangaStatement {
   private values: unknown[] = [];
-  constructor(private readonly sql: string, private readonly executed: string[]) {}
-  bind(...values: unknown[]) { this.values = values; return this; }
+  constructor(private readonly sql: string, private readonly executed: string[], private readonly bindings: Array<{ sql: string; values: unknown[] }>) {}
+  bind(...values: unknown[]) { this.values = values; this.bindings.push({ sql: this.sql, values }); return this; }
   async first<T = Record<string, unknown>>(): Promise<T | null> {
     if (this.sql.includes("FROM yume_sessions s JOIN yume_users u")) {
       return { user_id: "ordinary-user", expires_at: Date.now() + 60_000 } as T;
@@ -42,7 +42,8 @@ class MangaStatement {
 
 class MangaDatabase {
   executed: string[] = [];
-  prepare(sql: string) { return new MangaStatement(sql, this.executed); }
+  bindings: Array<{ sql: string; values: unknown[] }> = [];
+  prepare(sql: string) { return new MangaStatement(sql, this.executed, this.bindings); }
 }
 
 function configure(db: MangaDatabase) {
@@ -89,10 +90,12 @@ describe("manga user-owned data authorization", () => {
       chapterIndex: 1,
       pageIndex: 4,
       scrollY: 0,
+      userId: "attacker-controlled-user",
     }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ saved: true });
     expect(db.executed.some((sql) => sql.includes("INSERT INTO yume_manga_reading_progress") && sql.includes("ON CONFLICT(manga_id,user_id)"))).toBe(true);
+    expect(db.bindings.some((entry) => entry.sql.includes("INSERT INTO yume_manga_reading_progress") && entry.values.includes("ordinary-user") && !entry.values.includes("attacker-controlled-user"))).toBe(true);
   });
 
   it("allows public aggregate reads and returns the signed-in user's own rating", async () => {
@@ -109,9 +112,11 @@ describe("manga user-owned data authorization", () => {
     const response = await handleMangaRatings(request("/api/manga-ratings", "POST", {
       mangaId: "mangalib:7965",
       rating: 8,
+      userId: "attacker-controlled-user",
     }));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ id: "mangalib:7965", myRating: 8 });
     expect(db.executed.some((sql) => sql.includes("INSERT INTO yume_manga_ratings") && sql.includes("ON CONFLICT(manga_id,user_id)"))).toBe(true);
+    expect(db.bindings.some((entry) => entry.sql.includes("INSERT INTO yume_manga_ratings") && entry.values.includes("ordinary-user") && !entry.values.includes("attacker-controlled-user"))).toBe(true);
   });
 });
