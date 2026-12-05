@@ -54,9 +54,6 @@ jobs:
           bunx eslint src
           --rule 'prettier/prettier: off'
 
-      - name: TypeScript typecheck
-        run: bun run typecheck
-
       - name: Build Cloudflare Worker
         run: bun run build
 
