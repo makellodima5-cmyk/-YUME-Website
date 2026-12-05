@@ -5,7 +5,7 @@ import { retryAfterMilliseconds } from "@/data/retry-after";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
 import { isTelegramAdminIdAllowed } from "@/lib/admin-access";
-import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuShikimoriId, type KitsuMappingPayload } from "@/data/kitsu-banners";
+import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuShikimoriId, normalizeKitsuBannerCatalogIds, type KitsuMappingPayload } from "@/data/kitsu-banners";
 
 type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
 type Environment = Record<string, unknown> & { TELEGRAM_ADMIN_ID?: string; YUME_AUTH_SESSION_SECRET?: string; YUME_ADMIN_PASSWORD?: string; YUME_DB?: D1Database; KODIK_API_TOKEN?: string; KODIK_RATE_LIMITER?: unknown };
@@ -1007,7 +1007,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       return json({isAdmin:true,requested:targets.length,refreshed:updates.length,unchanged,notFound,message:"Обновление постеров завершено."});
     }
     if (action === "fetch_banners") {
-      const ids=normalizeAdminCatalogIds(body.ids).slice(0,100);
+      const ids=normalizeKitsuBannerCatalogIds(body.ids);
       if(!ids.length)return json({error:"no_valid_ids"},400);
       const selected=ids.map(id=>state.items.find(item=>item.id===id)).filter((item):item is Anime=>Boolean(item));
       const targets=selected.flatMap(item=>{const shikimoriId=getKitsuShikimoriId(item);return shikimoriId?[{item,shikimoriId}]:[];});
@@ -1037,7 +1037,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       if (!ids.length) return json({error:"no_valid_ids"},400);
       const source = await fetchByIds(ids);
       const currentById = new Map(state.items.map((item)=>[item.id,item]));
-      const updates = source.map(mapAnime).map((fresh)=>{const old=currentById.get(fresh.id);return old?{...old,...fresh}:fresh;});
+      const updates = source.map(mapAnime).map((fresh)=>{const old=currentById.get(fresh.id);return old?{...old,...fresh,bannerUrl:old.bannerUrl&&old.bannerUrl!==old.posterUrl?old.bannerUrl:fresh.bannerUrl}:fresh;});
       for(let offset=0;offset<updates.length;offset+=100) await submitCatalogMutation({type:"upsert",items:updates.slice(offset,offset+100)});
       const after=await readAdminCatalogState(true); const s=stats(after.items);
       await audit(db,"catalog.repair","success",{requested:ids.length,repaired:updates.length},actor);
@@ -1094,7 +1094,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
           continue;
         }
         const mapped=mapAnime(fresh);
-        if(!old.posterUrl||!old.description||!old.year||old.rating==null)updates.push({...old,...mapped});
+        if(!old.posterUrl||!old.description||!old.year||old.rating==null)updates.push({...old,...mapped,bannerUrl:old.bannerUrl&&old.bannerUrl!==old.posterUrl?old.bannerUrl:mapped.bannerUrl});
         if(!state.screenshots[old.id]?.length){
           const shots=mapAdminCatalogScreenshots(fresh);
           meta["screenshot_attempts:"+old.id]=String(shots.length?0:Number(state.metadata["screenshot_attempts:"+old.id]??0)+1);
