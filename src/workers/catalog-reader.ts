@@ -5,6 +5,7 @@ import {
   type CatalogPointer,
   type CatalogState,
 } from "@/data/catalog-r2.shared";
+import { MANGA_CATALOG_KEY, emptyMangaCatalogState, type MangaCatalogState } from "@/data/manga-catalog.shared";
 import {
   publishCatalogSnapshotCachePointer,
   readCatalogAdminCachePointer,
@@ -35,6 +36,9 @@ let cachedPublicRevision: number | null = null;
 let cachedPublicBody: string | null = null;
 let cachedAdminRevision: number | null = null;
 let cachedAdminBody: string | null = null;
+let cachedMangaState: { state: MangaCatalogState; fetchedAt: number } | null = null;
+const MANGA_STATE_CACHE_TTL_MS = 30_000;
+const MANGA_STATE_STALE_MAX_MS = 5 * 60_000;
 
 function json(data: unknown, status = 200, headers?: HeadersInit): Response {
   return Response.json(data, {
@@ -106,7 +110,7 @@ async function createTemporaryCredentials(env: Env): Promise<TemporaryCredential
   const payload = base64Url(encoder.encode(JSON.stringify({
     bucket: "yume-catalog",
     actions: ["GetObject", "HeadObject"],
-    paths: { prefixPaths: ["catalog/v1/"] },
+    paths: { prefixPaths: ["catalog/v1/", "manga/v1/"] },
     sub: env.R2_ACCOUNT_ID,
     iss: env.R2_ACCESS_KEY_ID,
     aud: host,
@@ -319,6 +323,29 @@ async function loadPublicSnapshot(request: Request, env: Env): Promise<Response>
   return responseFor(request, snapshot.body, current.revision);
 }
 
+async function loadMangaState(env: Env): Promise<Response> {
+  const now = Date.now();
+  if (cachedMangaState && now - cachedMangaState.fetchedAt < MANGA_STATE_CACHE_TTL_MS) {
+    return json(cachedMangaState.state, 200, { "X-Yume-Manga-Catalog-Revision": String(cachedMangaState.state.revision) });
+  }
+  try {
+    const object = await readR2Text(env, MANGA_CATALOG_KEY);
+    const state = object ? JSON.parse(object.body) as MangaCatalogState : emptyMangaCatalogState();
+    if (state.schemaVersion !== 1 || !Number.isSafeInteger(state.revision) || state.revision < 0 || !Array.isArray(state.items)) {
+      return json({ error: "invalid_manga_catalog_state" }, 503);
+    }
+    cachedMangaState = { state, fetchedAt: now };
+    return json(state, 200, { "X-Yume-Manga-Catalog-Revision": String(state.revision) });
+  } catch (error) {
+    if (cachedMangaState && now - cachedMangaState.fetchedAt <= MANGA_STATE_STALE_MAX_MS) {
+      return json(cachedMangaState.state, 200, {
+        "X-Yume-Manga-Catalog-Revision": String(cachedMangaState.state.revision),
+        "X-Yume-Manga-Catalog-Stale": "1",
+      });
+    }
+    throw error;
+  }
+}
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -327,7 +354,9 @@ export default {
     if (!validToken(request.headers.get("X-Yume-Reader-Token") ?? "", env.CATALOG_READER_TOKEN ?? "")) {
       return json({ error: "unauthorized" }, 401);
     }
-    if (new URL(request.url).pathname !== "/v1/state") return json({ error: "not_found" }, 404);
+    const pathname = new URL(request.url).pathname;
+    if (pathname === "/v1/manga-state") return await loadMangaState(env);
+    if (pathname !== "/v1/state") return json({ error: "not_found" }, 404);
 
     try {
       const url = new URL(request.url);

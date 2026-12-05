@@ -276,8 +276,9 @@ export function AnimeComments({ animeId, language }: Props) {
   }, [loadInitial]);
   useEffect(() => {
     let active = true;
-    const poll = async () => {
-      if (!active || pollLock.current || document.visibilityState === "hidden") return;
+    const poll = async (): Promise<boolean> => {
+      let hadUpdates = false;
+      if (!active || pollLock.current || document.visibilityState === "hidden") return false;
       pollLock.current = true;
       const since = lastUpdateAt.current;
       try {
@@ -288,7 +289,8 @@ export function AnimeComments({ animeId, language }: Props) {
           headers: { Accept: "application/json" },
         });
         const payload = await response.json().catch(() => ({})) as LiveUpdatesResponse;
-        if (!active || !response.ok || !Array.isArray(payload.updates)) return;
+        if (!active || !response.ok || !Array.isArray(payload.updates)) return false;
+        hadUpdates = payload.updates.length > 0;
         setComments(current => {
           const next = [...current];
           for (const update of payload.updates!) {
@@ -322,15 +324,25 @@ export function AnimeComments({ animeId, language }: Props) {
       } finally {
         pollLock.current = false;
       }
+      return hadUpdates;
     };
     let timer: number | null = null;
+    let pollDelay = 30_000;
     const startPolling = () => {
       if (!active || timer !== null || document.visibilityState !== "visible") return;
-      timer = window.setInterval(() => { void poll(); }, 30_000);
+      timer = window.setTimeout(async () => {
+        timer = null;
+        const changed = await poll();
+        if (!active || document.visibilityState !== "visible") return;
+        // Quiet threads back off gradually; active discussions return to the
+        // normal 30-second cadence. Hidden tabs never keep a polling timer.
+        pollDelay = changed ? 30_000 : Math.min(90_000, pollDelay + 15_000);
+        startPolling();
+      }, pollDelay);
     };
     const stopPolling = () => {
       if (timer === null) return;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       timer = null;
     };
     const onVisibility = () => {
@@ -339,6 +351,7 @@ export function AnimeComments({ animeId, language }: Props) {
         return;
       }
       // Catch up immediately when the user returns to the discussion.
+      pollDelay = 30_000;
       void poll();
       startPolling();
     };

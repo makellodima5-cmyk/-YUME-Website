@@ -94,8 +94,10 @@ export const Route = createFileRoute("/")({
   // Home, catalogue and collections share one immutable R2 snapshot.
   // Reuse it across navigation instead of re-reading the full catalogue after 30 seconds.
   staleTime: 5 * 60 * 1000,
-  head: () => {
+  head: ({ search }) => {
     const image = absoluteImageUrl(homeSocialImage);
+    const privateSections = new Set(["admin", "my", "profile", "favorites", "watchlist", "history", "tracked-titles", "notifications", "privacy"]);
+    const noindex = Boolean(search.section && privateSections.has(search.section));
     return {
       meta: [
         { title: "Yubera — смотри аниме онлайн" },
@@ -112,6 +114,7 @@ export const Route = createFileRoute("/")({
         { property: "og:url", content: canonicalUrl("/") },
         ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []),
         { name: "twitter:card", content: "summary_large_image" },
+        ...(noindex ? [{ name: "robots", content: "noindex, nofollow" }] : []),
       ],
       links: [{ rel: "canonical", href: canonicalUrl("/") }],
     };

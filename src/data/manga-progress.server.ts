@@ -1,6 +1,5 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { readMangaCatalogState } from "@/data/manga-catalog.server";
-import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -23,13 +22,10 @@ async function currentUserId(request:Request,db:Database):Promise<string|null>{
 const ID=/^(mangalib|remanga|comick|mangadex):[A-Za-z0-9_-]{1,100}$/;
 export async function handleMangaProgress(request:Request):Promise<Response>{
  if(request.method!=="GET"&&request.method!=="POST")return json({error:"method_not_allowed"},405);
- if(request.method==="POST"){
-  const limit=await enforceRateLimit(env().KODIK_RATE_LIMITER,request,"manga-progress");
-  if(limit==="limited")return json({error:"rate_limited"},429);
-  if(limit!=="allowed")return json({error:"rate_limiter_unavailable"},503);
-  if(!isSameOriginRequest(request))return json({error:"cross_origin_request"},403);
- }
- if(!await hasTelegramAdminIdentity(request))return json({error:"admin_required"},403);
+ const limit=await enforceRateLimit(env().KODIK_RATE_LIMITER,request,"manga-progress");
+ if(limit==="limited")return json({error:"rate_limited"},429);
+ if(limit!=="allowed")return json({error:"rate_limiter_unavailable"},503);
+ if(request.method==="POST"&&!isSameOriginRequest(request))return json({error:"cross_origin_request"},403);
  const db=env().YUME_DB;if(!db)return json({error:"database_unavailable"},503);
  const userId=await currentUserId(request,db);if(!userId)return json({error:"authentication_required"},401);
  if(request.method==="GET"){

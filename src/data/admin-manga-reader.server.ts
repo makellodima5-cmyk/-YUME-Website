@@ -1,13 +1,66 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { readMangaCatalogState } from "@/data/manga-catalog.server";
 import { readCatalogState } from "@/data/catalog-r2.server";
-import { applyMangaManualMetadata, findAnimeForManga, type MangaImportRecord, type MangaProvider } from "@/data/manga-catalog.shared";
+import { applyMangaManualMetadata, findAnimeForManga, findRelatedManga, type MangaImportRecord, type MangaProvider, type MangaRelatedRecord } from "@/data/manga-catalog.shared";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 type Environment = Record<string, unknown> & { KODIK_RATE_LIMITER?: unknown; YUME_AUTH_SESSION_SECRET?: string };
 type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
 type Chapter = { id: string; label: string; number: string; volume: string | null; branchId?: string; pages?: number; publishedAt?: string | null };
+
+// Provider feeds are shared public metadata. Keep bounded isolate-local caches;
+// public chapter/page/image responses expose short-lived browser cache headers.
+const CHAPTER_CACHE_TTL_MS = 10 * 60 * 1000;
+const CHAPTER_STALE_MAX_MS = 6 * 60 * 60 * 1000;
+const PAGE_LIST_CACHE_TTL_MS = 10 * 60 * 1000;
+const chapterCache = new Map<string, { value: Chapter[]; fetchedAt: number }>();
+const pageListCache = new Map<string, { value: string[]; fetchedAt: number }>();
+
+function cacheKey(item: MangaImportRecord, suffix: string): string {
+  return [item.id, item.sourceUpdatedAt ?? item.importedAt ?? "", suffix].join(":");
+}
+function trimCache<T>(cache: Map<string, T>, maxEntries = 100): void {
+  while (cache.size > maxEntries) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
+async function cachedChaptersFor(item: MangaImportRecord): Promise<Chapter[]> {
+  const key = cacheKey(item, "chapters");
+  const cached = chapterCache.get(key);
+  const now = Date.now();
+  if (cached && now - cached.fetchedAt < CHAPTER_CACHE_TTL_MS) return cached.value;
+  try {
+    const value = await chaptersFor(item);
+    chapterCache.set(key, { value, fetchedAt: Date.now() });
+    trimCache(chapterCache);
+    return value;
+  } catch (error) {
+    const fallback = chapterCache.get(key);
+    if (fallback && Date.now() - fallback.fetchedAt <= CHAPTER_STALE_MAX_MS) return fallback.value;
+    throw error;
+  }
+}
+
+async function cachedPagesFor(item: MangaImportRecord, chapterId: string): Promise<string[]> {
+  const key = cacheKey(item, "pages:" + chapterId);
+  const cached = pageListCache.get(key);
+  const now = Date.now();
+  if (cached && now - cached.fetchedAt < PAGE_LIST_CACHE_TTL_MS) return cached.value;
+  try {
+    const value = await pagesFor(item, chapterId);
+    pageListCache.set(key, { value, fetchedAt: Date.now() });
+    trimCache(pageListCache);
+    return value;
+  } catch (error) {
+    const fallback = pageListCache.get(key);
+    if (fallback && Date.now() - fallback.fetchedAt <= CHAPTER_STALE_MAX_MS) return fallback.value;
+    throw error;
+  }
+}
+
 function environment(): Environment {
   try { return cloudflareEnv as unknown as Environment; }
   catch { return ((globalThis as RuntimeGlobal).__YUME_RUNTIME_ENV__ ?? {}) as Environment; }
@@ -357,6 +410,44 @@ function publicMangaRecord(item: MangaImportRecord) {
   return visible;
 }
 
+export async function getPublicMangaDetail(id: string, includeRelated = true) {
+  const state = await readMangaCatalogState();
+  const item = itemFromState(id, state.items);
+  if (!item) return null;
+  let chapterCount = item.chapterCount;
+  if (includeRelated) {
+    try {
+      const liveChapters = await cachedChaptersFor(item);
+      if (liveChapters.length > 0) chapterCount = liveChapters.length;
+    } catch {
+      // Preserve the last imported count when the provider is temporarily unavailable.
+    }
+  }
+  let animeMatches: ReturnType<typeof findAnimeForManga> = [];
+  if (includeRelated) {
+    try {
+      const animeState = await readCatalogState();
+      animeMatches = findAnimeForManga(item, animeState.items);
+    } catch {
+      // Public manga metadata remains available if the anime catalogue is unavailable.
+    }
+  }
+  const relatedRecord = (record: MangaImportRecord): MangaRelatedRecord => {
+    const visible = applyMangaManualMetadata(record);
+    return {
+      id: visible.id,
+      title: visible.title,
+      alternativeTitles: visible.alternativeTitles,
+      kind: visible.kind,
+      genres: visible.genres,
+      sourceRating: visible.sourceRating,
+      coverUrl: visible.coverUrl,
+      status: visible.status,
+    };
+  };
+  const relatedManga = includeRelated ? findRelatedManga(relatedRecord(item), state.items.map(relatedRecord)) : [];
+  return { manga: { ...publicMangaRecord(item), chapterCount }, animeMatches, relatedManga };
+}
 export async function handleAdminMangaReader(request: Request, allowPublicReadOnly = false): Promise<Response> {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { Allow: "GET" });
   const requestedAction = new URL(request.url).searchParams.get("action");
@@ -416,7 +507,7 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
       }));
       return new Response(limitedBody, { status: 200, headers: {
         "Content-Type": contentType,
-        "Cache-Control": "private, max-age=3600",
+        "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
       } });
@@ -426,13 +517,12 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
     const item = itemFromState(id, state.items);
     if (!item) return json({ error: "manga_not_found" }, 404);
     if (action === "info") {
-      const manga = applyMangaManualMetadata(item);
       let chapterCount = item.chapterCount;
       try {
-        const liveChapters = await chaptersFor(item);
+        const liveChapters = await cachedChaptersFor(item);
         if (liveChapters.length > 0) chapterCount = liveChapters.length;
       } catch {
-        // Keep the last imported count if the provider's chapter feed is temporarily unavailable.
+        // Keep the last imported count if the provider chapter feed is temporarily unavailable.
       }
       let animeMatches: ReturnType<typeof findAnimeForManga> = [];
       try {
@@ -441,19 +531,28 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
       } catch {
         // Manga details remain readable if the anime catalogue is temporarily unavailable.
       }
-      return json({ manga: { ...publicMangaRecord(item), chapterCount }, animeMatches });
+      const relatedRecord = (record: MangaImportRecord): MangaRelatedRecord => {
+        const visible = applyMangaManualMetadata(record);
+        return { id: visible.id, title: visible.title, alternativeTitles: visible.alternativeTitles, kind: visible.kind, genres: visible.genres, sourceRating: visible.sourceRating, coverUrl: visible.coverUrl, status: visible.status };
+      };
+      const relatedManga = findRelatedManga(relatedRecord(item), state.items.map(relatedRecord));
+      return json({ manga: { ...publicMangaRecord(item), chapterCount }, animeMatches, relatedManga });
     }
     if (action === "chapters") {
-      const chapters = await chaptersFor(item);
-      return json({ manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
+      const chapters = await cachedChaptersFor(item);
+      const response = json({ manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
+      response.headers.set("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+      return response;
     }
     if (action === "pages") {
       const chapterId = url.searchParams.get("chapterId") ?? "";
       if (chapterId.length < 1 || chapterId.length > 120) return json({ error: "invalid_chapter" }, 400);
-      const pages = await pagesFor(item, chapterId);
+      const pages = await cachedPagesFor(item, chapterId);
       if (!pages.length) return json({ error: "chapter_pages_unavailable" }, 502);
       const signedPages = await Promise.all(pages.map(async source => "/api/manga-reader?action=image&id=" + encodeURIComponent(item.id) + "&source=" + encodeURIComponent(source) + "&sig=" + await signImageSource(source)));
-      return json({ pages: signedPages });
+      const response = json({ pages: signedPages });
+      response.headers.set("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+      return response;
     }
     return json({ error: "unknown_action" }, 400);
   } catch (error) {

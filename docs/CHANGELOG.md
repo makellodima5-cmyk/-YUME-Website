@@ -1,3 +1,11 @@
+## 0.3.137
+- Serve built assets, public images, robots, and static text files directly through Cloudflare Assets; cache fingerprinted bundles immutably, keep SSR HTML/private JSON non-cacheable by default, and retain Worker-first application/API routing.
+- Allow authenticated Telegram users to save their own manga reading progress and ratings; retain same-origin protection, session-derived identity, atomic upserts, and rate limiting.
+- Cache manga chapter and page manifests per Worker isolate, coalesce concurrent provider requests, and use bounded stale fallback during temporary provider failures.
+- Route public manga catalogue reads through the private R2 Reader, with a bounded isolate cache and coordinator fallback; allow short browser caching only for the public catalogue response and return related manga in the detail payload to remove duplicate reads.
+- Back off comment polling during quiet discussions, stop polling while tabs are hidden, and catch up when users return; add a composite D1 index for incremental cross-thread polling.
+- Render manga detail data and SEO metadata from one server-side loader, remove duplicate client catalogue/detail reads, and include public manga URLs in the workers.dev sitemap.
+
 ## 0.3.136
 - Add a dedicated anime detail-page Related shelf using Shikimori's explicit anime relationship labels and IDs; only entries already present in the Yubera catalogue are shown.
 - Cache normalized Shikimori relations for six hours and match them to the catalogue by exact Shikimori IDs, excluding manga/ranobe, current titles, duplicates, and titles absent from the catalogue.

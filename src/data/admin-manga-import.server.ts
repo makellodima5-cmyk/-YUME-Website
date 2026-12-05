@@ -366,7 +366,9 @@ export async function handleAdminMangaImport(request: Request, allowPublicRead =
           response.animeOptions = [];
         }
       }
-      return json(response);
+      const result = json(response);
+      if (allowPublicRead && !includeAnime) result.headers.set("Cache-Control", "public, max-age=15, stale-while-revalidate=30");
+      return result;
     }
     const raw = await request.text();
     if (raw.length > 48_000) return json({ error: "request_too_large" }, 413);
