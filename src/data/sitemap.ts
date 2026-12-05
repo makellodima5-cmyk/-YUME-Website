@@ -10,7 +10,7 @@ function xmlEscape(value: string): string {
 }
 
 export function buildSitemapXml(animeIds: readonly string[], mangaIds: readonly string[] = []): string {
-  const uniqueAnimeIds = Array.from(new Set(animeIds.filter((id) => /^\\d+$/.test(id))));
+    const uniqueAnimeIds = Array.from(new Set(animeIds.filter((id) => /^\d+$/.test(id))));
   const uniqueMangaIds = Array.from(new Set(mangaIds.filter((id) => /^(mangalib|remanga|comick|mangadex):[A-Za-z0-9_-]{1,100}$/.test(id))));
   const urls = [
     canonicalUrl("/"),
