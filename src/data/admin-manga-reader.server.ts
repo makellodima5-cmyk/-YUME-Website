@@ -1,7 +1,7 @@
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { readMangaCatalogState } from "@/data/manga-catalog.server";
 import { readCatalogState } from "@/data/catalog-r2.server";
-import { applyMangaManualMetadata, findAnimeForManga, type MangaImportRecord, type MangaProvider } from "@/data/manga-catalog.shared";
+import { applyMangaManualMetadata, findAnimeForManga, findRelatedManga, type MangaImportRecord, type MangaProvider, type MangaRelatedRecord } from "@/data/manga-catalog.shared";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -484,25 +484,7 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
     const state = await readMangaCatalogState();
     const item = itemFromState(id, state.items);
     if (!item) return json({ error: "manga_not_found" }, 404);
-    if (action === "info") {
-      const manga = applyMangaManualMetadata(item);
-      let chapterCount = item.chapterCount;
-      try {
-        const liveChapters = await cachedChaptersFor(item);
-        if (liveChapters.length > 0) chapterCount = liveChapters.length;
-      } catch {
-        // Keep the last imported count if the provider's chapter feed is temporarily unavailable.
-      }
-      let animeMatches: ReturnType<typeof findAnimeForManga> = [];
-      try {
-        const animeState = await readCatalogState();
-        animeMatches = findAnimeForManga(item, animeState.items);
-      } catch {
-        // Manga details remain readable if the anime catalogue is temporarily unavailable.
-      }
-      return json({ manga: { ...publicMangaRecord(item), chapterCount }, animeMatches });
-    }
-    if (action === "chapters") {
+    if (action === "info") {\n      let chapterCount = item.chapterCount;\n      try {\n        const liveChapters = await cachedChaptersFor(item);\n        if (liveChapters.length > 0) chapterCount = liveChapters.length;\n      } catch {\n        // Keep the last imported count if the provider chapter feed is temporarily unavailable.\n      }\n      let animeMatches: ReturnType<typeof findAnimeForManga> = [];\n      try {\n        const animeState = await readCatalogState();\n        animeMatches = findAnimeForManga(item, animeState.items);\n      } catch {\n        // Manga details remain readable if the anime catalogue is temporarily unavailable.\n      }\n      const relatedRecord = (record: MangaImportRecord): MangaRelatedRecord => {\n        const visible = applyMangaManualMetadata(record);\n        return { id: visible.id, title: visible.title, alternativeTitles: visible.alternativeTitles, kind: visible.kind, genres: visible.genres, sourceRating: visible.sourceRating, coverUrl: visible.coverUrl, status: visible.status };\n      };\n      const relatedManga = findRelatedManga(relatedRecord(item), state.items.map(relatedRecord));\n      return json({ manga: { ...publicMangaRecord(item), chapterCount }, animeMatches, relatedManga });\n    }\n    if (action === "chapters") {
       const chapters = await cachedChaptersFor(item);
       return json({ manga: { id: item.id, title: item.title, coverUrl: item.coverUrl, provider: item.provider, sourceUrl: item.sourceUrl }, chapters });
     }
