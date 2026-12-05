@@ -946,7 +946,7 @@ function Index() {
         const remainingFailed = Array.from(new Set(failedIds));
         setCatalogSelected(remainingFailed);
         setAdminImportMessage(language === "ru"
-          ? "Получено баннеров: " + totals.fetched + "; без совпадения в Kitsu: " + totals.notFound + "; без изменений: " + totals.unchanged + "; ошибок: " + totals.errors + (remainingFailed.length ? ". Необработанные записи оставлены выбранными: " + remainingFailed.length + "." : ".")
+          ? "Получено баннеров: " + totals.fetched + "; без совпадения в Kitsu: " + totals.notFound + "; без изменений: " + totals.unchanged + "; ошибок: " + totals.errors + (remainingFailed.length ? ". Необработанные записи оставлены выбранными: " + remainingFailed.length + "." : ".") + (lastErrorMessage ? " Причина: " + lastErrorMessage : "")
           : "Banners fetched: " + totals.fetched + "; no Kitsu match: " + totals.notFound + "; unchanged: " + totals.unchanged + "; errors: " + totals.errors + (remainingFailed.length ? ". Failed records remain selected: " + remainingFailed.length + "." : ".") + (lastErrorMessage ? " Reason: " + lastErrorMessage : ""));
         await refreshCatalogQuality();
         return;
