@@ -16,10 +16,16 @@ export type KitsuAnimePayload = {
     attributes?: { coverImage?: { original?: string | null; large?: string | null } | null };
   } | null;
 };
-export function buildKitsuMappingUrl(shikimoriId: string): string {
+export function normalizeKitsuMalId(value: unknown): string | null {
+  const candidate = typeof value === "number" && Number.isSafeInteger(value) ? String(value) : typeof value === "string" ? value.trim() : "";
+  return /^[1-9]\\d{0,11}$/.test(candidate) ? candidate : null;
+}
+export function buildKitsuMappingUrl(malId: string): string {
+  const externalId = normalizeKitsuMalId(malId);
+  if (!externalId) throw new Error("Invalid MyAnimeList anime ID.");
   const params = new URLSearchParams({
     "filter[externalSite]": "myanimelist/anime",
-    "filter[externalId]": shikimoriId,
+    "filter[externalId]": externalId,
     include: "item",
   });
   return "https://kitsu.io/api/edge/mappings?" + params.toString();
@@ -53,7 +59,7 @@ export function extractKitsuMappingId(payload: KitsuMappingPayload, shikimoriId:
 }
 export function extractKitsuBannerFromIncluded(payload: KitsuMappingPayload, kitsuId: string): { kitsuId: string; bannerUrl: string } | null {
   const anime = (payload.included ?? []).find(entry => entry.type === "anime" && entry.id === kitsuId);
-  const bannerUrl = [anime?.attributes?.coverImage?.original, anime?.attributes?.coverImage?.large].find(isSafeKitsuBannerUrl);
+  const bannerUrl = [anime?.attributes?.coverImage?.large, anime?.attributes?.coverImage?.original].find(isSafeKitsuBannerUrl);
   return bannerUrl ? { kitsuId, bannerUrl } : null;
 }
 export function extractKitsuBanner(payload: KitsuMappingPayload, shikimoriId: string): { kitsuId: string; bannerUrl: string } | null {
@@ -62,7 +68,7 @@ export function extractKitsuBanner(payload: KitsuMappingPayload, shikimoriId: st
 }
 export function extractKitsuBannerFromAnime(payload: KitsuAnimePayload, expectedKitsuId: string): { kitsuId: string; bannerUrl: string } | null {
   if (payload.data?.type !== "anime" || payload.data.id !== expectedKitsuId) return null;
-  const bannerUrl = [payload.data.attributes?.coverImage?.original, payload.data.attributes?.coverImage?.large].find(isSafeKitsuBannerUrl);
+  const bannerUrl = [payload.data.attributes?.coverImage?.large, payload.data.attributes?.coverImage?.original].find(isSafeKitsuBannerUrl);
   return bannerUrl ? { kitsuId: expectedKitsuId, bannerUrl } : null;
 }
 export function getKitsuShikimoriId(item: { id: string; shikimoriId?: string; catalogSource?: string; worldArtId?: string }): string | null {
