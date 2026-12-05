@@ -1,11 +1,74 @@
-export type KitsuMappingPayload = { data?: Array<{ attributes?: { externalSite?: string; externalId?: string }; relationships?: { item?: { data?: { type?: string; id?: string } | null } } }>; included?: Array<{ id?: string; type?: string; attributes?: { coverImage?: { original?: string | null; large?: string | null } | null } }>; };
-export function buildKitsuMappingUrl(shikimoriId: string): string { const params = new URLSearchParams({ "filter[externalSite]": "myanimelist/anime", "filter[externalId]": shikimoriId, include: "item" }); return "https://kitsu.io/api/edge/mappings?" + params.toString(); }
-export function isSafeKitsuBannerUrl(value: unknown): value is string { if (typeof value !== "string" || value.length > 2048) return false; try { const url = new URL(value); return url.protocol === "https:" && (url.hostname === "media.kitsu.io" || url.hostname === "static.hummingbird.me") && !url.username && !url.password; } catch { return false; } }
-export function extractKitsuBanner(payload: KitsuMappingPayload, shikimoriId: string): { kitsuId: string; bannerUrl: string } | null { const mapping = (payload.data ?? []).find(entry => entry.attributes?.externalSite === "myanimelist/anime" && entry.attributes?.externalId === shikimoriId && entry.relationships?.item?.data?.type === "anime" && typeof entry.relationships.item.data.id === "string"); const kitsuId = mapping?.relationships?.item?.data?.id; if (!kitsuId) return null; const anime = (payload.included ?? []).find(entry => entry.type === "anime" && entry.id === kitsuId); const bannerUrl = anime?.attributes?.coverImage?.original ?? anime?.attributes?.coverImage?.large; return isSafeKitsuBannerUrl(bannerUrl) ? { kitsuId, bannerUrl } : null; }
+export type KitsuMappingPayload = {
+  data?: Array<{
+    attributes?: { externalSite?: string; externalId?: string };
+    relationships?: { item?: { data?: { type?: string; id?: string } | null } };
+  }>;
+  included?: Array<{
+    id?: string;
+    type?: string;
+    attributes?: { coverImage?: { original?: string | null; large?: string | null } | null };
+  }>;
+};
+export type KitsuAnimePayload = {
+  data?: {
+    id?: string;
+    type?: string;
+    attributes?: { coverImage?: { original?: string | null; large?: string | null } | null };
+  } | null;
+};
+export function buildKitsuMappingUrl(shikimoriId: string): string {
+  const params = new URLSearchParams({
+    "filter[externalSite]": "myanimelist/anime",
+    "filter[externalId]": shikimoriId,
+    include: "item",
+  });
+  return "https://kitsu.io/api/edge/mappings?" + params.toString();
+}
+export function isSafeKitsuBannerUrl(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      (url.hostname === "media.kitsu.io" || url.hostname === "static.hummingbird.me") &&
+      !url.username && !url.password &&
+      /\/cover_images\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+\.(?:avif|gif|jpe?g|png|webp)$/i.test(url.pathname) &&
+      !/%(?:2f|5c)/i.test(url.pathname) &&
+      !url.pathname.split("/").some(segment => segment === "." || segment === "..");
+  } catch {
+    return false;
+  }
+}
+/** Resolve only a unique exact MAL mapping; never guess between multiple Kitsu records. */
+export function extractKitsuMappingId(payload: KitsuMappingPayload, shikimoriId: string): string | null {
+  const matches = (payload.data ?? [])
+    .filter(entry =>
+      entry.attributes?.externalSite === "myanimelist/anime" &&
+      entry.attributes?.externalId === shikimoriId &&
+      entry.relationships?.item?.data?.type === "anime" &&
+      typeof entry.relationships.item.data.id === "string",
+    )
+    .map(entry => entry.relationships!.item!.data!.id!);
+  const uniqueIds = Array.from(new Set(matches));
+  return uniqueIds.length === 1 ? uniqueIds[0]! : null;
+}
+export function extractKitsuBannerFromIncluded(payload: KitsuMappingPayload, kitsuId: string): { kitsuId: string; bannerUrl: string } | null {
+  const anime = (payload.included ?? []).find(entry => entry.type === "anime" && entry.id === kitsuId);
+  const bannerUrl = anime?.attributes?.coverImage?.original ?? anime?.attributes?.coverImage?.large;
+  return isSafeKitsuBannerUrl(bannerUrl) ? { kitsuId, bannerUrl } : null;
+}
+export function extractKitsuBanner(payload: KitsuMappingPayload, shikimoriId: string): { kitsuId: string; bannerUrl: string } | null {
+  const kitsuId = extractKitsuMappingId(payload, shikimoriId);
+  return kitsuId ? extractKitsuBannerFromIncluded(payload, kitsuId) : null;
+}
+export function extractKitsuBannerFromAnime(payload: KitsuAnimePayload, expectedKitsuId: string): { kitsuId: string; bannerUrl: string } | null {
+  if (payload.data?.type !== "anime" || payload.data.id !== expectedKitsuId) return null;
+  const bannerUrl = payload.data.attributes?.coverImage?.original ?? payload.data.attributes?.coverImage?.large;
+  return isSafeKitsuBannerUrl(bannerUrl) ? { kitsuId: expectedKitsuId, bannerUrl } : null;
+}
 export function getKitsuShikimoriId(item: { id: string; shikimoriId?: string; catalogSource?: string; worldArtId?: string }): string | null {
-  // A numeric World Art animation ID can also be the catalogue ID. Do not
-  // mistake it for a Shikimori ID unless a separate Shikimori ID is present.
-  const candidate = item.shikimoriId || (item.worldArtId && item.id === item.worldArtId ? "" : item.id);
+  // Kodik records must carry an explicit Shikimori ID. Their numeric catalogue
+  // IDs may belong to World Art and must never be guessed as MAL/Shikimori IDs.
+  const candidate = item.catalogSource === "kodik" ? item.shikimoriId : (item.shikimoriId || item.id);
   return typeof candidate === "string" && /^[1-9]\d{0,11}$/.test(candidate) ? candidate : null;
 }
 export function getKitsuBannerQuality(item: {
@@ -16,10 +79,13 @@ export function getKitsuBannerQuality(item: {
   return {
     requiresShikimoriArtwork,
     missingPoster: requiresShikimoriArtwork && !item.posterUrl?.trim(),
-    // Only a validated Kitsu cover counts as the requested wide banner.
     missingBanner: requiresShikimoriArtwork && !isSafeKitsuBannerUrl(item.bannerUrl),
   };
 }
 export function normalizeKitsuBannerCatalogIds(value: unknown): string[] {
-  return Array.from(new Set((Array.isArray(value) ? value : []).filter((id): id is string => typeof id === "string" && /^(?:\d{1,20}|wa-cinema-\d{1,12})$/.test(id)))).slice(0, 100);
+  return Array.from(new Set(
+    (Array.isArray(value) ? value : []).filter(
+      (id): id is string => typeof id === "string" && /^(?:\d{1,20}|wa-cinema-\d{1,12})$/.test(id),
+    ),
+  )).slice(0, 100);
 }

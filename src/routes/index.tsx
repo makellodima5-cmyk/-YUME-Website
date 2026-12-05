@@ -897,20 +897,72 @@ function Index() {
 
   const runCatalogQualityAction = async (action: "repair" | "delete" | "fetch_banners") => {
     if (!isAdmin || catalogQualityBusy || catalogSelected.length === 0) return;
-    const ids = catalogSelected.slice(0,100);
+    const ids = catalogSelected.slice(0, 100);
     if (action === "delete" && !window.confirm(language === "ru" ? "Удалить выбранные записи (" + ids.length + ")? Это действие нельзя отменить." : "Delete " + ids.length + " selected records? This cannot be undone.")) return;
     setCatalogQualityBusy(true);
     setAdminImportMessage("");
     try {
-      const response = await fetch("/api/admin/catalog-import", {method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,ids})});
-      const payload = await response.json().catch(() => ({})) as {isAdmin?:boolean;error?:string;message?:string;deleted?:number;repaired?:number;notFound?:number;stillIncomplete?:number;fetched?:number;errors?:number;unchanged?:number};
+      if (action === "fetch_banners") {
+        const totals = { fetched: 0, notFound: 0, errors: 0, unchanged: 0 };
+        const failedIds: string[] = [];
+        const batchSize = 6;
+        let processed = 0;
+        for (let offset = 0; offset < ids.length; offset += batchSize) {
+          const batch = ids.slice(offset, offset + batchSize);
+          const response = await fetch("/api/admin/catalog-import", {
+            method: "POST", credentials: "same-origin", cache: "no-store",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, ids: batch }),
+          });
+          const payload = await response.json().catch(() => ({})) as {
+            isAdmin?: boolean; error?: string; message?: string; fetched?: number;
+            notFound?: number; errors?: number; unchanged?: number; failedIds?: string[];
+            retryAfterMs?: number; rateLimited?: boolean;
+          };
+          if (!response.ok || payload.isAdmin !== true) {
+            throw new Error(payload.message ?? payload.error ?? (language === "ru" ? "Импорт баннеров не выполнен." : "Banner import failed."));
+          }
+          totals.fetched += payload.fetched ?? 0;
+          totals.notFound += payload.notFound ?? 0;
+          totals.errors += payload.errors ?? 0;
+          totals.unchanged += payload.unchanged ?? 0;
+          failedIds.push(...(payload.failedIds ?? []));
+          processed += batch.length;
+          setCatalogSelected(Array.from(new Set([...failedIds, ...ids.slice(offset + batch.length)])));
+          setAdminImportMessage(language === "ru"
+            ? "Импорт баннеров: обработано " + processed + "/" + ids.length + "; получено " + totals.fetched + "."
+            : "Banner import: processed " + processed + "/" + ids.length + "; fetched " + totals.fetched + ".");
+          if (payload.rateLimited && payload.retryAfterMs) {
+            const waitMs = Math.min(Math.max(1000, payload.retryAfterMs), 60000);
+            setAdminImportMessage(language === "ru"
+              ? "Kitsu ограничил частоту запросов. Продолжение через " + Math.ceil(waitMs / 1000) + " сек."
+              : "Kitsu rate limited the requests. Continuing in " + Math.ceil(waitMs / 1000) + " seconds.");
+            await new Promise(resolve => window.setTimeout(resolve, waitMs));
+          }
+        }
+        const remainingFailed = Array.from(new Set(failedIds));
+        setCatalogSelected(remainingFailed);
+        setAdminImportMessage(language === "ru"
+          ? "Получено баннеров: " + totals.fetched + "; без совпадения в Kitsu: " + totals.notFound + "; без изменений: " + totals.unchanged + "; ошибок: " + totals.errors + (remainingFailed.length ? ". Необработанные записи оставлены выбранными: " + remainingFailed.length + "." : ".")
+          : "Banners fetched: " + totals.fetched + "; no Kitsu match: " + totals.notFound + "; unchanged: " + totals.unchanged + "; errors: " + totals.errors + (remainingFailed.length ? ". Failed records remain selected: " + remainingFailed.length + "." : "."));
+        await refreshCatalogQuality();
+        return;
+      }
+
+      const response = await fetch("/api/admin/catalog-import", {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ids }),
+      });
+      const payload = await response.json().catch(() => ({})) as {
+        isAdmin?: boolean; error?: string; message?: string; deleted?: number;
+        repaired?: number; notFound?: number; stillIncomplete?: number;
+      };
       if (!response.ok || payload.isAdmin !== true) throw new Error(payload.message ?? payload.error ?? (language === "ru" ? "Операция не выполнена." : "Operation failed."));
       setCatalogSelected([]);
       setAdminImportMessage(action === "delete"
         ? (language === "ru" ? "Удалено записей: " + (payload.deleted ?? 0) + "." : "Records deleted: " + (payload.deleted ?? 0) + ".")
-        : action === "fetch_banners"
-          ? (language === "ru" ? "Получено баннеров: " + (payload.fetched ?? 0) + "; без баннера в Kitsu: " + (payload.notFound ?? 0) + "; ошибок: " + (payload.errors ?? 0) + "." : "Banners found: " + (payload.fetched ?? 0) + "; missing in Kitsu: " + (payload.notFound ?? 0) + "; errors: " + (payload.errors ?? 0) + ".")
-          : (language === "ru" ? "Обновлено: " + (payload.repaired ?? 0) + "; не найдено в Shikimori: " + (payload.notFound ?? 0) + "; всё ещё неполных по данным источника: " + (payload.stillIncomplete ?? 0) + "." : "Updated: " + (payload.repaired ?? 0) + "; not found on Shikimori: " + (payload.notFound ?? 0) + "; still incomplete at source: " + (payload.stillIncomplete ?? 0) + "."));
+        : (language === "ru" ? "Обновлено: " + (payload.repaired ?? 0) + "; не найдено в Shikimori: " + (payload.notFound ?? 0) + "; всё ещё неполных по данным источника: " + (payload.stillIncomplete ?? 0) + "." : "Updated: " + (payload.repaired ?? 0) + "; not found on Shikimori: " + (payload.notFound ?? 0) + "; still incomplete at source: " + (payload.stillIncomplete ?? 0) + "."));
       await refreshCatalogQuality();
     } catch (error) {
       setAdminImportMessage(error instanceof Error ? error.message : (language === "ru" ? "Операция не удалась." : "Operation failed."));
@@ -918,7 +970,6 @@ function Index() {
       setCatalogQualityBusy(false);
     }
   };
-
 
 
   const resetMetadataRefresh = async () => {

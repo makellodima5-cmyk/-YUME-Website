@@ -1,3 +1,7 @@
+## 0.3.131
+- Harden Kitsu banner imports with exact-ID mapping checks, conservative request pacing, bounded retries, partial-failure reporting, and smaller resumable UI batches.
+- Serve Kitsu cover images through a same-origin, host/path-allowlisted image proxy; recommendation cards fall back to posters instead of showing an indefinite skeleton when artwork is unavailable.
+
 # Что изменено в документации YUME
 
 ## YUME v0.2.0 — страница аниме и метаданные каталога

@@ -1,4 +1,4 @@
-import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuBannerQuality, getKitsuShikimoriId, isSafeKitsuBannerUrl, normalizeKitsuBannerCatalogIds } from "@/data/kitsu-banners";
+import { buildKitsuMappingUrl, extractKitsuBanner, extractKitsuBannerFromAnime, extractKitsuMappingId, getKitsuBannerQuality, getKitsuShikimoriId, isSafeKitsuBannerUrl, normalizeKitsuBannerCatalogIds } from "@/data/kitsu-banners";
 import { describe, expect, it } from "vitest";
 import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus, shouldRetryAdminCatalogImport, nextAdminCatalogImportConsecutiveErrors } from "@/data/admin-catalog-import.server";
 
@@ -416,10 +416,32 @@ describe("Kitsu wide banner mapping", () => {
     const payload = { data: [{ attributes: { externalSite: "myanimelist/anime", externalId: "20" }, relationships: { item: { data: { type: "anime", id: "11" } } } }], included: [{ id: "11", type: "anime", attributes: { coverImage: { original: "https://evil.example/banner.jpg" } } }] };
     expect(extractKitsuBanner(payload, "2")).toBeNull(); expect(extractKitsuBanner(payload, "20")).toBeNull(); expect(isSafeKitsuBannerUrl("http://media.kitsu.io/banner.jpg")).toBe(false);
   });
+  it("accepts only a unique exact mapping and can recover a missing included cover", () => {
+    const mapping = {
+      data: [{ attributes: { externalSite: "myanimelist/anime", externalId: "1535" }, relationships: { item: { data: { type: "anime", id: "1376" } } } }],
+    };
+    expect(extractKitsuMappingId(mapping, "1535")).toBe("1376");
+    expect(extractKitsuBannerFromAnime({
+      data: { id: "1376", type: "anime", attributes: { coverImage: { large: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" } } },
+    }, "1376")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" });
+    expect(extractKitsuBannerFromAnime({
+      data: { id: "wrong", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.io/anime/cover_images/1376/original.jpg" } } },
+    }, "1376")).toBeNull();
+    expect(extractKitsuMappingId({
+      data: [
+        { attributes: { externalSite: "myanimelist/anime", externalId: "1535" }, relationships: { item: { data: { type: "anime", id: "1376" } } } },
+        { attributes: { externalSite: "myanimelist/anime", externalId: "1535" }, relationships: { item: { data: { type: "anime", id: "9999" } } } },
+      ],
+    }, "1535")).toBeNull();
+  });
+  it("rejects poster paths when validating Kitsu wide banners", () => {
+    expect(isSafeKitsuBannerUrl("https://media.kitsu.io/anime/poster_images/1/original.jpg")).toBe(false);
+    expect(isSafeKitsuBannerUrl("https://media.kitsu.io/anime/cover_images/1/original.jpg")).toBe(true);
+  });
   it("requires explicit Shikimori ID for World Art/Kodik titles", () => {
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik", shikimoriId: "200" })).toBe("200");
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik" })).toBeNull();
-    expect(getKitsuShikimoriId({ id: "200", catalogSource: "kodik" })).toBe("200");
+    expect(getKitsuShikimoriId({ id: "200", catalogSource: "kodik" })).toBeNull();
     expect(getKitsuShikimoriId({ id: "200", worldArtId: "200", catalogSource: "kodik" })).toBeNull();
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", worldArtId: "10", shikimoriId: "200", catalogSource: "kodik" })).toBe("200");
     expect(normalizeKitsuBannerCatalogIds(["1535", "wa-cinema-10", "bad/id", "1535"])).toEqual(["1535", "wa-cinema-10"]);
