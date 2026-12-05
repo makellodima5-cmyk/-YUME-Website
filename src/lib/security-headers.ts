@@ -79,6 +79,10 @@ export async function applySecurityHeaders(response: Response, requestUrl: strin
   }
 
   const contentType = headers.get("Content-Type") ?? "";
+  // JSON can contain account-specific data; require explicit opt-in before shared caching.
+  if (contentType.toLowerCase().includes("json") && !headers.has("Cache-Control")) {
+    headers.set("Cache-Control", "private, no-store");
+  }
   if (contentType.toLowerCase().includes("text/html")) {
     if (!headers.has("Content-Security-Policy")) {
       const nonce = createNonce();
