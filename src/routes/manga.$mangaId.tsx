@@ -83,50 +83,14 @@ function MangaDetailPage() {
     setLoading(true); setError("");
     fetch("/api/manga-reader?action=info&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => {
-        const data = await response.json() as { manga?: MangaRecord; animeMatches?: Anime[]; error?: string };
+        const data = await response.json() as { manga?: MangaRecord; animeMatches?: Anime[]; relatedManga?: MangaRecord[]; error?: string };
         if (!response.ok) throw new Error(data.error ?? "manga_unavailable");
-        if (!controller.signal.aborted) { setItem(data.manga ?? null); setAnimeMatches(Array.isArray(data.animeMatches) ? data.animeMatches : []); }
+        if (!controller.signal.aborted) { setItem(data.manga ?? null); setAnimeMatches(Array.isArray(data.animeMatches) ? data.animeMatches : []); setRelated(Array.isArray(data.relatedManga) ? data.relatedManga : []); }
       })
       .catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "manga_unavailable"); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [id]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/manga-catalog", { credentials: "same-origin", cache: "no-store", signal: controller.signal })
-      .then(response => response.ok ? response.json() : null)
-      .then(data => {
-        if (controller.signal.aborted || !item || !Array.isArray(data?.items)) return;
-        const all = (data.items as MangaRecord[]).filter(row => row && typeof row.id === "string");
-        const relatedCandidates: MangaRelatedRecord[] = all.flatMap(candidate => {
-          if (typeof candidate.kind !== "string" || !Array.isArray(candidate.genres) || !Array.isArray(candidate.alternativeTitles)) return [];
-          return [{
-            id: candidate.id,
-            title: candidate.title,
-            alternativeTitles: candidate.alternativeTitles.filter((value): value is string => typeof value === "string"),
-            kind: candidate.kind as MangaRelatedRecord["kind"],
-            genres: candidate.genres.filter((value): value is string => typeof value === "string"),
-            sourceRating: typeof candidate.sourceRating === "number" ? candidate.sourceRating : null,
-            coverUrl: typeof candidate.coverUrl === "string" ? candidate.coverUrl : null,
-            status: typeof candidate.status === "string" ? candidate.status : null,
-          }];
-        });
-        const currentRelated: MangaRelatedRecord = {
-          id: item.id,
-          title: item.title,
-          alternativeTitles: Array.isArray(item.alternativeTitles) ? item.alternativeTitles.filter((value): value is string => typeof value === "string") : [],
-          kind: typeof item.kind === "string" ? item.kind as MangaRelatedRecord["kind"] : "unknown",
-          genres: Array.isArray(item.genres) ? item.genres.filter((value): value is string => typeof value === "string") : [],
-          sourceRating: typeof item.sourceRating === "number" ? item.sourceRating : null,
-          coverUrl: typeof item.coverUrl === "string" ? item.coverUrl : null,
-          status: typeof item.status === "string" ? item.status : null,
-        };
-        setRelated(findRelatedManga(currentRelated, relatedCandidates));
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [id, item]);
 
   const title = typeof item?.title === "string" ? item.title : "";
   const genres = Array.isArray(item?.genres) ? item.genres.filter((value): value is string => typeof value === "string" && Boolean(value.trim())) : [];
