@@ -807,7 +807,7 @@ function Index() {
         if (typeof payload.statusFilter === "string") setAdminImportStatusFilter(payload.statusFilter);
         if (typeof payload.bulkImportBlock18Plus === "boolean") setAdminBulkBlock18Plus(payload.bulkImportBlock18Plus);
         setCatalogQuality(payload.quality ?? []);
-        setCatalogQualitySummary(payload.qualitySummary ?? {total:0,incomplete:0,missingYear:0,missingPoster:0,missingDescription:0});
+        setCatalogQualitySummary(payload.qualitySummary ?? {total:0,incomplete:0,missingYear:0,missingPoster:0,missingDescription:0,missingBanner:0});
         setCatalogQualityOffset(payload.qualityOffset ?? 0);
         setCatalogQualityHasMore(payload.qualityHasMore ?? false);
         setAdminAuditLog(payload.auditLog ?? []);
