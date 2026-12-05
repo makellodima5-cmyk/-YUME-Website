@@ -1,3 +1,8 @@
+## 0.3.132
+- Resolve Kitsu mappings through Shikimori's actual `malId` field; Shikimori IDs and MyAnimeList IDs are no longer treated as interchangeable.
+- Persist resolved MAL IDs, report records without a MAL ID separately, and keep Kitsu requests serial with shared pacing and bounded Retry-After handling.
+- Prefer Kitsu's `large` cover variant and allow larger validated image responses; recommendation cards fall back to poster imagery if a banner URL cannot be proxied.
+
 ## 0.3.131
 - Harden Kitsu banner imports with exact-ID mapping checks, conservative request pacing, bounded retries, partial-failure reporting, and smaller resumable UI batches.
 - Serve Kitsu cover images through a same-origin, host/path-allowlisted image proxy; recommendation cards fall back to posters instead of showing an indefinite skeleton when artwork is unavailable.
