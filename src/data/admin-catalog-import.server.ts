@@ -1035,7 +1035,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
           try {
             response = await fetch(buildKitsuMappingUrl(shikimoriId), {
               headers: { Accept: "application/vnd.api+json", "User-Agent": "Yubera/0.3.131 (anime catalogue banners)" },
-              signal: AbortSignal.timeout(8000),
+              signal: AbortSignal.timeout(7000),
             });
           } catch {
             if (attempt < 2) {
@@ -1093,7 +1093,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
               "https://kitsu.io/api/edge/anime/" + encodeURIComponent(kitsuId) + "?fields[anime]=coverImage",
               {
                 headers: { Accept: "application/vnd.api+json", "User-Agent": "Yubera/0.3.131 (anime catalogue banners)" },
-                signal: AbortSignal.timeout(8000),
+                signal: AbortSignal.timeout(7000),
               },
             );
           } catch {
