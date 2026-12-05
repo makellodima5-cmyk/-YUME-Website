@@ -53,8 +53,8 @@ export function extractKitsuMappingId(payload: KitsuMappingPayload, shikimoriId:
 }
 export function extractKitsuBannerFromIncluded(payload: KitsuMappingPayload, kitsuId: string): { kitsuId: string; bannerUrl: string } | null {
   const anime = (payload.included ?? []).find(entry => entry.type === "anime" && entry.id === kitsuId);
-  const bannerUrl = anime?.attributes?.coverImage?.original ?? anime?.attributes?.coverImage?.large;
-  return isSafeKitsuBannerUrl(bannerUrl) ? { kitsuId, bannerUrl } : null;
+  const bannerUrl = [anime?.attributes?.coverImage?.original, anime?.attributes?.coverImage?.large].find(isSafeKitsuBannerUrl);
+  return bannerUrl ? { kitsuId, bannerUrl } : null;
 }
 export function extractKitsuBanner(payload: KitsuMappingPayload, shikimoriId: string): { kitsuId: string; bannerUrl: string } | null {
   const kitsuId = extractKitsuMappingId(payload, shikimoriId);
@@ -62,8 +62,8 @@ export function extractKitsuBanner(payload: KitsuMappingPayload, shikimoriId: st
 }
 export function extractKitsuBannerFromAnime(payload: KitsuAnimePayload, expectedKitsuId: string): { kitsuId: string; bannerUrl: string } | null {
   if (payload.data?.type !== "anime" || payload.data.id !== expectedKitsuId) return null;
-  const bannerUrl = payload.data.attributes?.coverImage?.original ?? payload.data.attributes?.coverImage?.large;
-  return isSafeKitsuBannerUrl(bannerUrl) ? { kitsuId: expectedKitsuId, bannerUrl } : null;
+  const bannerUrl = [payload.data.attributes?.coverImage?.original, payload.data.attributes?.coverImage?.large].find(isSafeKitsuBannerUrl);
+  return bannerUrl ? { kitsuId: expectedKitsuId, bannerUrl } : null;
 }
 export function getKitsuShikimoriId(item: { id: string; shikimoriId?: string; catalogSource?: string; worldArtId?: string }): string | null {
   // Kodik records must carry an explicit Shikimori ID. Their numeric catalogue

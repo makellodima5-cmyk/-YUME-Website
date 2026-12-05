@@ -434,6 +434,14 @@ describe("Kitsu wide banner mapping", () => {
       ],
     }, "1535")).toBeNull();
   });
+  it("uses a valid large cover when the original URL is malformed", () => {
+    expect(extractKitsuBannerFromAnime({
+      data: { id: "1376", type: "anime", attributes: { coverImage: {
+        original: "https://evil.example/cover_images/1376/original.jpg",
+        large: "https://media.kitsu.io/anime/cover_images/1376/large.jpg",
+      } } },
+    }, "1376")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" });
+  });
   it("rejects poster paths when validating Kitsu wide banners", () => {
     expect(isSafeKitsuBannerUrl("https://media.kitsu.io/anime/poster_images/1/original.jpg")).toBe(false);
     expect(isSafeKitsuBannerUrl("https://media.kitsu.io/anime/cover_images/1/original.jpg")).toBe(true);
