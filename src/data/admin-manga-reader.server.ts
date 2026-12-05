@@ -422,16 +422,18 @@ function publicMangaRecord(item: MangaImportRecord) {
   return visible;
 }
 
-export async function getPublicMangaDetail(id: string) {
+export async function getPublicMangaDetail(id: string, includeRelated = true) {
   const state = await readMangaCatalogState();
   const item = itemFromState(id, state.items);
   if (!item) return null;
   let animeMatches: ReturnType<typeof findAnimeForManga> = [];
-  try {
-    const animeState = await readCatalogState();
-    animeMatches = findAnimeForManga(item, animeState.items);
-  } catch {
-    // Public manga metadata remains available if the anime catalogue is unavailable.
+  if (includeRelated) {
+    try {
+      const animeState = await readCatalogState();
+      animeMatches = findAnimeForManga(item, animeState.items);
+    } catch {
+      // Public manga metadata remains available if the anime catalogue is unavailable.
+    }
   }
   const relatedRecord = (record: MangaImportRecord): MangaRelatedRecord => {
     const visible = applyMangaManualMetadata(record);
@@ -446,7 +448,7 @@ export async function getPublicMangaDetail(id: string) {
       status: visible.status,
     };
   };
-  const relatedManga = findRelatedManga(relatedRecord(item), state.items.map(relatedRecord));
+  const relatedManga = includeRelated ? findRelatedManga(relatedRecord(item), state.items.map(relatedRecord)) : [];
   return { manga: { ...publicMangaRecord(item), chapterCount: cachedChapterCount(item) }, animeMatches, relatedManga };
 }
 export async function handleAdminMangaReader(request: Request, allowPublicReadOnly = false): Promise<Response> {
