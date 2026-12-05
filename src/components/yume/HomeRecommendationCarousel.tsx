@@ -37,6 +37,7 @@ export function HomeRecommendationCarousel({ items, onSelect }: { items: Anime[]
 
   useEffect(() => {
     items.forEach((anime) => {
+      if (anime.bannerUrl && anime.bannerUrl !== anime.posterUrl) return;
       if (requestedIds.current.has(anime.id)) return;
       requestedIds.current.add(anime.id);
       const cached = readCachedScreenshot(anime.id);

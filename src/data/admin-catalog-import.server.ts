@@ -1027,6 +1027,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       let retryAfterMs = 0;
       let rateLimited = false;
       let paused = false;
+      let errorMessage = "";
 
       const fetchBannerWithRetry = async (shikimoriId: string) => {
         for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -1112,14 +1113,21 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
             }
             return null;
           }
-          const detail = await detailResponse.json() as KitsuAnimePayload;
+          let detail: KitsuAnimePayload;
+          try {
+            detail = await detailResponse.json() as KitsuAnimePayload;
+          } catch {
+            const failure = new Error("Kitsu вернул некорректный JSON изображения.") as Error & { retryable?: boolean; retryAfterMs?: number };
+            failure.retryable = true;
+            failure.retryAfterMs = 3000;
+            throw failure;
+          }
           return extractKitsuBannerFromAnime(detail, kitsuId);
         }
         return null;
       };
 
-      // Kitsu does not publish a stable request quota. Keep requests spaced
-      // and use small UI batches to avoid bursts and long-running Worker calls.
+      // Keep requests serial and spaced; honor Retry-After and avoid bursts.
       let lastRequestAt = 0;
       for (let index = 0; index < targets.length; index += 1) {
         const target = targets[index]!;
@@ -1136,6 +1144,7 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
           }
           updatesById.set(target.itemId, { bannerUrl: result.bannerUrl });
         } catch (error) {
+          errorMessage = error instanceof Error ? error.message : "Неизвестная ошибка Kitsu.";
           failedIds.push(target.itemId);
           const failure = error as { retryable?: boolean; retryAfterMs?: number; rateLimited?: boolean };
           if (failure.retryAfterMs) retryAfterMs = Math.max(retryAfterMs, failure.retryAfterMs);
@@ -1172,12 +1181,12 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       }
       await audit(db, "catalog.banner.kitsu", failedIds.length ? "partial" : "success", {
         requested: ids.length, eligible: targets.length, fetched, notFound,
-        errors: failedIds.length, unchanged, failedIds: failedIds.slice(0, 100), retryAfterMs,
+        errors: failedIds.length, unchanged, failedIds: failedIds.slice(0, 100), retryAfterMs, errorMessage,
       }, actor);
       return json({
         isAdmin: true, requested: ids.length, eligible: targets.length, fetched, notFound,
         errors: failedIds.length, unchanged, failedIds: Array.from(new Set(failedIds)),
-        retryAfterMs, rateLimited, paused, message: "Kitsu banners processed.",
+        retryAfterMs, rateLimited, paused, errorMessage, message: "Kitsu banners processed.",
       });
     }
     if (action === "repair") {

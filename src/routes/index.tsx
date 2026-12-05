@@ -905,6 +905,7 @@ function Index() {
       if (action === "fetch_banners") {
         const totals = { fetched: 0, notFound: 0, errors: 0, unchanged: 0 };
         const failedIds: string[] = [];
+        let lastErrorMessage = "";
         const batchSize = 6;
         let processed = 0;
         for (let offset = 0; offset < ids.length; offset += batchSize) {
@@ -917,7 +918,7 @@ function Index() {
           const payload = await response.json().catch(() => ({})) as {
             isAdmin?: boolean; error?: string; message?: string; fetched?: number;
             notFound?: number; errors?: number; unchanged?: number; failedIds?: string[];
-            retryAfterMs?: number; rateLimited?: boolean; paused?: boolean;
+            retryAfterMs?: number; rateLimited?: boolean; paused?: boolean; errorMessage?: string;
           };
           if (!response.ok || payload.isAdmin !== true) {
             throw new Error(payload.message ?? payload.error ?? (language === "ru" ? "Импорт баннеров не выполнен." : "Banner import failed."));
@@ -927,6 +928,7 @@ function Index() {
           totals.errors += payload.errors ?? 0;
           totals.unchanged += payload.unchanged ?? 0;
           failedIds.push(...(payload.failedIds ?? []));
+          if (payload.errorMessage) lastErrorMessage = payload.errorMessage;
           processed += batch.length;
           setCatalogSelected(Array.from(new Set([...failedIds, ...ids.slice(offset + batch.length)])));
           setAdminImportMessage(language === "ru"
@@ -936,8 +938,8 @@ function Index() {
             failedIds.push(...ids.slice(offset + batch.length));
             setCatalogSelected(Array.from(new Set(failedIds)));
             setAdminImportMessage(language === "ru"
-              ? "Импорт остановлен из-за временной ошибки Kitsu. Уже полученные баннеры сохранены; оставшиеся записи выделены для повторного запуска" + (payload.retryAfterMs ? " через " + Math.ceil(payload.retryAfterMs / 1000) + " сек." : ".")
-              : "Import paused after a temporary Kitsu error. Retrieved banners were saved; remaining records stay selected for retry" + (payload.retryAfterMs ? " in " + Math.ceil(payload.retryAfterMs / 1000) + " seconds." : "."));
+              ? "Импорт остановлен. Уже полученные баннеры сохранены; оставшиеся записи выделены для повторного запуска" + (payload.retryAfterMs ? " через " + Math.ceil(payload.retryAfterMs / 1000) + " сек." : ".") + (payload.errorMessage ? " Причина: " + payload.errorMessage : "")
+              : "Import paused. Retrieved banners were saved; remaining records stay selected for retry" + (payload.retryAfterMs ? " in " + Math.ceil(payload.retryAfterMs / 1000) + " seconds." : ".") + (payload.errorMessage ? " Reason: " + payload.errorMessage : ""));
             break;
           }
         }
@@ -945,7 +947,7 @@ function Index() {
         setCatalogSelected(remainingFailed);
         setAdminImportMessage(language === "ru"
           ? "Получено баннеров: " + totals.fetched + "; без совпадения в Kitsu: " + totals.notFound + "; без изменений: " + totals.unchanged + "; ошибок: " + totals.errors + (remainingFailed.length ? ". Необработанные записи оставлены выбранными: " + remainingFailed.length + "." : ".")
-          : "Banners fetched: " + totals.fetched + "; no Kitsu match: " + totals.notFound + "; unchanged: " + totals.unchanged + "; errors: " + totals.errors + (remainingFailed.length ? ". Failed records remain selected: " + remainingFailed.length + "." : "."));
+          : "Banners fetched: " + totals.fetched + "; no Kitsu match: " + totals.notFound + "; unchanged: " + totals.unchanged + "; errors: " + totals.errors + (remainingFailed.length ? ". Failed records remain selected: " + remainingFailed.length + "." : ".") + (lastErrorMessage ? " Reason: " + lastErrorMessage : ""));
         await refreshCatalogQuality();
         return;
       }
