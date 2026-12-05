@@ -724,7 +724,7 @@ export const getShikimoriAnimeRelations = createServerFn({ method: "GET" })
       if (!related.length) return { items: [] as RelatedAnimeEntry[] };
       const rated = await applyPublicAnimeRatings(related.map((entry) => entry.anime));
       const visible = new Map(filterCatalogForCurrentRequest({ items: rated }).items.map((item) => [item.id, item]));
-      return { items: related.flatMap((entry) => { const anime = visible.get(entry.anime.id); return anime ? [{ anime, relation: entry.relation }] : []; }) };
+      return { items: related.flatMap((entry) => { const anime = visible.get(entry.anime.id); return anime ? [{ anime, relation: entry.relation, relationEnglish: entry.relationEnglish }] : []; }) };
     } catch (error) {
       console.warn("[YUME] Could not resolve catalogue anime relations:", error instanceof Error ? error.message : "Unknown catalogue error");
       return { items: [] as RelatedAnimeEntry[] };

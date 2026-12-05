@@ -158,7 +158,7 @@ describe("Shikimori franchise relation matching", () => {
       { relation: "side_story", relation_russian: "Побочная история", anime: { id: 999 } },
       { relation: "sequel", relation_russian: "Сиквел", anime: { id: 10 } },
     ];
-    expect(matchShikimoriRelatedAnime(payload, catalog, "10").map(entry => [entry.anime.id, entry.relation])).toEqual([["20", "Сиквел"], ["catalog-30", "Приквел"]]);
+    expect(matchShikimoriRelatedAnime(payload, catalog, "10").map(entry => [entry.anime.id, entry.relation, entry.relationEnglish])).toEqual([["20", "Сиквел", "sequel"], ["catalog-30", "Приквел", "prequel"]]);
   });
   it("excludes duplicate, malformed and current-title relations", () => {
     const payload = [
