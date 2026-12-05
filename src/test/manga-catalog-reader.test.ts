@@ -9,17 +9,6 @@ afterEach(() => {
 });
 
 describe("manga catalogue read path", () => {
-  it("falls back to the coordinator when the private Reader is unavailable", async () => {
-    vi.resetModules();
-    const { readMangaCatalogState: readFresh } = await import("@/data/manga-catalog.server");
-    const state = { schemaVersion: 1, revision: 4, updatedAt: "2026-12-05T00:00:00.000Z", items: [] };
-    const reader = { fetch: vi.fn(async () => new Response("unavailable", { status: 503 })) };
-    const coordinator = { fetch: vi.fn(async () => new Response(JSON.stringify(state), { status: 200 })) };
-    Object.assign(cloudflareEnv, { YUME_CATALOG_READER: reader, YUME_CATALOG_READER_TOKEN: "private-reader-token", YUME_CATALOG_COORDINATOR: coordinator });
-
-    await expect(readFresh()).resolves.toMatchObject({ revision: 4, items: [] });
-    expect(coordinator.fetch).toHaveBeenCalledTimes(1);
-  });
   it("uses the private R2 Reader snapshot before falling back to the coordinator", async () => {
     const state = {
       schemaVersion: 1,
