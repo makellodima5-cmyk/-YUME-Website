@@ -1,4 +1,4 @@
-import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuShikimoriId, isSafeKitsuBannerUrl, normalizeKitsuBannerCatalogIds } from "@/data/kitsu-banners";
+import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuBannerQuality, getKitsuShikimoriId, isSafeKitsuBannerUrl, normalizeKitsuBannerCatalogIds } from "@/data/kitsu-banners";
 import { describe, expect, it } from "vitest";
 import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus, shouldRetryAdminCatalogImport, nextAdminCatalogImportConsecutiveErrors } from "@/data/admin-catalog-import.server";
 
@@ -400,6 +400,14 @@ describe("high-resolution Shikimori poster selection", () => {
 
 describe("Kitsu wide banner mapping", () => {
   it("uses the exact MAL anime external ID", () => { const url = new URL(buildKitsuMappingUrl("1535")); expect(url.searchParams.get("filter[externalSite]")).toBe("myanimelist/anime"); expect(url.searchParams.get("filter[externalId]")).toBe("1535"); expect(url.searchParams.get("include")).toBe("item"); });
+  it("requires poster and Kitsu wide banner only for titles with a Shikimori ID", () => {
+    const worldArtOnly = getKitsuBannerQuality({ id: "200", worldArtId: "200", catalogSource: "kodik" });
+    expect(worldArtOnly).toEqual({ requiresShikimoriArtwork: false, missingPoster: false, missingBanner: false });
+    const shikimoriWithoutArtwork = getKitsuBannerQuality({ id: "1535", posterUrl: "", bannerUrl: "https://cdn.example.org/opengraph.jpg" });
+    expect(shikimoriWithoutArtwork).toEqual({ requiresShikimoriArtwork: true, missingPoster: true, missingBanner: true });
+    const complete = getKitsuBannerQuality({ id: "1535", posterUrl: "https://cdn.example.org/poster.jpg", bannerUrl: "https://media.kitsu.io/anime/cover_images/1/original.jpg" });
+    expect(complete).toEqual({ requiresShikimoriArtwork: true, missingPoster: false, missingBanner: false });
+  });
   it("extracts a cover only from the matching anime mapping", () => {
     const payload = { data: [{ attributes: { externalSite: "myanimelist/anime", externalId: "1535" }, relationships: { item: { data: { type: "anime", id: "1376" } } } }], included: [{ id: "1376", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.io/anime/cover_images/1376/original.jpg" } } }] };
     expect(extractKitsuBanner(payload, "1535")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.io/anime/cover_images/1376/original.jpg" });
@@ -412,6 +420,8 @@ describe("Kitsu wide banner mapping", () => {
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik", shikimoriId: "200" })).toBe("200");
     expect(getKitsuShikimoriId({ id: "wa-cinema-10", catalogSource: "kodik" })).toBeNull();
     expect(getKitsuShikimoriId({ id: "200", catalogSource: "kodik" })).toBe("200");
+    expect(getKitsuShikimoriId({ id: "200", worldArtId: "200", catalogSource: "kodik" })).toBeNull();
+    expect(getKitsuShikimoriId({ id: "wa-cinema-10", worldArtId: "10", shikimoriId: "200", catalogSource: "kodik" })).toBe("200");
     expect(normalizeKitsuBannerCatalogIds(["1535", "wa-cinema-10", "bad/id", "1535"])).toEqual(["1535", "wa-cinema-10"]);
     expect(getKitsuShikimoriId({ id: "1535" })).toBe("1535");
   });

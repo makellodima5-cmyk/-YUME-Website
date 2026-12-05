@@ -1,4 +1,5 @@
 import type { Anime } from "@/data/anime";
+import { isSafeKitsuBannerUrl } from "@/data/kitsu-banners";
 
 /**
  * Keep catalogue identity fields stable while treating details as provider-owned
@@ -7,6 +8,15 @@ import type { Anime } from "@/data/anime";
  * rating is a separate D1-backed value and must never be merged into this field.
  */
 export function mergeLiveAnimeDetails(stored: Anime, live: Anime): Anime {
+  const storedHasKitsuBanner = isSafeKitsuBannerUrl(stored.bannerUrl);
+  const liveHasKitsuBanner = isSafeKitsuBannerUrl(live.bannerUrl);
+  const bannerUrl = storedHasKitsuBanner
+    ? stored.bannerUrl
+    : liveHasKitsuBanner
+      ? live.bannerUrl
+      : stored.bannerUrl && stored.bannerUrl !== stored.posterUrl
+        ? stored.bannerUrl
+        : live.bannerUrl || stored.bannerUrl;
   return {
     ...stored,
     ...live,
@@ -15,7 +25,9 @@ export function mergeLiveAnimeDetails(stored: Anime, live: Anime): Anime {
     englishTitle: stored.englishTitle ?? live.englishTitle,
     original: stored.original || live.original,
     posterUrl: stored.posterUrl || live.posterUrl,
-    bannerUrl: stored.bannerUrl && stored.bannerUrl !== stored.posterUrl ? stored.bannerUrl : live.bannerUrl || stored.bannerUrl,
+    // A Kitsu wide banner always wins over a poster or generic provider image.
+    bannerUrl,
+    bannerSource: storedHasKitsuBanner || liveHasKitsuBanner ? "kitsu" : stored.bannerSource ?? live.bannerSource,
     rating: live.rating ?? stored.rating,
   };
 }

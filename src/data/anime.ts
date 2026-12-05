@@ -18,6 +18,8 @@ export type Anime = {
   popular?: boolean;
   posterUrl?: string;
   bannerUrl?: string;
+  /** Provenance of the dedicated wide banner; the poster remains a separate image. */
+  bannerSource?: "kitsu";
   kind?: string;
   ageRating?: string;
   nextEpisodeAt?: string;
