@@ -1,7 +1,7 @@
 import "./lib/error-capture";
 import { applySecurityHeaders } from "./lib/security-headers";
 import { redirectHttpToHttps } from "./lib/https-redirect";
-import { handleShikimoriImageProxy } from "./lib/shikimori-image-proxy";
+import { handleKitsuImageProxy, handleShikimoriImageProxy } from "./lib/shikimori-image-proxy";
 import { enforceRateLimit } from "./lib/rate-limit";
 import { handleCspReport } from "./lib/csp-report";
 import { env as cloudflareEnv } from "cloudflare:workers";
@@ -202,7 +202,7 @@ export default {
       return applySecurityHeaders(await handleCspReport(request, rateLimitBinding), request.url);
     }
 
-    if (requestUrl.pathname === "/api/media/shikimori") {
+    if (requestUrl.pathname === "/api/media/shikimori" || requestUrl.pathname === "/api/media/kitsu") {
       let response: Response;
       if (request.method !== "GET") {
         response = new Response("Method not allowed.", {
@@ -232,7 +232,9 @@ export default {
             headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
           });
         } else {
-          response = await handleShikimoriImageProxy(requestUrl.searchParams.get("src"));
+          response = requestUrl.pathname === "/api/media/kitsu"
+            ? await handleKitsuImageProxy(requestUrl.searchParams.get("src"))
+            : await handleShikimoriImageProxy(requestUrl.searchParams.get("src"));
         }
       }
       return applySecurityHeaders(response, request.url);

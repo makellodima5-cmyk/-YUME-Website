@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { handleShikimoriImageProxy, toSameOriginShikimoriImage, toSameOriginShikimoriScreenshot } from "@/lib/shikimori-image-proxy";
+import { handleKitsuImageProxy, handleShikimoriImageProxy, toSameOriginKitsuImage, toSameOriginShikimoriImage, toSameOriginShikimoriScreenshot } from "@/lib/shikimori-image-proxy";
 
 describe("Shikimori image proxy", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -39,6 +39,26 @@ describe("Shikimori image proxy", () => {
     expect((await handleShikimoriImageProxy("http://shikimori.one/system/a.jpg")).status).toBe(400);
     expect((await handleShikimoriImageProxy("https://shikimori.one/api/animes/1")).status).toBe(400);
     expect((await handleShikimoriImageProxy("https://shikimori.one/system/a.jpg?redirect=https://attacker.example")).status).toBe(400);
+  });
+
+  it("rewrites approved Kitsu cover URLs through a same-origin image proxy", () => {
+    expect(toSameOriginKitsuImage("https://media.kitsu.io/anime/cover_images/1376/original.jpg"))
+      .toBe("/api/media/kitsu?src=https%3A%2F%2Fmedia.kitsu.io%2Fanime%2Fcover_images%2F1376%2Foriginal.jpg");
+    expect(toSameOriginKitsuImage("https://media.kitsu.io/anime/poster_images/1376/original.jpg")).toBeUndefined();
+  });
+
+  it("validates Kitsu image proxy hosts and paths before fetching", async () => {
+    expect((await handleKitsuImageProxy("https://attacker.example/anime/cover_images/1/original.jpg")).status).toBe(400);
+    expect((await handleKitsuImageProxy("https://media.kitsu.io/anime/poster_images/1/original.jpg")).status).toBe(400);
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new Uint8Array([4, 5, 6]), {
+      status: 200, headers: { "Content-Type": "image/jpeg", "Content-Length": "3" },
+    }));
+    const response = await handleKitsuImageProxy("https://media.kitsu.io/anime/cover_images/1/original.jpg");
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://media.kitsu.io/anime/cover_images/1/original.jpg",
+      expect.objectContaining({ redirect: "manual", method: "GET" }),
+    );
   });
 
   it("returns bounded image responses without forwarding cookies or following redirects", async () => {

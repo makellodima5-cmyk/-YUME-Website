@@ -5,7 +5,7 @@ import { retryAfterMilliseconds } from "@/data/retry-after";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { hasAdminPasswordSession, isAdminPasswordConfigured } from "@/lib/admin-password.server";
 import { isTelegramAdminIdAllowed } from "@/lib/admin-access";
-import { buildKitsuMappingUrl, extractKitsuBanner, getKitsuBannerQuality, getKitsuShikimoriId, normalizeKitsuBannerCatalogIds, type KitsuMappingPayload } from "@/data/kitsu-banners";
+import { buildKitsuMappingUrl, extractKitsuBanner, extractKitsuBannerFromAnime, extractKitsuMappingId, getKitsuBannerQuality, getKitsuShikimoriId, normalizeKitsuBannerCatalogIds, type KitsuAnimePayload, type KitsuMappingPayload } from "@/data/kitsu-banners";
 
 type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
 type Environment = Record<string, unknown> & { TELEGRAM_ADMIN_ID?: string; YUME_AUTH_SESSION_SECRET?: string; YUME_ADMIN_PASSWORD?: string; YUME_DB?: D1Database; KODIK_API_TOKEN?: string; KODIK_RATE_LIMITER?: unknown };
@@ -1007,32 +1007,187 @@ export async function handleAdminCatalogImport(request: Request): Promise<Respon
       return json({isAdmin:true,requested:targets.length,refreshed:updates.length,unchanged,notFound,message:"Обновление постеров завершено."});
     }
     if (action === "fetch_banners") {
-      const ids=normalizeKitsuBannerCatalogIds(body.ids);
-      if(!ids.length)return json({error:"no_valid_ids"},400);
-      const selected=ids.map(id=>state.items.find(item=>item.id===id)).filter((item):item is Anime=>Boolean(item));
-      const targets=selected.flatMap(item=>{const shikimoriId=getKitsuShikimoriId(item);return shikimoriId?[{item,shikimoriId}]:[];});
-      const latest=await readAdminCatalogState(true),latestById=new Map(latest.items.map(item=>[item.id,item]));
-      const updates:Anime[]=[];let fetched=0,notFound=0,errors=0,unchanged=0,nextIndex=0;
-      const workers=Array.from({length:Math.min(4,targets.length)},async()=>{
-        while(nextIndex<targets.length){
-          const target=targets[nextIndex++]!;
-          try{
-            const response=await fetch(buildKitsuMappingUrl(target.shikimoriId),{headers:{Accept:"application/vnd.api+json","User-Agent":"Yubera/0.3.129 (anime catalogue banners)"},signal:AbortSignal.timeout(9000)});
-            if(response.status===404){notFound++;continue;} if(!response.ok){errors++;continue;}
-            const result=extractKitsuBanner(await response.json() as KitsuMappingPayload,target.shikimoriId);
-            if(!result){notFound++;continue;}
-            const currentItem=latestById.get(target.item.id);if(!currentItem){notFound++;continue;}
-            if(currentItem.bannerUrl===result.bannerUrl && currentItem.bannerSource==="kitsu"){unchanged++;continue;}
-            // Kitsu's horizontal cover is the canonical wide banner. Keep the
-            // portrait poster untouched and mark the banner's provenance.
-            updates.push({...currentItem,bannerUrl:result.bannerUrl,bannerSource:"kitsu"});fetched++;
-          }catch{errors++;}
-        }
+      const ids = normalizeKitsuBannerCatalogIds(body.ids);
+      if (!ids.length) return json({ error: "no_valid_ids" }, 400);
+      const selected = ids.map(id => state.items.find(item => item.id === id)).filter((item): item is Anime => Boolean(item));
+      const targets = selected.flatMap(item => {
+        const shikimoriId = getKitsuShikimoriId(item);
+        return shikimoriId ? [{ itemId: item.id, shikimoriId }] : [];
       });
-      await Promise.all(workers);
-      if(updates.length)await submitCatalogMutation({type:"upsert",items:updates});
-      await audit(db,"catalog.banner.kitsu","success",{requested:ids.length,eligible:targets.length,fetched,notFound,errors,unchanged},actor);
-      return json({isAdmin:true,requested:ids.length,eligible:targets.length,fetched,notFound,errors,unchanged,message:"Kitsu banners processed."});
+      if (!targets.length) return json({
+        error: "no_shikimori_targets",
+        message: "Для выбранных записей не найден явный Shikimori ID. Импорт баннера пропущен.",
+      }, 400);
+
+      const sleep = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds));
+      const updatesById = new Map<string, { bannerUrl: string }>();
+      const failedIds: string[] = [];
+      let notFound = 0;
+      let unchanged = 0;
+      let retryAfterMs = 0;
+      let rateLimited = false;
+      let paused = false;
+      let errorMessage = "";
+
+      const fetchBannerWithRetry = async (shikimoriId: string) => {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          let response: Response;
+          try {
+            response = await fetch(buildKitsuMappingUrl(shikimoriId), {
+              headers: { Accept: "application/vnd.api+json", "User-Agent": "Yubera/0.3.131 (anime catalogue banners)" },
+              signal: AbortSignal.timeout(7000),
+            });
+          } catch {
+            if (attempt < 2) {
+              await sleep(1000 * (attempt + 1));
+              continue;
+            }
+            const failure = new Error("Kitsu временно недоступен.") as Error & { retryable?: boolean; retryAfterMs?: number };
+            failure.retryable = true;
+            failure.retryAfterMs = 3000;
+            throw failure;
+          }
+          if (response.status === 404) return null;
+          if ([408, 425, 429, 500, 502, 503, 504].includes(response.status)) {
+            const delay = retryAfterMilliseconds(response.headers.get("Retry-After")) ?? 1000 * (attempt + 1);
+            if (attempt < 2 && delay <= 8000) {
+              await sleep(delay);
+              continue;
+            }
+            const failure = new Error("Kitsu вернул HTTP " + response.status + ".") as Error & { retryable?: boolean; retryAfterMs?: number; rateLimited?: boolean };
+            failure.retryable = true;
+            failure.retryAfterMs = delay;
+            failure.rateLimited = response.status === 429;
+            throw failure;
+          }
+          if (response.status === 403) {
+            const failure = new Error("Kitsu отклонил запрос (HTTP 403).") as Error & { retryable?: boolean; rateLimited?: boolean };
+            failure.retryable = true;
+            failure.rateLimited = true;
+            throw failure;
+          }
+          if (!response.ok) throw new Error("Kitsu вернул HTTP " + response.status + ".");
+          let payload: KitsuMappingPayload;
+          try {
+            payload = await response.json() as KitsuMappingPayload;
+          } catch {
+            if (attempt < 2) {
+              await sleep(1000 * (attempt + 1));
+              continue;
+            }
+            const failure = new Error("Kitsu вернул некорректный JSON.") as Error & { retryable?: boolean; retryAfterMs?: number };
+            failure.retryable = true;
+            failure.retryAfterMs = 3000;
+            throw failure;
+          }
+          const includedBanner = extractKitsuBanner(payload, shikimoriId);
+          if (includedBanner) return includedBanner;
+          const kitsuId = extractKitsuMappingId(payload, shikimoriId);
+          if (!kitsuId) return null;
+
+          // A mapping can be present while its included resource omits coverImage.
+          // Fetch the exact anime resource once; never fall back to title matching.
+          let detailResponse: Response;
+          try {
+            detailResponse = await fetch(
+              "https://kitsu.io/api/edge/anime/" + encodeURIComponent(kitsuId) + "?fields[anime]=coverImage",
+              {
+                headers: { Accept: "application/vnd.api+json", "User-Agent": "Yubera/0.3.131 (anime catalogue banners)" },
+                signal: AbortSignal.timeout(7000),
+              },
+            );
+          } catch {
+            const failure = new Error("Не удалось загрузить изображение из Kitsu.") as Error & { retryable?: boolean; retryAfterMs?: number };
+            failure.retryable = true;
+            failure.retryAfterMs = 3000;
+            throw failure;
+          }
+          if (!detailResponse.ok) {
+            if ([408, 425, 429, 500, 502, 503, 504].includes(detailResponse.status) || detailResponse.status === 403) {
+              const delay = retryAfterMilliseconds(detailResponse.headers.get("Retry-After")) ?? 3000;
+              const failure = new Error("Kitsu не вернул данные изображения (HTTP " + detailResponse.status + ").") as Error & { retryable?: boolean; retryAfterMs?: number; rateLimited?: boolean };
+              failure.retryable = true;
+              failure.retryAfterMs = delay;
+              failure.rateLimited = detailResponse.status === 429 || detailResponse.status === 403;
+              throw failure;
+            }
+            return null;
+          }
+          let detail: KitsuAnimePayload;
+          try {
+            detail = await detailResponse.json() as KitsuAnimePayload;
+          } catch {
+            const failure = new Error("Kitsu вернул некорректный JSON изображения.") as Error & { retryable?: boolean; retryAfterMs?: number };
+            failure.retryable = true;
+            failure.retryAfterMs = 3000;
+            throw failure;
+          }
+          return extractKitsuBannerFromAnime(detail, kitsuId);
+        }
+        return null;
+      };
+
+      // Keep requests serial and spaced; honor Retry-After and avoid bursts.
+      let lastRequestAt = 0;
+      for (let index = 0; index < targets.length; index += 1) {
+        const target = targets[index]!;
+        if (lastRequestAt) {
+          const wait = 1100 - (Date.now() - lastRequestAt);
+          if (wait > 0) await sleep(wait);
+        }
+        lastRequestAt = Date.now();
+        try {
+          const result = await fetchBannerWithRetry(target.shikimoriId);
+          if (!result) {
+            notFound += 1;
+            continue;
+          }
+          updatesById.set(target.itemId, { bannerUrl: result.bannerUrl });
+        } catch (error) {
+          errorMessage = error instanceof Error ? error.message : "Неизвестная ошибка Kitsu.";
+          failedIds.push(target.itemId);
+          const failure = error as { retryable?: boolean; retryAfterMs?: number; rateLimited?: boolean };
+          if (failure.retryAfterMs) retryAfterMs = Math.max(retryAfterMs, failure.retryAfterMs);
+          if (failure.retryable) {
+            paused = true;
+            rateLimited = Boolean(failure.rateLimited);
+            failedIds.push(...targets.slice(index + 1).map(item => item.itemId));
+            break;
+          }
+        }
+      }
+
+      // Re-read before writing and merge only banner fields into the latest rows.
+      const latest = await readAdminCatalogState(true);
+      const latestById = new Map(latest.items.map(item => [item.id, item]));
+      const updates: Anime[] = [];
+      for (const [itemId, banner] of updatesById) {
+        const currentItem = latestById.get(itemId);
+        if (!currentItem) {
+          notFound += 1;
+          continue;
+        }
+        if (currentItem.bannerUrl === banner.bannerUrl && currentItem.bannerSource === "kitsu") {
+          unchanged += 1;
+          continue;
+        }
+        updates.push({ ...currentItem, bannerUrl: banner.bannerUrl, bannerSource: "kitsu" });
+      }
+      const fetched = updates.length;
+      if (updates.length) {
+        for (let offset = 0; offset < updates.length; offset += 100) {
+          await submitCatalogMutation({ type: "upsert", items: updates.slice(offset, offset + 100) });
+        }
+      }
+      await audit(db, "catalog.banner.kitsu", failedIds.length ? "partial" : "success", {
+        requested: ids.length, eligible: targets.length, fetched, notFound,
+        errors: failedIds.length, unchanged, failedIds: failedIds.slice(0, 100), retryAfterMs, errorMessage,
+      }, actor);
+      return json({
+        isAdmin: true, requested: ids.length, eligible: targets.length, fetched, notFound,
+        errors: failedIds.length, unchanged, failedIds: Array.from(new Set(failedIds)),
+        retryAfterMs, rateLimited, paused, errorMessage, message: "Kitsu banners processed.",
+      });
     }
     if (action === "repair") {
       const ids = normalizeAdminCatalogIds(body.ids);
