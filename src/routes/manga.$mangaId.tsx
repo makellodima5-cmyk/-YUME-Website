@@ -58,7 +58,7 @@ function MangaDetailPage() {
   const [item, setItem] = useState<MangaRecord | null>(initialManga ?? null);
   const [related, setRelated] = useState<MangaRecord[]>((loaderData?.relatedManga ?? []) as MangaRecord[]);
   const [animeMatches, setAnimeMatches] = useState<Anime[]>(loaderData?.animeMatches ?? []);
-  const [loading, setLoading] = useState(!initialManga);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(initialManga ? "" : "manga_not_found");
 
   const backToPreviousPage = useMemo(() => () => {
@@ -85,7 +85,7 @@ function MangaDetailPage() {
     setItem(manga ?? null);
     setRelated((loaderData?.relatedManga ?? []) as MangaRecord[]);
     setAnimeMatches(loaderData?.animeMatches ?? []);
-    setLoading(!manga);
+    setLoading(false);
     setError(manga ? "" : "manga_not_found");
   }, [loaderData]);
 
