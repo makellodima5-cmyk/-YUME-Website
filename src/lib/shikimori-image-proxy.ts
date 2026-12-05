@@ -2,7 +2,7 @@ const SHIKIMORI_IMAGE_HOSTS = new Set(["shikimori.io", "shikimori.one"]);
 const KITSU_IMAGE_HOSTS = new Set(["media.kitsu.io", "static.hummingbird.me"]);
 const SHIKIMORI_IMAGE_PATH_PATTERN = /^\/(?:system|uploads)\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+\.(?:avif|gif|jpe?g|png|webp)$/i;
 const KITSU_IMAGE_PATH_PATTERN = /^\/(?:[A-Za-z0-9._~-]+\/)*cover_images\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+\.(?:avif|gif|jpe?g|png|webp)$/i;
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 16 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"]);
 
 function parseAllowedSource(value: string | null | undefined, allowedHosts: Set<string>, imagePathPattern: RegExp): URL | null {
