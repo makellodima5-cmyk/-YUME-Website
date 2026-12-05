@@ -20,6 +20,8 @@ export type Anime = {
   bannerUrl?: string;
   /** Provenance of the dedicated wide banner; the poster remains a separate image. */
   bannerSource?: "kitsu";
+  /** MyAnimeList ID from Shikimori; distinct from the Shikimori catalogue ID. */
+  malId?: string;
   kind?: string;
   ageRating?: string;
   nextEpisodeAt?: string;

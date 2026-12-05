@@ -903,7 +903,7 @@ function Index() {
     setAdminImportMessage("");
     try {
       if (action === "fetch_banners") {
-        const totals = { fetched: 0, notFound: 0, errors: 0, unchanged: 0 };
+        const totals = { fetched: 0, notFound: 0, noMalId: 0, errors: 0, unchanged: 0 };
         const failedIds: string[] = [];
         let lastErrorMessage = "";
         const batchSize = 6;
@@ -917,7 +917,7 @@ function Index() {
           });
           const payload = await response.json().catch(() => ({})) as {
             isAdmin?: boolean; error?: string; message?: string; fetched?: number;
-            notFound?: number; errors?: number; unchanged?: number; failedIds?: string[];
+            notFound?: number; noMalId?: number; errors?: number; unchanged?: number; failedIds?: string[];
             retryAfterMs?: number; rateLimited?: boolean; paused?: boolean; errorMessage?: string;
           };
           if (!response.ok || payload.isAdmin !== true) {
@@ -925,6 +925,7 @@ function Index() {
           }
           totals.fetched += payload.fetched ?? 0;
           totals.notFound += payload.notFound ?? 0;
+          totals.noMalId += payload.noMalId ?? 0;
           totals.errors += payload.errors ?? 0;
           totals.unchanged += payload.unchanged ?? 0;
           failedIds.push(...(payload.failedIds ?? []));
@@ -946,8 +947,8 @@ function Index() {
         const remainingFailed = Array.from(new Set(failedIds));
         setCatalogSelected(remainingFailed);
         setAdminImportMessage(language === "ru"
-          ? "Получено баннеров: " + totals.fetched + "; без совпадения в Kitsu: " + totals.notFound + "; без изменений: " + totals.unchanged + "; ошибок: " + totals.errors + (remainingFailed.length ? ". Необработанные записи оставлены выбранными: " + remainingFailed.length + "." : ".") + (lastErrorMessage ? " Причина: " + lastErrorMessage : "")
-          : "Banners fetched: " + totals.fetched + "; no Kitsu match: " + totals.notFound + "; unchanged: " + totals.unchanged + "; errors: " + totals.errors + (remainingFailed.length ? ". Failed records remain selected: " + remainingFailed.length + "." : ".") + (lastErrorMessage ? " Reason: " + lastErrorMessage : ""));
+          ? "Получено баннеров: " + totals.fetched + "; нет сопоставления в Kitsu: " + totals.notFound + "; у " + totals.noMalId + " записей нет MAL ID в Shikimori; без изменений: " + totals.unchanged + "; ошибок: " + totals.errors + (remainingFailed.length ? ". Необработанные записи оставлены выбранными: " + remainingFailed.length + "." : ".") + (lastErrorMessage ? " Причина: " + lastErrorMessage : "")
+          : "Banners fetched: " + totals.fetched + "; no Kitsu match: " + totals.notFound + "; " + totals.noMalId + " records have no MAL ID in Shikimori; unchanged: " + totals.unchanged + "; errors: " + totals.errors + (remainingFailed.length ? ". Failed records remain selected: " + remainingFailed.length + "." : ".") + (lastErrorMessage ? " Reason: " + lastErrorMessage : ""));
         await refreshCatalogQuality();
         return;
       }

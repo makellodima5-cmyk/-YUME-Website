@@ -1,4 +1,4 @@
-import { buildKitsuMappingUrl, extractKitsuBanner, extractKitsuBannerFromAnime, extractKitsuMappingId, getKitsuBannerQuality, getKitsuShikimoriId, isSafeKitsuBannerUrl, normalizeKitsuBannerCatalogIds } from "@/data/kitsu-banners";
+import { buildKitsuMappingUrl, extractKitsuBanner, extractKitsuBannerFromAnime, extractKitsuMappingId, getKitsuBannerQuality, getKitsuShikimoriId, isSafeKitsuBannerUrl, normalizeKitsuBannerCatalogIds, normalizeKitsuMalId } from "@/data/kitsu-banners";
 import { describe, expect, it } from "vitest";
 import { adminCatalogImportNextResumeAt, adminCatalogImportPageOperationId, adminCatalogImportResumeCursor, adminCatalogImportShouldResumeCounters, chunkAdminCatalogIds, isCatalogMetadataIncomplete, mapAdminCatalogScreenshots, normalizeAdminCatalogIds, isValidAdminImportTarget, normalizeKodikCatalogResults, parseWorldArtAnimationId, parseWorldArtCinemaId, parseWorldArtReference, selectAdminShikimoriPosterUrl, selectAdminPosterRefreshTargets, getAdminPosterRefreshBatch, getAdminPosterRefreshPage, countAdminPosterRefreshTargets, normalizeAdminPosterRefreshIds, adminPosterRefreshCheckpointCovers, isRetryableShikimoriStatus, shouldRetryAdminCatalogImport, nextAdminCatalogImportConsecutiveErrors } from "@/data/admin-catalog-import.server";
 
@@ -399,7 +399,7 @@ describe("high-resolution Shikimori poster selection", () => {
 });
 
 describe("Kitsu wide banner mapping", () => {
-  it("uses the exact MAL anime external ID", () => { const url = new URL(buildKitsuMappingUrl("1535")); expect(url.searchParams.get("filter[externalSite]")).toBe("myanimelist/anime"); expect(url.searchParams.get("filter[externalId]")).toBe("1535"); expect(url.searchParams.get("include")).toBe("item"); });
+  it("uses a validated MAL ID as the Kitsu external ID", () => { expect(normalizeKitsuMalId(1535)).toBe("1535"); expect(normalizeKitsuMalId(" 1535 ")).toBe("1535"); expect(normalizeKitsuMalId("0")).toBeNull(); expect(normalizeKitsuMalId("abc")).toBeNull(); const url = new URL(buildKitsuMappingUrl("1535")); expect(url.searchParams.get("filter[externalSite]")).toBe("myanimelist/anime"); expect(url.searchParams.get("filter[externalId]")).toBe("1535"); expect(url.searchParams.get("include")).toBe("item"); expect(() => buildKitsuMappingUrl("abc")).toThrow(); });
   it("requires poster and Kitsu wide banner only for titles with a Shikimori ID", () => {
     const worldArtOnly = getKitsuBannerQuality({ id: "200", worldArtId: "200", catalogSource: "kodik" });
     expect(worldArtOnly).toEqual({ requiresShikimoriArtwork: false, missingPoster: false, missingBanner: false });
@@ -434,6 +434,7 @@ describe("Kitsu wide banner mapping", () => {
       ],
     }, "1535")).toBeNull();
   });
+  it("prefers the large cover variant to avoid unnecessarily large original images", () => { expect(extractKitsuBannerFromAnime({ data: { id: "1376", type: "anime", attributes: { coverImage: { original: "https://media.kitsu.io/anime/cover_images/1376/original.jpg", large: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" } } } }, "1376")).toEqual({ kitsuId: "1376", bannerUrl: "https://media.kitsu.io/anime/cover_images/1376/large.jpg" }); });
   it("uses a valid large cover when the original URL is malformed", () => {
     expect(extractKitsuBannerFromAnime({
       data: { id: "1376", type: "anime", attributes: { coverImage: {
