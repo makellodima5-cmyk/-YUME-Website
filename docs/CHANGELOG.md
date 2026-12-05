@@ -1,3 +1,7 @@
+## 0.3.134
+- Defer profile avatar frames, XP level emblems, and support-status badges with native lazy loading.
+- Decode decorative profile artwork asynchronously and mark it low priority so manga covers, reader pages, and other primary content keep network priority.
+
 ## 0.3.133
 - Fix Kitsu image host validation for current `media.kitsu.app` cover URLs; the previous allowlist rejected every current Kitsu cover.
 - Anime detail backdrops now prefer a validated Kitsu wide cover and otherwise use the anime's own poster.
