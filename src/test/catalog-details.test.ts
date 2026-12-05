@@ -54,7 +54,7 @@ describe("live anime detail merge", () => {
     expect(mergeLiveAnimeDetails(stored, live)).toMatchObject({
       bannerUrl: "https://media.kitsu.io/anime/cover_images/42/original.jpg",
       bannerSource: "kitsu",
-      posterUrl: stored.posterUrl,
+      posterUrl: live.posterUrl,
     });
   });
 
