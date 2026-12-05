@@ -5,6 +5,7 @@ import {
   type CatalogPointer,
   type CatalogState,
 } from "@/data/catalog-r2.shared";
+import { MANGA_CATALOG_KEY, emptyMangaCatalogState, type MangaCatalogState } from "@/data/manga-catalog.shared";
 import {
   publishCatalogSnapshotCachePointer,
   readCatalogAdminCachePointer,
@@ -35,6 +36,9 @@ let cachedPublicRevision: number | null = null;
 let cachedPublicBody: string | null = null;
 let cachedAdminRevision: number | null = null;
 let cachedAdminBody: string | null = null;
+let cachedMangaState: { state: MangaCatalogState; fetchedAt: number } | null = null;
+const MANGA_STATE_CACHE_TTL_MS = 30_000;
+const MANGA_STATE_STALE_MAX_MS = 5 * 60_000;
 
 function json(data: unknown, status = 200, headers?: HeadersInit): Response {
   return Response.json(data, {
@@ -319,7 +323,7 @@ async function loadPublicSnapshot(request: Request, env: Env): Promise<Response>
   return responseFor(request, snapshot.body, current.revision);
 }
 
-export default {
+async function loadMangaState(env: Env): Promise<Response> {\n  const now = Date.now();\n  if (cachedMangaState && now - cachedMangaState.fetchedAt < MANGA_STATE_CACHE_TTL_MS) {\n    return json(cachedMangaState.state, 200, { "X-Yume-Manga-Catalog-Revision": String(cachedMangaState.state.revision) });\n  }\n  try {\n    const object = await readR2Text(env, MANGA_CATALOG_KEY);\n    const state = object ? JSON.parse(object.body) as MangaCatalogState : emptyMangaCatalogState();\n    if (state.schemaVersion !== 1 || !Number.isSafeInteger(state.revision) || state.revision < 0 || !Array.isArray(state.items)) {\n      return json({ error: "invalid_manga_catalog_state" }, 503);\n    }\n    cachedMangaState = { state, fetchedAt: now };\n    return json(state, 200, { "X-Yume-Manga-Catalog-Revision": String(state.revision) });\n  } catch (error) {\n    if (cachedMangaState && now - cachedMangaState.fetchedAt <= MANGA_STATE_STALE_MAX_MS) {\n      return json(cachedMangaState.state, 200, {\n        "X-Yume-Manga-Catalog-Revision": String(cachedMangaState.state.revision),\n        "X-Yume-Manga-Catalog-Stale": "1",\n      });\n    }\n    throw error;\n  }\n}\nexport default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return json({ error: "method_not_allowed" }, 405, { Allow: "GET, HEAD" });
@@ -327,7 +331,9 @@ export default {
     if (!validToken(request.headers.get("X-Yume-Reader-Token") ?? "", env.CATALOG_READER_TOKEN ?? "")) {
       return json({ error: "unauthorized" }, 401);
     }
-    if (new URL(request.url).pathname !== "/v1/state") return json({ error: "not_found" }, 404);
+    const pathname = new URL(request.url).pathname;
+    if (pathname === "/v1/manga-state") return await loadMangaState(env);
+    if (pathname !== "/v1/state") return json({ error: "not_found" }, 404);
 
     try {
       const url = new URL(request.url);
