@@ -40,6 +40,8 @@ describe("manga catalogue read path", () => {
     });
 
     await expect(readMangaCatalogState()).resolves.toMatchObject({ revision: 7, items: [] });
+    await expect(readMangaCatalogState()).resolves.toMatchObject({ revision: 7, items: [] });
+    expect(reader.fetch).toHaveBeenCalledTimes(1);
     expect(reader.fetch).toHaveBeenCalledWith(
       "https://catalog-reader.internal/v1/manga-state",
       expect.objectContaining({
