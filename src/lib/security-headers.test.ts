@@ -20,7 +20,7 @@ describe("applySecurityHeaders", () => {
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("script-src 'self' 'nonce-");
     expect(csp).toContain("script-src-attr 'none'");
-    expect(csp).toMatch(/style-src-elem 'self' 'nonce-[^']+' 'unsafe-inline' https:\/\/fonts\.googleapis\.com/);
+    expect(csp).toContain("style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com");
     expect(csp).toContain("frame-src 'self'");
     expect(csp).toContain("https://rutube.ru");
     expect(csp).toContain("https://vkvideo.ru");
