@@ -14,7 +14,6 @@ import {
   X,
 } from "lucide-react";
 import { getShikimoriAnimeDetails, getShikimoriAnimeRelations, getShikimoriAnimeScreenshots, type ShikimoriScreenshot } from "@/data/shikimori";
-import { Header, type View } from "@/components/yume/Header";
 import {
   CATALOG_RETURN_STORAGE_KEY,
   CATALOG_SCROLL_RESTORE_STORAGE_KEY,
@@ -110,10 +109,8 @@ function AnimeRoutePage() {
 }
 
 function AnimePagePending() {
-  const navigate = useNavigate();
   return (
     <div className="min-h-screen pb-8">
-      <Header setView={() => navigate({ to: "/catalog" })} variant="detail" />
       <main id="main-content" className="px-3 pb-12 pt-[78px] sm:px-4 md:px-6 lg:px-8" aria-busy="true">
         <div className="mx-auto max-w-[1600px]">
           <section className="relative isolate">
