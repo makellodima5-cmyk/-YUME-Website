@@ -5,7 +5,7 @@ import { COLLECTIONS, normalizeAnimeAgeRating, type Anime } from "@/data/anime";
 import { getShikimoriCatalog, getShikimoriAnimes } from "@/data/shikimori";
 import { getExactReleaseDate, isNewRelease, isUpcomingAnnouncement } from "@/data/anime-sections";
 import { Header, type View } from "@/components/yume/Header";
-import { getAppSectionPath, getAppSectionQuery } from "@/data/section-routes";
+import { getAppSectionPath, getAppSectionQuery, shouldDeferCollectionNavigationSync } from "@/data/section-routes";
 import { shouldShowTelegramBackButton } from "@/data/telegram-navigation";
 import { HomeExperience } from "@/components/yume/HomeExperience";
 import { RandomAnimeScreen } from "@/components/yume/RandomAnimeScreen";
@@ -33,7 +33,7 @@ import {
 const homeSocialImage = "/images/yubera/yubera_banner.webp";
 import { absoluteImageUrl, canonicalUrl } from "@/data/seo";
 import { getTelegramWebApp, telegramHapticImpact } from "@/lib/telegram-mini-app";
-import { clearAnimeNavigationOrigin, markAnimeNavigationOrigin } from "@/data/anime-navigation";
+import { canReturnToAnimeOrigin, clearAnimeNavigationOrigin, markAnimeNavigationOrigin } from "@/data/anime-navigation";
 import { setProfileStorageAuthenticated, syncTelegramLibrary } from "@/data/profile-storage";
 import { USER_NOTIFICATIONS } from "@/data/notifications.shared";
 import { runAdminTrailerUpdate, type AdminTrailerStats } from "@/data/admin-trailer-update";
@@ -1282,6 +1282,8 @@ function Index() {
     // Detail child routes own the screen. Keep the parent section state intact
     // while their loaders resolve so the app shell does not flash to Home.
     if (routeLocation.pathname.startsWith("/manga/") || routeLocation.pathname.startsWith("/anime/")) return;
+    if (shouldDeferCollectionNavigationSync(pendingCollectionNavigationRef.current, routeLocation.pathname, section, urlCollection)) return;
+    pendingCollectionNavigationRef.current = null;
     setViewRaw(section ?? "home");
     const restoredQuery = urlQuery ?? "";
     if (lastSyncedQueryRef.current !== restoredQuery) {
@@ -1340,6 +1342,7 @@ function Index() {
   const [announcementsPage, setAnnouncementsPage] = useState(1);
   const [airingPage, setAiringPage] = useState(1);
   const [collection, setCollection] = useState<string | null>(urlCollection ?? null);
+  const pendingCollectionNavigationRef = useRef<string | null>(null);
 
   useEffect(() => {
     try { clearAnimeNavigationOrigin(window.sessionStorage); } catch { /* Storage can be unavailable in restricted browser contexts. */ }
@@ -1380,6 +1383,7 @@ function Index() {
   }, [view, randomAnime, ANIME]);
 
   const setView = (v: View, selectedAdminUserId?: string) => {
+    pendingCollectionNavigationRef.current = null;
     setAdminUserId(v === "profile" ? selectedAdminUserId ?? null : null);
     setNewsDetailOpen(false);
     if (v === "history") {
@@ -1457,6 +1461,7 @@ function Index() {
   }, [isTelegramMiniApp, view, navigate, routeLocation.pathname, routeLocation.searchStr]);
 
   const openCollection = (id: string) => {
+    pendingCollectionNavigationRef.current = id;
     setCollection(id);
     setCatalogPage(1);
     setViewRaw("collections");
@@ -1464,6 +1469,7 @@ function Index() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const returnToCollections = () => {
+    pendingCollectionNavigationRef.current = null;
     setCollection(null);
     setCatalogPage(1);
     void navigate({ to: "/catalog", search: { section: "collections", collection: undefined, page: undefined } });
@@ -1476,6 +1482,7 @@ function Index() {
     window.requestAnimationFrame(() => document.getElementById("collection-anime-list")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const select = (anime: Anime) => {
+    pendingCollectionNavigationRef.current = null;
     try { markAnimeNavigationOrigin(window.sessionStorage); } catch { /* Native history remains the fallback. */ }
     if (view === "catalog") {
       try {
@@ -1740,12 +1747,30 @@ function Index() {
     : 0;
   const isMangaDetailRoute = routeLocation.pathname.startsWith("/manga/");
   const isAnimeDetailRoute = routeLocation.pathname.startsWith("/anime/");
+  const navigateBackFromAnime = () => {
+    try {
+      if (canReturnToAnimeOrigin(window.sessionStorage, window.history.length, document.referrer, window.location.origin)) {
+        window.history.back();
+        return;
+      }
+      const saved = parseCatalogReturnState(window.sessionStorage.getItem(CATALOG_RETURN_STORAGE_KEY));
+      if (saved) {
+        window.sessionStorage.removeItem(CATALOG_RETURN_STORAGE_KEY);
+        window.sessionStorage.setItem(CATALOG_SCROLL_RESTORE_STORAGE_KEY, String(saved.scrollY));
+        void navigate({ to: "/catalog", search: { ...saved.search, section: undefined } });
+        return;
+      }
+    } catch {
+      // Fall back to the catalogue when browser history or storage is unavailable.
+    }
+    void navigate({ to: "/catalog" });
+  };
 
   return (
     <div className="relative isolate min-h-screen pb-8 yubera-with-bottom-nav">
       {!isMangaDetailRoute && (
         <Header
-          setView={isAnimeDetailRoute ? () => navigate({ to: "/catalog" }) : setView}
+          setView={isAnimeDetailRoute ? navigateBackFromAnime : setView}
           unreadNotificationCount={unreadNotificationCount}
           variant={isAnimeDetailRoute ? "detail" : "app"}
         />
