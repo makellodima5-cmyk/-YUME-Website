@@ -415,22 +415,16 @@ export async function getPublicMangaDetail(id: string, includeRelated = true) {
   const item = itemFromState(id, state.items);
   if (!item) return null;
   let chapterCount = item.chapterCount;
-  if (includeRelated) {
-    try {
-      const liveChapters = await cachedChaptersFor(item);
-      if (liveChapters.length > 0) chapterCount = liveChapters.length;
-    } catch {
-      // Preserve the last imported count when the provider is temporarily unavailable.
-    }
-  }
   let animeMatches: ReturnType<typeof findAnimeForManga> = [];
   if (includeRelated) {
-    try {
-      const animeState = await readCatalogState();
-      animeMatches = findAnimeForManga(item, animeState.items);
-    } catch {
-      // Public manga metadata remains available if the anime catalogue is unavailable.
-    }
+    // These reads are independent once the manga record is known. Run them
+    // concurrently so the slower provider response does not delay the other.
+    const [liveChapters, animeState] = await Promise.all([
+      cachedChaptersFor(item).catch(() => [] as Chapter[]),
+      readCatalogState().catch(() => null),
+    ]);
+    if (liveChapters.length > 0) chapterCount = liveChapters.length;
+    if (animeState) animeMatches = findAnimeForManga(item, animeState.items);
   }
   const relatedRecord = (record: MangaImportRecord): MangaRelatedRecord => {
     const visible = applyMangaManualMetadata(record);

@@ -16,7 +16,7 @@ export function MangaCatalogCard({item,ru,rating}:{item:MangaCatalogCardItem;ru:
  const displayRating=rating??item.sourceRating;
  const genres=item.genres.filter(Boolean).slice(0,2).join(" · ");
  const status=isCompleted(item)?(ru?"Завершена":"Completed"):item.status==="ongoing"?(ru?"Выходит":"Ongoing"):"";
- return <Link to="/manga/$mangaId" params={{mangaId:item.id}} onClick={() => { try { window.sessionStorage.setItem("yubera-catalog-content-mode", "manga"); } catch { /* Optional navigation hint. */ } }} className="group flex min-w-0 h-[142px] overflow-hidden rounded-xl border border-border/70 bg-card/70 text-left transition-[opacity,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-[166px]">
+ return <Link to="/manga/$mangaId" params={{mangaId:item.id}} preload="intent" onClick={() => { try { window.sessionStorage.setItem("yubera-catalog-content-mode", "manga"); } catch { /* Optional navigation hint. */ } }} className="group flex min-w-0 h-[142px] overflow-hidden rounded-xl border border-border/70 bg-card/70 text-left transition-[opacity,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-[166px]">
   <div className="relative h-full w-[39%] shrink-0 overflow-hidden rounded-r-lg bg-[#202027]">
    {item.coverUrl&&!failed?<img src={item.coverUrl} alt={item.title} loading="lazy" decoding="async" referrerPolicy="strict-origin-when-cross-origin" onError={()=>setFailed(true)} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.025]"/>:<div className="flex h-full items-center justify-center"><BookOpen className="h-7 w-7 text-muted-foreground/50"/></div>}
   </div>
@@ -43,14 +43,14 @@ export function MangaCatalog({language}:Props){
  const [genre,setGenre]=useState("");
  const [sort,setSort]=useState<Sort>("recent");
  const [openDropdown,setOpenDropdown]=useState<"genre"|"sort"|null>(null);
- useEffect(()=>{let cancelled=false;const load=async()=>{setLoading(true);setError("");try{
-  const response=await fetch("/api/manga-catalog",{credentials:"same-origin",cache:"no-store"});
+ useEffect(()=>{let cancelled=false;const controller=new AbortController();const load=async()=>{setLoading(true);setError("");try{
+  const response=await fetch("/api/manga-catalog",{credentials:"same-origin",cache:"no-store",signal:controller.signal});
   const payload=await response.json().catch(()=>({})) as {items?:unknown;error?:string};
   if(!response.ok||!Array.isArray(payload.items))throw new Error(ru?"Не удалось загрузить каталог манги.":"Could not load manga catalogue.");
   const next=Array.isArray(payload.items)?payload.items.filter((v):v is MangaItem=>Boolean(v&&typeof v==="object"&&typeof (v as MangaItem).id==="string"&&typeof (v as MangaItem).title==="string")):[];
   if(!cancelled)setItems(next);
  }catch(e){if(!cancelled)setError(e instanceof Error?e.message:(ru?"Ошибка загрузки каталога.":"Catalogue loading failed."));}finally{if(!cancelled)setLoading(false);}};
- void load();return()=>{cancelled=true;};},[ru]);
+ void load();return()=>{cancelled=true;controller.abort();};},[ru]);
  const genres=useMemo(()=>[...new Set(items.flatMap(i=>i.genres).filter(Boolean))].sort((a,b)=>a.localeCompare(b,ru?"ru":"en")),[items,ru]);
  const visible=useMemo(()=>{
   const needle=query.trim().toLocaleLowerCase(ru?"ru-RU":"en-US");

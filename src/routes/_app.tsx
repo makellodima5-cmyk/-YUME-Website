@@ -1278,6 +1278,9 @@ function Index() {
 
   // Keep the selected section aligned with the URL, including browser Back/Forward.
   useIsomorphicLayoutEffect(() => {
+    // The manga detail/reader route owns its screen. Do not let the parent
+    // section state fall back to "home" while that child route is resolving.
+    if (routeLocation.pathname.startsWith("/manga/")) return;
     setViewRaw(section ?? "home");
     const restoredQuery = urlQuery ?? "";
     if (lastSyncedQueryRef.current !== restoredQuery) {

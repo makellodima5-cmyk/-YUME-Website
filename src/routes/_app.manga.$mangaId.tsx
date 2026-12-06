@@ -20,6 +20,9 @@ export const Route = createFileRoute("/_app/manga/$mangaId")({
   staleTime: 60_000,
   loaderDeps: ({ search }) => ({ readerMode: search.read === "1" }),
   loader: ({ params, deps }) => getMangaSeoData({ data: { mangaId: params.mangaId, includeRelated: !deps.readerMode } }),
+  pendingMs: 120,
+  pendingMinMs: 180,
+  pendingComponent: MangaPagePending,
   head: ({ loaderData }) => {
     const manga = loaderData?.manga ?? null;
     const title = manga ? manga.title + " — читать мангу онлайн | Yubera" : "Манга не найдена | Yubera";
@@ -33,7 +36,33 @@ export const Route = createFileRoute("/_app/manga/$mangaId")({
 
 function MangaPage() {
   const search = Route.useSearch() as { read?: string };
-  return search.read === "1" ? <MangaReaderPage /> : <MangaDetailPage />;
+  const { mangaId } = Route.useParams();
+  return search.read === "1"
+    ? <MangaReaderPage key={mangaId} />
+    : <MangaDetailPage key={mangaId} />;
+}
+
+function MangaPagePending() {
+  const navigate = useNavigate();
+  return (
+    <div className="min-h-screen bg-background pb-10 text-foreground" aria-busy="true" aria-label="Loading manga">
+      <Header setView={() => navigate({ to: "/", search: { section: "catalog" } })} variant="detail" />
+      <main id="main-content" className="mx-auto max-w-4xl space-y-5 px-4 pb-12 pt-[78px]">
+        <div className="mx-auto h-[min(58vw,240px)] w-[min(58vw,240px)] animate-pulse rounded-xl bg-card" />
+        <div className="grid grid-cols-2 gap-2">
+          <div className="h-12 animate-pulse rounded-xl bg-card" />
+          <div className="h-12 animate-pulse rounded-xl bg-card" />
+        </div>
+        <div className="h-7 w-3/4 animate-pulse rounded bg-card" />
+        <div className="h-4 w-1/2 animate-pulse rounded bg-card" />
+        <div className="space-y-2">
+          <div className="h-3 w-full animate-pulse rounded bg-card" />
+          <div className="h-3 w-full animate-pulse rounded bg-card" />
+          <div className="h-3 w-2/3 animate-pulse rounded bg-card" />
+        </div>
+      </main>
+    </div>
+  );
 }
 
 function useMangaBack(onBack: () => void) {
@@ -53,14 +82,12 @@ function MangaDetailPage() {
   const navigate = useNavigate();
   const id = useMemo(() => { try { return decodeURIComponent(mangaId); } catch { return ""; } }, [mangaId]);
   const loaderData = Route.useLoaderData();
-  const initialManga = loaderData?.manga as MangaRecord | null | undefined;
+  const item = loaderData?.manga as MangaRecord | null | undefined;
+  const related = (loaderData?.relatedManga ?? []) as MangaRecord[];
+  const animeMatches = loaderData?.animeMatches ?? [];
+  const error = item ? "" : "manga_not_found";
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [progress, setProgress] = useState<Progress>(null);
-  const [item, setItem] = useState<MangaRecord | null>(initialManga ?? null);
-  const [related, setRelated] = useState<MangaRecord[]>((loaderData?.relatedManga ?? []) as MangaRecord[]);
-  const [animeMatches, setAnimeMatches] = useState<Anime[]>(loaderData?.animeMatches ?? []);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(initialManga ? "" : "manga_not_found");
 
   const backToPreviousPage = useMemo(() => () => {
     if (window.history.length > 1) {
@@ -81,15 +108,6 @@ function MangaDetailPage() {
     return () => controller.abort();
   }, [id]);
 
-  useEffect(() => {
-    const manga = loaderData?.manga as MangaRecord | null | undefined;
-    setItem(manga ?? null);
-    setRelated((loaderData?.relatedManga ?? []) as MangaRecord[]);
-    setAnimeMatches(loaderData?.animeMatches ?? []);
-    setLoading(false);
-    setError(manga ? "" : "manga_not_found");
-  }, [loaderData]);
-
   const title = typeof item?.title === "string" ? item.title : "";
   const genres = Array.isArray(item?.genres) ? item.genres.filter((value): value is string => typeof value === "string" && Boolean(value.trim())) : [];
   const authors = Array.isArray(item?.authors) ? item.authors.filter((value): value is string => typeof value === "string") : [];
@@ -104,8 +122,7 @@ function MangaDetailPage() {
   return <div className="min-h-screen bg-background pb-10 text-foreground">
     <Header setView={() => navigate({ to: "/", search: { section: "catalog" } })} variant="detail" />
     <main id="main-content" className="mx-auto max-w-4xl space-y-5 px-4 pb-12 pt-[78px]">
-      {loading ? <div className="py-16 text-center text-sm text-muted-foreground">{ru ? "Загружаем информацию…" : "Loading details…"}</div>
-        : error ? <div role="alert" className="rounded-xl border border-amber-400/30 p-4 text-sm">{error}</div>
+      {error ? <div role="alert" className="rounded-xl border border-amber-400/30 p-4 text-sm">{error}</div>
         : item ? <>
           <div className="flex justify-center"><div className="w-[min(58vw,240px)] overflow-hidden rounded-xl bg-card shadow-lg">
             {typeof item.coverUrl === "string" && <img src={item.coverUrl} alt={title} loading="eager" decoding="async" className="block h-auto w-full object-contain" referrerPolicy="no-referrer" />}
