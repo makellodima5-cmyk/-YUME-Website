@@ -117,8 +117,8 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
     const type = row.type && typeof row.type === "object" ? (row.type as Record<string, unknown>).label : row.type;
     const authors = list(row.authors ?? row.people ?? row.creators);
     const sourceSlug = slug || (id + "--" + String(row.slug ?? ""));
-    let chapterCount = number(row.chapters_count ?? row.count_chapters ?? row.chapters) ?? 0;
-    let latestChapter: string | null = text(row.last_chapter ?? row.last_chapter_number, 100) || null;
+    const chapterCount = number(row.chapters_count ?? row.count_chapters ?? row.chapters) ?? 0;
+    const latestChapter: string | null = text(row.last_chapter ?? row.last_chapter_number, 100) || null;
     // Search results already include an indexed chapter count. Avoid requesting a
     // separate chapter feed for every candidate; the reader fetches live chapters on demand.
     const mapped = resultItem("mangalib", externalId, {
