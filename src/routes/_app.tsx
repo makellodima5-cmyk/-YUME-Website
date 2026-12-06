@@ -1307,7 +1307,7 @@ function Index() {
     setSortBy(urlSort ?? "rating");
     setCatalogPage(urlPage ?? 1);
     setCollection(urlCollection ?? null);
-  }, [section, urlCollection, urlQuery, urlPage, urlSort, urlGenres, urlStatus, urlFrom, urlTo, urlRating, urlKind, urlAge]);
+  }, [routeLocation.pathname, section, urlCollection, urlQuery, urlPage, urlSort, urlGenres, urlStatus, urlFrom, urlTo, urlRating, urlKind, urlAge]);
   useEffect(() => {
     if (view !== "collections" || !urlCollection) return;
     if ((urlPage ?? 1) !== loadedCatalogPage) {
