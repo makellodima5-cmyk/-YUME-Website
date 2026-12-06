@@ -64,7 +64,7 @@ function formatAnimeDate(value: string | undefined, language: "ru" | "en", inclu
   }).format(date);
 }
 
-export const Route = createFileRoute("/anime/$animeId")({
+export const Route = createFileRoute("/_app/anime/$animeId")({
   staleTime: 30_000,
   loader: async ({ params }) => {
     // Read the current title and a bounded related-title set directly from D1.
