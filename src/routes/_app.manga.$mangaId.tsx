@@ -4,7 +4,7 @@ import { getMangaSeoData } from "@/data/manga-seo.functions";
 import { absoluteImageUrl, canonicalUrl, sanitizeMetaDescription } from "@/data/seo";
 import { Header } from "@/components/yume/Header";
 import { UserAnimeRating } from "@/components/yume/UserAnimeRating";
-import { MangaCatalogCard } from "@/components/yume/MangaCatalog";
+import { MangaRelatedCard } from "@/components/yume/MangaRelatedCard";
 import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Play, Settings2, Check } from "lucide-react";
 import type { Anime } from "@/data/anime";
 import { useYumePreferences } from "@/data/preferences";
@@ -166,15 +166,15 @@ function MangaDetailPage() {
           </section>}
           {related.length > 0 && <section id="manga-related" className="mt-7 space-y-3">
             <h2 className="text-xl font-bold">{ru ? "Похожие" : "Similar"}</h2>
-            <div className="yubera-detail-related-row">
-              {related.map(candidate => <MangaCatalogCard key={candidate.id} item={{
-                id: candidate.id,
-                title: candidate.title,
-                coverUrl: typeof candidate.coverUrl === "string" ? candidate.coverUrl : null,
-                genres: Array.isArray(candidate.genres) ? candidate.genres.filter((value): value is string => typeof value === "string") : [],
-                status: typeof candidate.status === "string" ? candidate.status : null,
-                sourceRating: typeof candidate.sourceRating === "number" ? candidate.sourceRating : null,
-              }} ru={ru} rating={null} />)}
+            <div className="yubera-manga-related-row" aria-label={ru ? "Похожие манги" : "Similar manga"}>
+              {related.map(candidate => <MangaRelatedCard
+                key={candidate.id}
+                id={candidate.id}
+                title={candidate.title}
+                coverUrl={typeof candidate.coverUrl === "string" ? candidate.coverUrl : null}
+                sourceRating={typeof candidate.sourceRating === "number" && Number.isFinite(candidate.sourceRating) ? candidate.sourceRating : null}
+                ageRating={typeof candidate.ageRating === "string" ? candidate.ageRating : null}
+              />)}
             </div>
           </section>}
         </> : null}
