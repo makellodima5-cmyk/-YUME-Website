@@ -97,9 +97,50 @@ export const Route = createFileRoute("/anime/$animeId")({
       links: [{ rel: "canonical", href: canonical }],
     };
   },
-  component: AnimeDetailPage,
+  pendingMs: 120,
+  pendingMinMs: 180,
+  pendingComponent: AnimePagePending,
+  component: AnimeRoutePage,
   notFoundComponent: AnimeNotFoundRoute,
 });
+
+function AnimeRoutePage() {
+  const { animeId } = Route.useParams();
+  return <AnimeDetailPage key={animeId} />;
+}
+
+function AnimePagePending() {
+  const navigate = useNavigate();
+  return (
+    <div className="min-h-screen pb-8">
+      <Header setView={() => navigate({ to: "/catalog" })} variant="detail" />
+      <main id="main-content" className="px-3 pb-12 pt-[78px] sm:px-4 md:px-6 lg:px-8" aria-busy="true">
+        <div className="mx-auto max-w-[1600px]">
+          <section className="relative isolate">
+            <div className="grid gap-5 md:grid-cols-[minmax(180px,300px)_minmax(0,1fr)]">
+              <div className="mx-auto aspect-[2/3] w-[min(58vw,260px)] animate-pulse rounded-[18px] bg-card md:mx-0 md:w-full" />
+              <div className="min-w-0 space-y-4">
+                <div className="h-8 w-3/4 animate-pulse rounded-lg bg-card" />
+                <div className="h-4 w-1/2 animate-pulse rounded bg-card" />
+                <div className="flex gap-2">
+                  <div className="h-7 w-16 animate-pulse rounded-full bg-card" />
+                  <div className="h-7 w-16 animate-pulse rounded-full bg-card" />
+                  <div className="h-7 w-20 animate-pulse rounded-full bg-card" />
+                </div>
+                <div className="h-12 w-full animate-pulse rounded-full bg-card" />
+                <div className="space-y-2 pt-3">
+                  <div className="h-3 w-full animate-pulse rounded bg-card" />
+                  <div className="h-3 w-full animate-pulse rounded bg-card" />
+                  <div className="h-3 w-4/5 animate-pulse rounded bg-card" />
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
 
 function AnimeNotFoundRoute() {
   const { language } = useYumePreferences();

@@ -6,6 +6,7 @@ import { getShikimoriCatalog, getShikimoriAnimes } from "@/data/shikimori";
 import { getExactReleaseDate, isNewRelease, isUpcomingAnnouncement } from "@/data/anime-sections";
 import { Header, type View } from "@/components/yume/Header";
 import { getAppSectionPath, getAppSectionQuery } from "@/data/section-routes";
+import { shouldShowTelegramBackButton } from "@/data/telegram-navigation";
 import { HomeExperience } from "@/components/yume/HomeExperience";
 import { RandomAnimeScreen } from "@/components/yume/RandomAnimeScreen";
 import { SupportPage } from "@/components/yume/SupportPage";
@@ -1278,9 +1279,9 @@ function Index() {
 
   // Keep the selected section aligned with the URL, including browser Back/Forward.
   useIsomorphicLayoutEffect(() => {
-    // The manga detail/reader route owns its screen. Do not let the parent
-    // section state fall back to "home" while that child route is resolving.
-    if (routeLocation.pathname.startsWith("/manga/")) return;
+    // Detail child routes own the screen. Keep the parent section state intact
+    // while their loaders resolve so the app shell does not flash to Home.
+    if (routeLocation.pathname.startsWith("/manga/") || routeLocation.pathname.startsWith("/anime/")) return;
     setViewRaw(section ?? "home");
     const restoredQuery = urlQuery ?? "";
     if (lastSyncedQueryRef.current !== restoredQuery) {
@@ -1433,23 +1434,27 @@ function Index() {
 
   useEffect(() => {
     const backButton = getTelegramWebApp()?.BackButton;
-    if (!backButton) return;
-    if (!isTelegramMiniApp || (view !== "support" && view !== "random-anime")) {
-      backButton.hide();
-      return;
-    }
-    const handleTelegramBack = () => {
+    if (!backButton || !isTelegramMiniApp) return;
+
+    const hasLocalBackAction = view === "support" || view === "random-anime";
+    const shouldShowBack = shouldShowTelegramBackButton(
+      routeLocation.pathname,
+      routeLocation.searchStr,
+      hasLocalBackAction,
+    );
+    if (shouldShowBack) backButton.show();
+    else backButton.hide();
+
+    if (!hasLocalBackAction) return;
+    const handleTelegramBack = (event: Event) => {
+      event.preventDefault();
       setViewRaw("home");
-      void navigate({ to: "/" });
+      void navigate({ to: "/", search: { section: "home" } });
       window.scrollTo({ top: 0, behavior: "auto" });
     };
-    backButton.onClick?.(handleTelegramBack);
-    backButton.show();
-    return () => {
-      backButton.offClick?.(handleTelegramBack);
-      backButton.hide();
-    };
-  }, [isTelegramMiniApp, view, navigate]);
+    window.addEventListener("yume-telegram-back", handleTelegramBack);
+    return () => window.removeEventListener("yume-telegram-back", handleTelegramBack);
+  }, [isTelegramMiniApp, view, navigate, routeLocation.pathname, routeLocation.searchStr]);
 
   const openCollection = (id: string) => {
     setCollection(id);
@@ -1734,10 +1739,11 @@ function Index() {
     ? notificationItems.filter((item) => !notificationReadIds.includes(item.id) && !notificationDismissedIds.includes(item.id)).length
     : 0;
   const isMangaDetailRoute = routeLocation.pathname.startsWith("/manga/");
+  const isAnimeDetailRoute = routeLocation.pathname.startsWith("/anime/");
 
   return (
     <div className="relative isolate min-h-screen pb-8 yubera-with-bottom-nav">
-      {!isMangaDetailRoute && <div className="relative z-10">
+      {!isMangaDetailRoute && !isAnimeDetailRoute && <div className="relative z-10">
       <Header setView={setView} unreadNotificationCount={unreadNotificationCount} />
       
       {isTelegramMiniApp && telegramConsentRequired && (
