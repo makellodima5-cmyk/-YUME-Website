@@ -151,14 +151,27 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
   }, [animeList]);
   useEffect(() => {
     const refresh = () => {
-      if (remote || !loaded) return;
-      const hidden = new Set(readContinueWatchingHiddenIds());
+      if (!loaded) return;
       const progress = readPlaybackProgress();
       const latest = new Map<string, PlaybackProgressEntry>();
       for (const entry of progress) {
         const previous = latest.get(entry.animeId);
         if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latest.set(entry.animeId, entry);
       }
+      if (remote) {
+        // Account-backed cards also react immediately to this device's fresh playback
+        // state instead of waiting for a full page reload or the next API poll.
+        setItems(current => current.flatMap(entry => {
+          if (hasWatchedNinetyPercentOfTitle(animeById.get(entry.animeId), progress)) return [];
+          const local = latest.get(entry.animeId);
+          const next = local && Date.parse(local.updatedAt) >= Date.parse(entry.updatedAt) - 60_000
+            ? { ...entry, ...local }
+            : entry;
+          return next.completed && !next.nextEpisode ? [] : [next];
+        }));
+        return;
+      }
+      const hidden = new Set(readContinueWatchingHiddenIds());
       setItems([...latest.values()].filter((entry) =>
         !hidden.has(entry.animeId) &&
         !hasWatchedNinetyPercentOfTitle(animeById.get(entry.animeId), progress) &&
