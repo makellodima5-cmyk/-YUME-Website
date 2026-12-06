@@ -74,7 +74,7 @@ afterEach(() => {
 
 
 describe("Continue Watching title completion", () => {
-  const anime = makeAnime("90", "Ninety percent title");
+  const anime = { ...makeAnime("90", "Ninety percent title"), episodes: 10 };
   const progress = (episode: number, completed: boolean, positionSeconds = 0) => ({
     animeId: "90",
     title: anime.title,
