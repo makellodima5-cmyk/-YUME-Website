@@ -1,10 +1,11 @@
-import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate, useRouter, useRouterState, Outlet } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownWideNarrow, Search, SlidersHorizontal, ChevronDown, ChevronRight, X, UserRound, ShieldCheck, Play, CircleCheck, Download, Database, Settings, History, Bell, CheckCheck, Sparkles, Home, LayoutGrid, Bookmark, Newspaper, ArrowLeft, Layers, Film, BookOpen } from "lucide-react";
 import { COLLECTIONS, normalizeAnimeAgeRating, type Anime } from "@/data/anime";
 import { getShikimoriCatalog, getShikimoriAnimes } from "@/data/shikimori";
 import { getExactReleaseDate, isNewRelease, isUpcomingAnnouncement } from "@/data/anime-sections";
 import { Header, type View } from "@/components/yume/Header";
+import { getAppSectionPath, getAppSectionQuery } from "@/data/section-routes";
 import { HomeExperience } from "@/components/yume/HomeExperience";
 import { RandomAnimeScreen } from "@/components/yume/RandomAnimeScreen";
 import { SupportPage } from "@/components/yume/SupportPage";
@@ -90,37 +91,7 @@ const validateSupportSearch = (search: Record<string, unknown>) => ({
   targetStars: typeof search.targetStars === "string" && /^\d{1,6}$/.test(search.targetStars) ? search.targetStars : undefined,
 });
 
-export const Route = createFileRoute("/")({
-  // Home, catalogue and collections share one immutable R2 snapshot.
-  // Reuse it across navigation instead of re-reading the full catalogue after 30 seconds.
-  staleTime: 5 * 60 * 1000,
-  head: ({ search }) => {
-    const image = absoluteImageUrl(homeSocialImage);
-    const privateSections = new Set(["admin", "my", "profile", "favorites", "watchlist", "history", "tracked-titles", "notifications", "privacy"]);
-    const noindex = Boolean(search.section && privateSections.has(search.section));
-    return {
-      meta: [
-        { title: "Yubera — смотри аниме онлайн" },
-        {
-          name: "description",
-          content: "Yubera — каталог аниме с рейтингами, новинками и тематическими подборками.",
-        },
-        { property: "og:title", content: "Yubera — больше чем аниме" },
-        {
-          property: "og:description",
-          content: "Открой свой мир в Yubera: популярное, новинки и подборки.",
-        },
-        { property: "og:type", content: "website" },
-        { property: "og:url", content: canonicalUrl("/") },
-        ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []),
-        { name: "twitter:card", content: "summary_large_image" },
-        ...(noindex ? [{ name: "robots", content: "noindex, nofollow" }] : []),
-      ],
-      links: [{ rel: "canonical", href: canonicalUrl("/") }],
-    };
-  },
-  validateSearch: validateSupportSearch,
-  loaderDeps: ({ search }) => {
+export function getAppRouteLoaderDeps(search: ReturnType<typeof validateSupportSearch>) {
     // Catalog search, filters, sorting and pagination are handled in the browser.
     // Keep those URL changes out of loader dependencies so they do not re-read R2
     // or re-run the full-catalog server pipeline on every interaction.
@@ -142,9 +113,11 @@ export const Route = createFileRoute("/")({
       targetLevel: search.targetLevel,
       targetStars: search.targetStars,
     };
-  },
-  loader: async ({ deps }) => {
-    if (deps.section === "history") {
+}
+
+export async function loadAppRouteData(deps: ReturnType<typeof getAppRouteLoaderDeps>, routeSection?: string) {
+  const section = deps.section === "catalog-data" && routeSection ? routeSection : deps.section;
+    if (section === "history") {
       throw redirect({ to: "/history" });
     }
     // Personal screens do not need the entire catalogue. Avoid an unnecessary R2 read
@@ -152,7 +125,7 @@ export const Route = createFileRoute("/")({
     // This also prevents a transient catalogue-store failure from breaking navigation
     // into account-owned lists.
     const catalogueIndependentSections = new Set(["admin", "my", "profile", "favorites", "watchlist", "history", "tracked-titles", "notifications", "privacy", "privacy-policy", "rules", "rights", "news", "support"]);
-    if (deps.section && catalogueIndependentSections.has(deps.section)) {
+    if (section && catalogueIndependentSections.has(section)) {
       return {
         catalogMode: "paged",
         anime: [],
@@ -179,7 +152,7 @@ export const Route = createFileRoute("/")({
         catalogProgress: { status: "partial" as const, imported: 0, target: null },
       };
     }
-    if (deps.section === "catalog-data") {
+    if (section === "catalog-data" || section === "home" || section === "catalog" || section === "collections") {
       // Home, Catalog and curated collections share one catalogue snapshot.
       // Collection switching and pagination are derived client-side, avoiding
       // another full catalogue read and preventing stale titles/counters flashing.
@@ -209,9 +182,12 @@ export const Route = createFileRoute("/")({
       catalogProgress: catalog.progress,
       catalogMode: "full", catalogTotal: refreshedItems.length, catalogPage: 1, catalogFacets: null,
     };
-  },
-  component: Index,
-});
+}
+
+export type AppRouteData = Awaited<ReturnType<typeof loadAppRouteData>>;
+const EMPTY_APP_ROUTE_DATA: AppRouteData = { catalogMode: "paged", anime: [], popular: [], sectionFeeds: { airing: [], newReleases: [], announcements: [] }, catalogTotal: 0, catalogPage: 1, catalogFacets: null, apiError: null, catalogProgress: { status: "ready", imported: 0, target: 0 } };
+export const Route = createFileRoute("/_app")({ staleTime: 5 * 60 * 1000, head: ({ search }) => { const image = absoluteImageUrl(homeSocialImage); const privateSections = new Set(["admin", "my", "profile", "favorites", "watchlist", "history", "tracked-titles", "notifications", "privacy"]); const noindex = Boolean(search.section && privateSections.has(search.section)); return { meta: [{ title: "Yubera — смотри аниме онлайн" }, { name: "description", content: "Yubera — каталог аниме с рейтингами, новинками и тематическими подборками." }, { property: "og:title", content: "Yubera — больше чем аниме" }, { property: "og:description", content: "Открой свой мир в Yubera: популярное, новинки и подборки." }, { property: "og:type", content: "website" }, ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []), { name: "twitter:card", content: "summary_large_image" }, ...(noindex ? [{ name: "robots", content: "noindex, nofollow" }] : [])] }; }, validateSearch: validateSupportSearch, component: Index });
+
 
 function SeeAll({ onClick }: { onClick: () => void }) {
   const { t } = useYumePreferences();
@@ -282,6 +258,9 @@ function PageNavigation({
 function Index() {
   const { t, language } = useYumePreferences();
   const navigate = useNavigate();
+  const routeLocation = useRouterState({ select: (state) => state.location });
+  const routeData = useRouterState({ select: (state) => [...state.matches].reverse().find((match) => match.loaderData !== undefined)?.loaderData as AppRouteData | undefined }) ?? EMPTY_APP_ROUTE_DATA;
+  const pathSection: View = routeLocation.pathname === "/catalog" ? "catalog" : routeLocation.pathname === "/my" ? "my" : routeLocation.pathname === "/news" || routeLocation.pathname.startsWith("/news/") ? "news" : routeLocation.pathname === "/profile" ? "profile" : "home";
   useEffect(() => {
     const metadata = language === "en"
       ? {
@@ -301,14 +280,16 @@ function Index() {
     document.querySelector('meta[property="og:title"]')?.setAttribute("content", metadata.ogTitle);
     document.querySelector('meta[property="og:description"]')?.setAttribute("content", metadata.ogDescription);
   }, [language]);
-  const { section, collection: urlCollection, q: urlQuery, page: urlPage, sort: urlSort, genres: urlGenres, status: urlStatus, from: urlFrom, to: urlTo, rating: urlRating, kind: urlKind, age: urlAge, lang: urlLang, targetLevel, targetStars } = Route.useSearch();
+  const { section: searchSection, collection: urlCollection, q: urlQuery, page: urlPage, sort: urlSort, genres: urlGenres, status: urlStatus, from: urlFrom, to: urlTo, rating: urlRating, kind: urlKind, age: urlAge, lang: urlLang, targetLevel, targetStars } = Route.useSearch();
+  const section = searchSection ?? pathSection;
+  const articleId = routeLocation.pathname.startsWith("/news/") ? routeLocation.pathname.slice("/news/".length) : undefined;
   const {
     anime: loadedAnime,
     popular: initialPopularAnime,
     sectionFeeds: initialSectionFeeds,
     apiError,
     catalogProgress: initialCatalogProgress, catalogMode, catalogTotal: initialCatalogTotal, catalogPage: loadedCatalogPage, catalogFacets,
-  } = Route.useLoaderData();
+  } = routeData;
   const [catalogAnime, setCatalogAnime] = useState<Anime[]>(loadedAnime);
   const [popularAnime, setPopularAnime] = useState<Anime[]>(initialPopularAnime);
   const [catalogProgress, setCatalogProgress] = useState(initialCatalogProgress);
@@ -1313,7 +1294,7 @@ function Index() {
   useEffect(() => {
     if (view !== "collections" || !urlCollection) return;
     if ((urlPage ?? 1) !== loadedCatalogPage) {
-      void navigate({ to: "/", replace: true, search: { section: "collections", collection: urlCollection, page: loadedCatalogPage === 1 ? undefined : loadedCatalogPage } });
+      void navigate({ to: "/catalog", replace: true, search: { section: "collections", collection: urlCollection, page: loadedCatalogPage === 1 ? undefined : loadedCatalogPage } });
     }
   }, [view, urlCollection, urlPage, loadedCatalogPage, navigate]);
 
@@ -1424,14 +1405,14 @@ function Index() {
     if (v === "announcements") setAnnouncementsPage(1);
     if (v === "airing") setAiringPage(1);
     // Persist the selected section in the URL so refreshing the page keeps the same view.
-    navigate({ to: "/", search: { section: v, collection: undefined, q: undefined, page: undefined, sort: undefined, genres: undefined, status: undefined, from: undefined, to: undefined, rating: undefined, kind: undefined, age: undefined, lang: v === "catalog" ? language : undefined } });
+    navigate({ to: getAppSectionPath(v), search: { section: getAppSectionQuery(v), collection: undefined, q: undefined, page: undefined, sort: undefined, genres: undefined, status: undefined, from: undefined, to: undefined, rating: undefined, kind: undefined, age: undefined, lang: v === "catalog" ? language : undefined } });
     // Section navigation should not wait for a long smooth-scroll animation.
     window.scrollTo({ top: 0, behavior: "auto" });
   };
   useEffect(() => {
     if (telegramDetectionComplete && view === "support" && !isTelegramMiniApp) {
       setViewRaw("home");
-      void navigate({ to: "/", search: { section: "home" } });
+      void navigate({ to: "/" });
       window.scrollTo({ top: 0, behavior: "auto" });
     }
   }, [telegramDetectionComplete, isTelegramMiniApp, view, navigate]);
@@ -1445,7 +1426,7 @@ function Index() {
     }
     const handleTelegramBack = () => {
       setViewRaw("home");
-      void navigate({ to: "/", search: { section: "home" } });
+      void navigate({ to: "/" });
       window.scrollTo({ top: 0, behavior: "auto" });
     };
     backButton.onClick?.(handleTelegramBack);
@@ -1460,19 +1441,19 @@ function Index() {
     setCollection(id);
     setCatalogPage(1);
     setViewRaw("collections");
-    void navigate({ to: "/", search: { section: "collections", collection: id, page: undefined } });
+    void navigate({ to: "/catalog", search: { section: "collections", collection: id, page: undefined } });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const returnToCollections = () => {
     setCollection(null);
     setCatalogPage(1);
-    void navigate({ to: "/", search: { section: "collections", collection: undefined, page: undefined } });
+    void navigate({ to: "/catalog", search: { section: "collections", collection: undefined, page: undefined } });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const changeCollectionPage = (page: number) => {
     if (!activeCollection) return;
     setCatalogPage(page);
-    void navigate({ to: "/", replace: true, search: { section: "collections", collection: activeCollection.id, page } });
+    void navigate({ to: "/catalog", replace: true, search: { section: "collections", collection: activeCollection.id, page } });
     window.requestAnimationFrame(() => document.getElementById("collection-anime-list")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const select = (anime: Anime) => {
@@ -1512,7 +1493,7 @@ function Index() {
       setTelegramConsentRequired(false);
       setTelegramConsentPending(false);
       setViewRaw("profile");
-      navigate({ to: "/", search: { section: "profile", q: undefined, page: undefined, sort: undefined, genres: undefined, status: undefined, from: undefined, to: undefined, rating: undefined, kind: undefined, age: undefined } });
+      navigate({ to: "/profile", search: { section: undefined, q: undefined, page: undefined, sort: undefined, genres: undefined, status: undefined, from: undefined, to: undefined, rating: undefined, kind: undefined, age: undefined } });
     } catch {
       setTelegramAuthError(language === "ru"
         ? "Вход выполнен не полностью: не удалось загрузить аккаунт. Обнови страницу и попробуй снова."
@@ -1601,8 +1582,8 @@ function Index() {
     const kind = has("kind") ? overrides.kind : activeFilters.type !== EMPTY_CATALOG_FILTERS.type ? activeFilters.type : undefined;
     const age = has("age") ? overrides.age : activeFilters.ageRating !== EMPTY_CATALOG_FILTERS.ageRating ? activeFilters.ageRating : undefined;
     const q = has("q") ? overrides.q : view === "catalog" ? urlQuery || undefined : view === "home" ? submittedQuery.trim() || undefined : undefined;
-    void navigate({ to: "/", replace: true, search: {
-      section: view,
+    void navigate({ to: view === "catalog" ? "/catalog" : "/", replace: true, search: {
+      section: view === "catalog" || view === "home" ? undefined : view,
       q: q || undefined,
       page: overrides.page ?? catalogPage,
       sort: has("sort") ? overrides.sort : sortBy !== "rating" ? sortBy : undefined,
@@ -1620,8 +1601,8 @@ function Index() {
     if (view !== "catalog" || catalogPage <= totalCatalogPages) return;
     const page = totalCatalogPages;
     setCatalogPage(page);
-    void navigate({ to: "/", replace: true, search: {
-      section: "catalog",
+    void navigate({ to: "/catalog", replace: true, search: {
+      section: undefined,
       q: urlQuery,
       page,
       sort: urlSort,
@@ -1638,8 +1619,8 @@ function Index() {
 
   useEffect(() => {
     if (view !== "catalog" || (urlLang ?? "ru") === language) return;
-    void navigate({ to: "/", replace: true, search: {
-      section: "catalog", q: urlQuery, page: urlPage, sort: urlSort,
+    void navigate({ to: "/catalog", replace: true, search: {
+      section: undefined, q: urlQuery, page: urlPage, sort: urlSort,
       genres: urlGenres, status: urlStatus, from: urlFrom, to: urlTo,
       rating: urlRating, kind: urlKind, age: urlAge, lang: language,
     } });
@@ -2146,13 +2127,13 @@ function Index() {
       ) : view === "tracked-titles" ? (
         <TrackedTitlesPage animeList={ANIME} onNavigate={setView} onSelect={select} />
       ) : view === "news" ? (
-        <News animeList={ANIME} onDetailChange={setNewsDetailOpen} telegramMiniApp={isTelegramMiniApp} />
+        <News animeList={ANIME} onDetailChange={setNewsDetailOpen} telegramMiniApp={isTelegramMiniApp} articleId={articleId} onOpenArticle={(id) => void navigate({ to: "/news/$articleId", params: { articleId: id } })} onBackToNews={() => void navigate({ to: "/news" })} />
       ) : view === "profile" ? (
         <Profile animeList={ANIME} onSelect={select} onCatalog={() => setView("catalog")} isAdmin={isAdmin} onAdmin={() => setView("admin")} telegramMiniApp={isTelegramMiniApp} adminUserId={adminUserId} />
       ) : view === "favorites" ? (
-        <Profile key="favorites" initialPanel="favorites" animeList={ANIME} onSelect={select} onCatalog={() => setView("catalog")} telegramMiniApp={isTelegramMiniApp} onBack={() => { setViewRaw("my"); void navigate({ to: "/", replace: true, search: { section: "my" } }); window.scrollTo({ top: 0, behavior: "auto" }); }} />
+        <Profile key="favorites" initialPanel="favorites" animeList={ANIME} onSelect={select} onCatalog={() => setView("catalog")} telegramMiniApp={isTelegramMiniApp} onBack={() => { setViewRaw("my"); void navigate({ to: "/my", replace: true, search: { section: undefined } }); window.scrollTo({ top: 0, behavior: "auto" }); }} />
       ) : view === "watchlist" ? (
-        <Profile key="watchlist" initialPanel="watchlist" animeList={ANIME} onSelect={select} onCatalog={() => setView("catalog")} telegramMiniApp={isTelegramMiniApp} onBack={() => { setViewRaw("my"); void navigate({ to: "/", replace: true, search: { section: "my" } }); window.scrollTo({ top: 0, behavior: "auto" }); }} />
+        <Profile key="watchlist" initialPanel="watchlist" animeList={ANIME} onSelect={select} onCatalog={() => setView("catalog")} telegramMiniApp={isTelegramMiniApp} onBack={() => { setViewRaw("my"); void navigate({ to: "/my", replace: true, search: { section: undefined } }); window.scrollTo({ top: 0, behavior: "auto" }); }} />
       ) : view === "privacy" ? (
         <Profile key="privacy" initialPanel="documents" animeList={ANIME} onSelect={select} onCatalog={() => setView("catalog")} />
       ) : view === "privacy-policy" ? (
@@ -2642,6 +2623,7 @@ function Index() {
           })}
         </nav>
       )}
+      <Outlet />
       </div>
     </div>
   );

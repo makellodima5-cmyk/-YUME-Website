@@ -2267,3 +2267,9 @@ html[data-theme="light"] .yubera-bottom-nav {
 @keyframes yubera-reader-tap { 0%,18%,100% { transform:translate(12px,9px) scale(1); opacity:.95; } 32% { transform:translate(3px,9px) scale(.8); opacity:1; } 48%,70% { transform:translate(12px,9px) scale(1); opacity:.95; } }
 @keyframes yubera-reader-stack-scroll { 0%,15% { transform:translateY(0); } 55%,80% { transform:translateY(-21px); } 100% { transform:translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .yubera-reader-demo-page-front,.yubera-reader-demo-cursor,.yubera-reader-demo-stack { animation:none; } }
+
+
+/* Route skeletons keep their geometry stable and stop animating for reduced-motion users. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse { animation: none !important; }
+}

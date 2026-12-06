@@ -18,11 +18,12 @@ describe("App routing", () => {
     expect(validateCatalogSearch({ section: "register" }).section).toBeUndefined();
   });
 
-  it("matches a page for / instead of falling back to not found", () => {
+  it("matches dedicated section URLs and news article deep links", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
-    const matches = router.matchRoutes("/");
-
-    expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+    for (const pathname of ["/", "/catalog", "/my", "/news", "/profile", "/history", "/anime/123", "/news/126619"]) {
+      const matches = router.matchRoutes(pathname);
+      expect(matches.at(-1)?.routeId, pathname).not.toBe(rootRouteId);
+    }
   });
 });

@@ -1,0 +1,5 @@
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { canonicalUrl } from "@/data/seo";
+import { getAppRouteLoaderDeps, loadAppRouteData } from "./_app";
+const PRIMARY_SECTIONS = new Set(["catalog", "my", "news", "profile"]);
+export const Route = createFileRoute("/_app/$section")({ staleTime: 5 * 60 * 1000, beforeLoad: ({ params }) => { if (!PRIMARY_SECTIONS.has(params.section)) throw notFound(); }, loaderDeps: ({ search }) => getAppRouteLoaderDeps(search), loader: ({ deps, params }) => loadAppRouteData(deps, params.section), head: ({ params, search }) => { const canonical = canonicalUrl(`/${params.section}`); const privateSection = params.section === "my" || params.section === "profile" || ["admin", "favorites", "watchlist", "tracked-titles", "notifications", "privacy"].includes(search.section ?? ""); return { meta: [{ property: "og:url", content: canonical }, ...(privateSection ? [{ name: "robots", content: "noindex, nofollow" }] : [])], links: [{ rel: "canonical", href: canonical }] }; }, component: () => null });

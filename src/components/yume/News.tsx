@@ -48,7 +48,7 @@ function relatedAnime(article: YuberaNewsArticle, animeList: Anime[]): Anime | u
   );
 }
 
-export function News({ animeList, onDetailChange, telegramMiniApp = false }: { animeList: Anime[]; onDetailChange?: (open: boolean) => void; telegramMiniApp?: boolean }) {
+export function News({ animeList, onDetailChange, telegramMiniApp = false, articleId, onOpenArticle, onBackToNews }: { animeList: Anime[]; onDetailChange?: (open: boolean) => void; telegramMiniApp?: boolean; articleId?: string; onOpenArticle?: (id: string) => void; onBackToNews?: () => void }) {
   const { language } = useYumePreferences();
   const [articles, setArticles] = useState<YuberaNewsArticle[]>([]);
   const [selectedArticle, setSelectedArticle] = useState<YuberaNewsArticle | null>(null);
@@ -83,13 +83,30 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
     if (!selectedArticle) return;
     const handleTelegramBack = (event: Event) => {
       event.preventDefault();
-      setBookmarks(readBookmarks());
-      setSelectedArticle(null);
-      onDetailChange?.(false);
+      if (onBackToNews) {
+        onBackToNews();
+      } else {
+        setBookmarks(readBookmarks());
+        setSelectedArticle(null);
+        onDetailChange?.(false);
+      }
     };
     window.addEventListener("yume-telegram-back", handleTelegramBack);
     return () => window.removeEventListener("yume-telegram-back", handleTelegramBack);
   }, [selectedArticle, onDetailChange]);
+
+  useEffect(() => {
+    if (!articleId) {
+      setSelectedArticle(null);
+      onDetailChange?.(false);
+      return;
+    }
+    const article = articles.find((item) => String(item.id) === articleId);
+    if (article) {
+      setSelectedArticle(article);
+      onDetailChange?.(true);
+    }
+  }, [articleId, articles, onDetailChange]);
 
   const loadArticles = async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -142,6 +159,10 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
 
   const openArticle = (article: YuberaNewsArticle) => {
     listScrollPosition.current = window.scrollY;
+    if (onOpenArticle) {
+      onOpenArticle(String(article.id));
+      return;
+    }
     onDetailChange?.(true);
     setSelectedArticle(article);
   };
@@ -161,9 +182,13 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false }: { a
         animeList={animeList}
         showBackButton={!telegramMiniApp}
         onBack={() => {
-          setBookmarks(readBookmarks());
-          setSelectedArticle(null);
-          onDetailChange?.(false);
+          if (onBackToNews) {
+            onBackToNews();
+          } else {
+            setBookmarks(readBookmarks());
+            setSelectedArticle(null);
+            onDetailChange?.(false);
+          }
         }}
       />
     );
