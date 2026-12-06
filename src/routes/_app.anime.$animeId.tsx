@@ -14,11 +14,6 @@ import {
   X,
 } from "lucide-react";
 import { getShikimoriAnimeDetails, getShikimoriAnimeRelations, getShikimoriAnimeScreenshots, type ShikimoriScreenshot } from "@/data/shikimori";
-import {
-  CATALOG_RETURN_STORAGE_KEY,
-  CATALOG_SCROLL_RESTORE_STORAGE_KEY,
-  parseCatalogReturnState,
-} from "@/data/catalog-search";
 import { PosterArt } from "@/components/yume/Poster";
 import { useYumePreferences, displayAnimeTitle, displayAnimeStatus, displayGenre, displayAnimeKind } from "@/data/preferences";
 import {
@@ -40,10 +35,8 @@ import { parseKodikPlaybackMessage } from "@/data/kodik-playback-events";
 import { UserAnimeRating } from "@/components/yume/UserAnimeRating";
 import { AnimeEpisodeSubscription } from "@/components/yume/AnimeEpisodeSubscription";
 import { AnimeComments } from "@/components/yume/AnimeComments";
-import { canReturnToAnimeOrigin } from "@/data/anime-navigation";
 import { shouldTreatEpisodeSubscriptionAsActive } from "@/data/anime-subscription-state";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
-import { getAppSectionPath, getAppSectionQuery } from "@/data/section-routes";
 
 function formatAnimeDate(value: string | undefined, language: "ru" | "en", includeTime = false): string | null {
   if (!value) return null;
@@ -665,36 +658,6 @@ function AnimeDetailPage() {
     };
   }, [animeId]);
 
-  const navigateToSection = (view: View) => {
-    if (view === "login" || view === "register") {
-      try { window.sessionStorage.setItem("yume-auth-intent-v1", view); } catch { /* Root may still open auth through its event handler. */ }
-      void navigate({ to: "/" });
-      return;
-    }
-    if (view === "catalog") {
-      try {
-        if (canReturnToAnimeOrigin(window.sessionStorage, window.history.length, document.referrer, window.location.origin)) {
-          window.history.back();
-          return;
-        }
-        const saved = parseCatalogReturnState(window.sessionStorage.getItem(CATALOG_RETURN_STORAGE_KEY));
-        if (saved) {
-          window.sessionStorage.removeItem(CATALOG_RETURN_STORAGE_KEY);
-          window.sessionStorage.setItem(CATALOG_SCROLL_RESTORE_STORAGE_KEY, String(saved.scrollY));
-          void navigate({ to: "/catalog", search: { ...saved.search, section: undefined } });
-          return;
-        }
-      } catch {
-        // Fall back to the catalogue when the browser history or storage is unavailable.
-      }
-    }
-    if (view === "history") {
-      void navigate({ to: "/history" });
-      return;
-    }
-    navigate({ to: getAppSectionPath(view), search: { section: getAppSectionQuery(view) } });
-  };
-
   const requestAuth = (mode: "login" | "register" = "login") => {
     try { window.sessionStorage.setItem("yume-auth-intent-v1", mode); } catch { /* Best effort; root route reads the intent on mount. */ }
     void navigate({ to: "/" });
@@ -707,7 +670,6 @@ function AnimeDetailPage() {
   if (!anime) {
     return (
       <div className="min-h-screen pb-8">
-        <Header setView={navigateToSection} variant="detail" />
         <main id="main-content" className="px-3 pb-10 pt-[78px] sm:px-4 md:px-6 lg:px-8">
           <div className="mx-auto max-w-3xl rounded-3xl border border-border bg-card p-8 text-center">
             <h1 className="text-2xl font-bold">{t("anime.notFound")}</h1>
@@ -806,7 +768,6 @@ function AnimeDetailPage() {
 
   return (
     <div className="min-h-screen pb-8">
-      <Header setView={navigateToSection} variant="detail" />
 
       <main id="main-content" className="px-3 pb-12 pt-[78px] sm:px-4 md:px-6 lg:px-8">
         {apiError && (
