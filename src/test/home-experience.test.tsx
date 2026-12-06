@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildHomeCollectionCards, HomeExperience } from "@/components/yume/HomeExperience";
+import { buildHomeCollectionCards, hasWatchedNinetyPercentOfTitle, HomeExperience } from "@/components/yume/HomeExperience";
 import type { Anime } from "@/data/anime";
 import { HOME_RECOMMENDATIONS_STORAGE_KEY } from "@/data/home-recommendations";
 
@@ -70,6 +70,39 @@ afterEach(() => {
   window.localStorage.removeItem(HOME_RECOMMENDATIONS_STORAGE_KEY);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+
+describe("Continue Watching title completion", () => {
+  const anime = makeAnime("90", "Ninety percent title");
+  const progress = (episode: number, completed: boolean, positionSeconds = 0) => ({
+    animeId: "90",
+    title: anime.title,
+    episode,
+    seasonNumber: 1,
+    positionSeconds,
+    durationSeconds: 1000,
+    completed,
+    updatedAt: new Date(2026, 0, episode).toISOString(),
+  });
+
+  it("hides a title once 90 percent of its episodes have been watched", () => {
+    const entries = Array.from({ length: 9 }, (_, index) => progress(index + 1, true));
+    expect(hasWatchedNinetyPercentOfTitle(anime, entries)).toBe(true);
+  });
+
+  it("does not hide a title below 90 percent and counts partial episode progress", () => {
+    const entries = [
+      ...Array.from({ length: 8 }, (_, index) => progress(index + 1, true)),
+      progress(9, false, 999),
+    ];
+    expect(hasWatchedNinetyPercentOfTitle(anime, entries)).toBe(false);
+    expect(hasWatchedNinetyPercentOfTitle(anime, [...entries, progress(10, true)])).toBe(true);
+  });
+
+  it("does not invent completion when the episode total is unknown", () => {
+    expect(hasWatchedNinetyPercentOfTitle({ ...anime, episodes: 0 }, [progress(1, true)])).toBe(false);
+  });
 });
 
 describe("YUBERA home recommendations", () => {
