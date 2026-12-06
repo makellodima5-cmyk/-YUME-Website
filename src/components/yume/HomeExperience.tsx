@@ -46,6 +46,29 @@ function HomeSection({ title, action, icon, className, children }: {
 }
 
 
+function hasWatchedNinetyPercentOfTitle(anime: Anime | undefined, entries: PlaybackProgressEntry[]): boolean {
+  if (!anime || !Number.isInteger(anime.episodes) || anime.episodes <= 0) return false;
+  const latestByEpisode = new Map<string, PlaybackProgressEntry>();
+  for (const entry of entries) {
+    if (entry.animeId !== anime.id) continue;
+    const key = (entry.seasonNumber ?? 1) + ":" + entry.episode;
+    const previous = latestByEpisode.get(key);
+    if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latestByEpisode.set(key, entry);
+  }
+  let watchedEpisodeEquivalent = 0;
+  for (const entry of latestByEpisode.values()) {
+    if (entry.completed) {
+      watchedEpisodeEquivalent += 1;
+      continue;
+    }
+    const duration = entry.durationSeconds && entry.durationSeconds > 0
+      ? entry.durationSeconds
+      : anime.episodes > 1 ? 24 * 60 : null;
+    if (duration) watchedEpisodeEquivalent += Math.min(1, entry.positionSeconds / duration);
+  }
+  return watchedEpisodeEquivalent / anime.episodes >= 0.9;
+}
+
 function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; language: "ru" | "en" }) {
   const [items, setItems] = useState<PlaybackProgressEntry[]>([]);
   const [menuId, setMenuId] = useState<string | null>(null);
@@ -56,12 +79,17 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
     let cancelled = false;
     const localItems = (): PlaybackProgressEntry[] => {
       const hidden = new Set(readContinueWatchingHiddenIds());
+      const progress = readPlaybackProgress();
       const latest = new Map<string, PlaybackProgressEntry>();
-      for (const entry of readPlaybackProgress()) {
+      for (const entry of progress) {
         const previous = latest.get(entry.animeId);
         if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latest.set(entry.animeId, entry);
       }
-      return [...latest.values()].filter((entry) => !hidden.has(entry.animeId) && (!entry.completed || Boolean(entry.nextEpisode))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+      return [...latest.values()].filter((entry) =>
+        !hidden.has(entry.animeId) &&
+        !hasWatchedNinetyPercentOfTitle(animeById.get(entry.animeId), progress) &&
+        (!entry.completed || Boolean(entry.nextEpisode))
+      ).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
     };
     const normalizeRemoteItems = (entries: PlaybackProgressEntry[]): PlaybackProgressEntry[] => {
       const localProgress = readPlaybackProgress();
@@ -94,12 +122,15 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
           posterUrl: entry.posterUrl || local?.posterUrl,
           // Completion is an explicit player "ended" event, never a transient timeupdate ratio.
           completed: entry.completed,
-          nextEpisode: (localIsCurrent ? latestLocal?.nextEpisode ?? entry.nextEpisode : entry.nextEpisode ?? local?.nextEpisode)
-            ?? (entry.completed && anime && anime.episodes > (localIsCurrent ? latestLocal?.episode ?? entry.episode : entry.episode) ? (localIsCurrent ? latestLocal?.episode ?? entry.episode : entry.episode) + 1 : undefined),
+          // Never synthesize an episode number from the catalogue total: only
+          // the selected voice-over's actual episode list can establish a next episode.
+          nextEpisode: localIsCurrent ? latestLocal?.nextEpisode ?? entry.nextEpisode : entry.nextEpisode ?? local?.nextEpisode,
           nextSeason: localIsCurrent ? latestLocal?.nextSeason ?? entry.nextSeason : entry.nextSeason ?? local?.nextSeason,
         };
-      }).filter((entry) => !entry.completed || Boolean(entry.nextEpisode))
-        .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
+      }).filter((entry) =>
+        !hasWatchedNinetyPercentOfTitle(animeById.get(entry.animeId), localProgress) &&
+        (!entry.completed || Boolean(entry.nextEpisode))
+      ).sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
     };
     setLoaded(false);
     setRemote(false);
@@ -123,12 +154,17 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
     const refresh = () => {
       if (remote || !loaded) return;
       const hidden = new Set(readContinueWatchingHiddenIds());
+      const progress = readPlaybackProgress();
       const latest = new Map<string, PlaybackProgressEntry>();
-      for (const entry of readPlaybackProgress()) {
+      for (const entry of progress) {
         const previous = latest.get(entry.animeId);
         if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latest.set(entry.animeId, entry);
       }
-      setItems([...latest.values()].filter((entry) => !hidden.has(entry.animeId) && (!entry.completed || Boolean(entry.nextEpisode))).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
+      setItems([...latest.values()].filter((entry) =>
+        !hidden.has(entry.animeId) &&
+        !hasWatchedNinetyPercentOfTitle(animeById.get(entry.animeId), progress) &&
+        (!entry.completed || Boolean(entry.nextEpisode))
+      ).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)));
     };
     window.addEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refresh);
     window.addEventListener("storage", refresh);
