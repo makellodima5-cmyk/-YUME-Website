@@ -770,13 +770,6 @@ function AnimeDetailPage() {
     <div className="min-h-screen pb-8">
 
       <main id="main-content" className="px-3 pb-12 pt-[78px] sm:px-4 md:px-6 lg:px-8">
-        {apiError && (
-          <p role="status" className="mx-auto mb-4 max-w-7xl rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-muted-foreground">
-            {language === "en"
-              ? "Shikimori is temporarily unavailable. Saved information is shown, and the episode schedule is hidden unless its date is still upcoming."
-              : "Shikimori временно недоступен. Показана сохранённая информация; дата серии скрыта, если она уже прошла."}
-          </p>
-        )}
         <div className="mx-auto max-w-[1600px]">
           <section id="overview" className="relative isolate scroll-mt-24" aria-label={displayAnimeTitle(anime, language) + " — " + t("anime.sectionLabel")}>
             {(isSafeKitsuBannerUrl(anime.bannerUrl) || anime.posterUrl) && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[-1.5rem] z-0 h-[min(76vw,560px)] overflow-hidden opacity-45 sm:top-[-2rem] sm:h-[min(48vw,620px)]"><img src={(isSafeKitsuBannerUrl(anime.bannerUrl) ? toSameOriginKitsuImage(anime.bannerUrl) : undefined) ?? toSameOriginShikimoriImage(anime.posterUrl)} alt="" className="h-full w-full scale-105 object-cover object-center blur-[1.5px]" referrerPolicy="no-referrer"

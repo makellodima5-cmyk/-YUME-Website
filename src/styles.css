@@ -691,7 +691,12 @@ html[data-theme="light"] body {
   background-color: var(--background);
   color: var(--foreground);
 }
-html[data-theme="light"] header.yubera-topbar {
+html[data-theme="light"] header/* Keep transient Sonner notices below the fixed YUBERA app bar (including Telegram's safe area). */
+[data-sonner-toaster][data-y-position="top"] {
+  top: calc(76px + max(env(safe-area-inset-top, 0px), var(--yume-tg-content-safe-top, var(--yume-tg-safe-top, 0px)))) !important;
+}
+
+.yubera-topbar {
   background: rgba(247,245,246,.94) !important;
   color: #1B1920 !important;
   border-color: rgba(35,27,31,.12) !important;
