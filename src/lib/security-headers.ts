@@ -32,7 +32,7 @@ function policy(nonce: string): string {
     `script-src 'self' 'nonce-${nonce}' https://telegram.org https://oauth.telegram.org`,
     "script-src-attr 'none'",
     `style-src 'self' 'nonce-${nonce}' 'unsafe-inline' https://fonts.googleapis.com`,
-    `style-src-elem 'self' 'nonce-${nonce}' 'unsafe-inline' https://fonts.googleapis.com`,
+    "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "style-src-attr 'unsafe-inline'",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
