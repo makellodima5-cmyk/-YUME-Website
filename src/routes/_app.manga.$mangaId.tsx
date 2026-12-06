@@ -314,6 +314,8 @@ function MangaReaderPage() {
       if (!source) continue;
       const image = new Image();
       image.decoding = "async";
+      image.loading = "eager";
+      image.fetchPriority = index === pageIndex + 1 ? "high" : "low";
       image.src = source;
     }
   }, [pages, pageIndex]);
@@ -453,7 +455,7 @@ function MangaReaderPage() {
         : <div ref={mainRef} onScroll={onContinuousScroll} className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className={`mx-auto flex min-h-full w-full max-w-4xl flex-col items-center ${pageGap === "none" ? "gap-0" : pageGap === "large" ? "gap-5" : "gap-2"}`}>
             {pages.map((source, index) => <div key={index} data-manga-page={index} className="flex w-full shrink-0 justify-center">
-              <img src={source} alt={ru ? "Страница " + (index + 1) : "Page " + (index + 1)} draggable={false} decoding="async" loading={Math.abs(index - pageIndex) <= 1 ? "eager" : "lazy"} fetchPriority={index === pageIndex ? "high" : "auto"} className="block h-auto w-full select-none" />
+              <img src={source} alt={ru ? "Страница " + (index + 1) : "Page " + (index + 1)} draggable={false} decoding="async" loading={Math.abs(index - pageIndex) <= 2 ? "eager" : "lazy"} fetchPriority={index === pageIndex ? "high" : "auto"} className="block h-auto w-full select-none" />
             </div>)}
           </div>
         </div>}
