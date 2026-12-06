@@ -480,7 +480,7 @@ function AnimeDetailPage() {
       // the completion indicator; the saved duration remains unknown.
       const estimatedTvEpisodeDuration = durationSeconds === null && anime.episodes > 1 ? 24 * 60 : null;
       const completionDuration = durationSeconds ?? estimatedTvEpisodeDuration;
-      const reachedCompletionThreshold = completionDuration !== null && watchedSeconds / completionDuration >= 0.95;
+      const reachedCompletionThreshold = completionDuration !== null && watchedSeconds / completionDuration >= 0.90;
       // Ignore a bogus full-duration update emitted during iframe startup. The explicit
       // "ended" event above remains authoritative and can complete even a short final update.
       if (reachedCompletionThreshold && !playbackProgressObserved) return;
