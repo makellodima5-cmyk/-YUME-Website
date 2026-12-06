@@ -29,7 +29,7 @@ describe("manga reader image proxy", () => {
   it("uses Cloudflare edge cache options without forcing an unsupported fetch cache mode", async () => {
     Object.assign(cloudflareEnv, { YUME_AUTH_SESSION_SECRET: SECRET });
     const source = "https://uploads.mangadex.org/data/0123456789/page-1.jpg";
-    const fetchMock = vi.fn(async () => new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
       status: 200,
       headers: { "Content-Type": "image/jpeg" },
     }));
