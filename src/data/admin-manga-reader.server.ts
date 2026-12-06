@@ -4,6 +4,7 @@ import { readCatalogState } from "@/data/catalog-r2.server";
 import { applyMangaManualMetadata, findAnimeForManga, findRelatedManga, type MangaImportRecord, type MangaProvider, type MangaRelatedRecord } from "@/data/manga-catalog.shared";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { getMangaProviderJson } from "@/lib/manga-provider-cache.server";
 
 type Environment = Record<string, unknown> & { KODIK_RATE_LIMITER?: unknown; YUME_AUTH_SESSION_SECRET?: string };
 type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
@@ -80,30 +81,9 @@ async function authorized(request: Request): Promise<boolean> {
   return hasTelegramAdminIdentity(request);
 }
 async function providerJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
-  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "YUBERA/1.0 (admin manga reader)", ...headers }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(12000) });
-  if (!response.ok || response.status >= 300 || !response.body) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new Error("Источник временно не отвечает (HTTP " + response.status + ").");
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let raw = "";
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > 3_000_000) { await reader.cancel().catch(() => undefined); throw new Error("Ответ источника слишком большой."); }
-      raw += decoder.decode(value, { stream: true });
-    }
-    raw += decoder.decode();
-  } catch (error) {
-    await reader.cancel().catch(() => undefined);
-    throw error;
-  }
-  return JSON.parse(raw) as unknown;
+  return getMangaProviderJson(url, headers, { ttlSeconds: 600, maxBytes: 3_000_000 });
 }
+
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }

@@ -73,7 +73,17 @@
     "directory": ".output/public",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/*", "!/assets/*", "!/images/*", "!/.well-known/*", "!/kodik.txt", "!/llms.txt", "!/robots.txt", "!/google31ba377df3a22378.html", "!/google26f6fbefff16894a.html"]
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/images/*",
+      "!/.well-known/*",
+      "!/kodik.txt",
+      "!/llms.txt",
+      "!/robots.txt",
+      "!/google31ba377df3a22378.html",
+      "!/google26f6fbefff16894a.html"
+    ]
   },
   "rules": [
     {
@@ -107,6 +117,10 @@
   "kv_namespaces": [
     {
       "binding": "YUME_SHIKIMORI_CACHE",
+      "id": "1c8a7a08a42949218d1de5d194df4573"
+    },
+    {
+      "binding": "YUME_PROVIDER_CACHE",
       "id": "1c8a7a08a42949218d1de5d194df4573"
     }
   ],

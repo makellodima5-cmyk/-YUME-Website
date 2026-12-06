@@ -4,6 +4,7 @@ import { applyMangaManualMetadata, countMangaLibChapters, normalizeMangaCoverUrl
 import { readCatalogState } from "@/data/catalog-r2.server";
 import { hasTelegramAdminIdentity } from "@/data/admin-password.server";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { getMangaProviderJson } from "@/lib/manga-provider-cache.server";
 
 type Environment = Record<string, unknown> & { ADMIN_PASSWORD_RATE_LIMITER?: unknown; KODIK_RATE_LIMITER?: unknown };
 type RuntimeGlobal = typeof globalThis & { __YUME_RUNTIME_ENV__?: unknown };
@@ -74,50 +75,9 @@ function pickArray(payload: unknown): unknown[] {
   return [];
 }
 async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
-  const response = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "YUBERA/1.0 (manga catalogue importer)", ...headers },
-    cache: "no-store",
-    redirect: "manual",
-    signal: AbortSignal.timeout(10000),
-  });
-  // Provider APIs are fixed allowlisted destinations. Do not follow redirects:
-  // a compromised provider endpoint must not turn this importer into an SSRF proxy.
-  if (!response.ok || response.status >= 300) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new Error("HTTP " + response.status);
-  }
-
-  const maxBytes = 2_500_000;
-  const contentLength = Number(response.headers.get("Content-Length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new Error("Ответ источника превышает допустимый размер.");
-  }
-  if (!response.body) throw new Error("Источник вернул пустой ответ.");
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let totalBytes = 0;
-  let raw = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        throw new Error("Ответ источника превышает допустимый размер.");
-      }
-      raw += decoder.decode(value, { stream: true });
-    }
-    raw += decoder.decode();
-  } catch (error) {
-    await reader.cancel().catch(() => undefined);
-    throw error;
-  }
-
-  try { return JSON.parse(raw) as unknown; } catch { throw new Error("Источник вернул некорректный JSON."); }
+  return getMangaProviderJson(url, headers, { ttlSeconds: 300, maxBytes: 2_500_000 });
 }
+
 function resultItem(provider: MangaProvider, externalId: string, input: {
   title: unknown; alternatives?: unknown; description?: unknown; cover?: unknown; year?: unknown; kind?: unknown;
   status?: unknown; genres?: unknown; authors?: unknown; age?: unknown; chapters?: unknown; latest?: unknown; url: string; updated?: unknown; rating?: unknown; ratingCount?: unknown; popularity?: unknown; popularityType?: MangaImportRecord["sourcePopularityType"]; latestAt?: unknown; addedAt?: unknown;
@@ -146,7 +106,7 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
     Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1",
   });
   const rows = pickArray(payload);
-  return (await mapWithConcurrency(rows.slice(0, 12), 4, async value => {
+  return (await mapWithConcurrency(rows.slice(0, 12), 2, async value => {
     if (!value || typeof value !== "object") return null;
     const row = value as Record<string, unknown>;
     const id = String(row.id ?? "");
@@ -157,22 +117,10 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
     const type = row.type && typeof row.type === "object" ? (row.type as Record<string, unknown>).label : row.type;
     const authors = list(row.authors ?? row.people ?? row.creators);
     const sourceSlug = slug || (id + "--" + String(row.slug ?? ""));
-    let chapterCount = number(row.chapters_count ?? row.count_chapters ?? row.chapters) ?? 0;
-    let latestChapter: string | null = text(row.last_chapter ?? row.last_chapter_number, 100) || null;
-    if (sourceSlug) {
-      try {
-        const chapterPayload = await getJson("https://api.cdnlibs.org/api/manga/" + encodeURIComponent(sourceSlug) + "/chapters", {
-          Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1",
-        });
-        const chapterRows = pickArray(chapterPayload);
-        // The search index counter can lag behind the reader feed. Count distinct
-        // chapter/volume pairs just as the reader does, not translation branches.
-        const liveChapterCount = countMangaLibChapters(chapterPayload);
-        if (liveChapterCount > 0) chapterCount = liveChapterCount;
-        const firstChapter = chapterRows[0] && typeof chapterRows[0] === "object" ? chapterRows[0] as Record<string, unknown> : null;
-        latestChapter = latestChapter ?? (firstChapter ? text(firstChapter.chapter ?? firstChapter.number, 100) || null : null);
-      } catch { /* Fall back to the search index when the chapter endpoint is temporarily unavailable. */ }
-    }
+    const chapterCount = number(row.chapters_count ?? row.count_chapters ?? row.chapters) ?? 0;
+    const latestChapter: string | null = text(row.last_chapter ?? row.last_chapter_number, 100) || null;
+    // Search results already include an indexed chapter count. Avoid requesting a
+    // separate chapter feed for every candidate; the reader fetches live chapters on demand.
     const mapped = resultItem("mangalib", externalId, {
       title: row.rus_name ?? row.name ?? row.title, alternatives: [row.eng_name, row.name, row.slug],
       description: row.description, cover: cover.default ?? cover.thumbnail ?? cover.medium ?? row.cover_url,
@@ -191,7 +139,7 @@ async function searchReManga(query: string): Promise<MangaSearchItem[]> {
   });
   const rows = pickArray(payload);
   const candidates = rows.slice(0, 10);
-  return (await mapWithConcurrency(candidates, 4, async value => {
+  return (await mapWithConcurrency(candidates, 2, async value => {
     if (!value || typeof value !== "object") return null;
     const row = value as Record<string, unknown>;
     const id = String(row.id ?? "");
@@ -231,7 +179,7 @@ async function searchMangaDex(query: string): Promise<MangaSearchItem[]> {
   url.searchParams.append("contentRating[]", "suggestive");
   const payload = await getJson(url.toString());
   const rows = pickArray(payload);
-  return (await mapWithConcurrency(rows.slice(0, 10), 4, async value => {
+  return (await mapWithConcurrency(rows.slice(0, 8), 2, async value => {
     if (!value || typeof value !== "object") return null;
     const row = value as Record<string, unknown>;
     const id = text(row.id, 100);
@@ -380,7 +328,7 @@ export async function handleAdminMangaImport(request: Request, allowPublicRead =
       if (query.length < 2) return json({ error: "query_too_short" }, 400);
       const state = await readMangaCatalogState();
       const providers: MangaProvider[] = ["mangalib", "remanga", "comick", "mangadex"];
-      const results = await mapWithConcurrency(providers, 2, provider => searchProvider(provider, query));
+      const results = await mapWithConcurrency(providers, 1, provider => searchProvider(provider, query));
       const importedIds = new Set(state.items.map(item => item.id));
       return json({ isAdmin: true, query, providers: results.map(result => ({
         ...result, items: result.items.map(item => ({ ...item, imported: importedIds.has(item.id) })),
