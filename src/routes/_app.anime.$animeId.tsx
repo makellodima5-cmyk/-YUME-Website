@@ -44,6 +44,7 @@ import { canReturnToAnimeOrigin } from "@/data/anime-navigation";
 import { shouldTreatEpisodeSubscriptionAsActive } from "@/data/anime-subscription-state";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
 import { getAppSectionPath, getAppSectionQuery } from "@/data/section-routes";
+import type { View } from "@/components/yume/Header";
 
 function formatAnimeDate(value: string | undefined, language: "ru" | "en", includeTime = false): string | null {
   if (!value) return null;
@@ -707,7 +708,6 @@ function AnimeDetailPage() {
   if (!anime) {
     return (
       <div className="min-h-screen pb-8">
-        <Header setView={navigateToSection} variant="detail" />
         <main id="main-content" className="px-3 pb-10 pt-[78px] sm:px-4 md:px-6 lg:px-8">
           <div className="mx-auto max-w-3xl rounded-3xl border border-border bg-card p-8 text-center">
             <h1 className="text-2xl font-bold">{t("anime.notFound")}</h1>
@@ -806,7 +806,6 @@ function AnimeDetailPage() {
 
   return (
     <div className="min-h-screen pb-8">
-      <Header setView={navigateToSection} variant="detail" />
 
       <main id="main-content" className="px-3 pb-12 pt-[78px] sm:px-4 md:px-6 lg:px-8">
         {apiError && (
