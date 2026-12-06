@@ -45,7 +45,7 @@ describe("Kodik iframe playback messages", () => {
     expect(parseKodikPlaybackMessage("not-json")).toBeNull();
   });
   it("binds accepted player messages to the actual iframe window", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/routes/anime.$animeId.tsx"), "utf8");
+    const source = readFileSync(resolve(process.cwd(), "src/routes/_app.anime.$animeId.tsx"), "utf8");
     expect(source).toContain("event.source !== playerFrame.contentWindow");
   });
   
@@ -58,13 +58,13 @@ describe("Kodik iframe playback messages", () => {
     expect(progress).not.toContain("inferredCompleted");
   });
   it("does not infer completion from an iframe's startup timeupdate", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/routes/anime.$animeId.tsx"), "utf8");
+    const source = readFileSync(resolve(process.cwd(), "src/routes/_app.anime.$animeId.tsx"), "utf8");
     expect(source).toContain("let playbackProgressObserved = false");
     expect(source).toContain("if (reachedCompletionThreshold && !playbackProgressObserved) return;");
     expect(source).toContain("const completed = reachedCompletionThreshold && playbackProgressObserved");
   });
   it("restores the player from Continue Watching links and persists the actual season in history", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/routes/anime.$animeId.tsx"), "utf8");
+    const source = readFileSync(resolve(process.cwd(), "src/routes/_app.anime.$animeId.tsx"), "utf8");
     expect(source).toContain('params.get("watch") === "1"');
     expect(source).toContain('playerSectionRef.current?.scrollIntoView');
     expect(source).toContain('seasonNumber: kodikSeason');
