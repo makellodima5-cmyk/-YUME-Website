@@ -36,7 +36,10 @@ export const Route = createFileRoute("/_app/manga/$mangaId")({
 
 function MangaPage() {
   const search = Route.useSearch() as { read?: string };
-  return search.read === "1" ? <MangaReaderPage /> : <MangaDetailPage />;
+  const { mangaId } = Route.useParams();
+  return search.read === "1"
+    ? <MangaReaderPage key={mangaId} />
+    : <MangaDetailPage key={mangaId} />;
 }
 
 function MangaPagePending() {
