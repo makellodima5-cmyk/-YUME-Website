@@ -186,6 +186,66 @@ describe("YUBERA home recommendations", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/continue-watching", expect.objectContaining({ method: "POST" }));
   });
 
+  it("does not offer a phantom next episode after the last available episode", async () => {
+    const anime = makeAnime("10", "Ten episode anime");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        authenticated: true,
+        items: [{
+          animeId: "10",
+          title: anime.title,
+          updatedAt: new Date().toISOString(),
+          seasonNumber: 1,
+          episode: 10,
+          positionSeconds: 1400,
+          durationSeconds: 1400,
+          completed: true,
+          translationId: "voice-1",
+          translationTitle: "Озвучка 1",
+          nextSeason: null,
+          nextEpisode: null,
+        }],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderHome([anime]);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(document.querySelector(".yubera-home-continue-card")).not.toBeInTheDocument());
+  });
+
+  it("continues with the next episode in the same voice-over when it exists", async () => {
+    const anime = makeAnime("11", "Anime with next episode");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        authenticated: true,
+        items: [{
+          animeId: "11",
+          title: anime.title,
+          updatedAt: new Date().toISOString(),
+          seasonNumber: 1,
+          episode: 4,
+          positionSeconds: 1400,
+          durationSeconds: 1400,
+          completed: true,
+          translationId: "voice-2",
+          translationTitle: "Озвучка 2",
+          nextSeason: 1,
+          nextEpisode: 5,
+        }],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderHome([anime]);
+    const start = await screen.findByText("Начать просмотр");
+    expect(start).toBeInTheDocument();
+    const link = start.closest("a");
+    expect(link?.getAttribute("href")).toContain("episode=5");
+    expect(link?.getAttribute("href")).toContain("translation=voice-2");
+    expect(screen.getByText("Озвучка 2")).toBeInTheDocument();
+  });
+
   it("opens the random anime screen from the home banner", () => {
     const onRandomAnime = vi.fn();
     renderHome([makeAnime("1", "Первое аниме")], vi.fn(), onRandomAnime);
