@@ -446,7 +446,7 @@ export async function handleAdminMangaReader(request: Request, allowPublicReadOn
       let target = source;
       let response: Response | null = null;
       for (let redirectCount = 0; redirectCount <= 3; redirectCount++) {
-        response = await fetch(target, { headers: { Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8", Referer: referer }, cache: "force-cache", redirect: "manual", signal: AbortSignal.timeout(20000), cf: { cacheEverything: true, cacheTtl: 86400, cacheTtlByStatus: { "200-299": 86400, "404": 60, "500-599": 0 } } } as RequestInit);
+        response = await fetch(target, { headers: { Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8", Referer: referer }, redirect: "manual", signal: AbortSignal.timeout(20000), cf: { cacheEverything: true, cacheTtl: 86400, cacheTtlByStatus: { "200-299": 86400, "404": 60, "500-599": 0 } } } as RequestInit);
         if (![301, 302, 303, 307, 308].includes(response.status)) break;
         const location = response.headers.get("location");
         await response.body?.cancel().catch(() => undefined);
