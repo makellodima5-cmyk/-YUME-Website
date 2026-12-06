@@ -240,7 +240,7 @@ describe("YUBERA home recommendations", () => {
     renderHome([anime]);
     const start = await screen.findByText("Начать просмотр");
     expect(start).toBeInTheDocument();
-    const link = start.closest("a");
+    const link = document.querySelector(".yubera-home-continue-card a");
     expect(link?.getAttribute("href")).toContain("episode=5");
     expect(link?.getAttribute("href")).toContain("translation=voice-2");
     expect(screen.getByText("Озвучка 2")).toBeInTheDocument();
