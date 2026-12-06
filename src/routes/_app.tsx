@@ -1743,8 +1743,14 @@ function Index() {
 
   return (
     <div className="relative isolate min-h-screen pb-8 yubera-with-bottom-nav">
+      {!isMangaDetailRoute && (
+        <Header
+          setView={isAnimeDetailRoute ? () => navigate({ to: "/catalog" }) : setView}
+          unreadNotificationCount={unreadNotificationCount}
+          variant={isAnimeDetailRoute ? "detail" : "app"}
+        />
+      )}
       {!isMangaDetailRoute && !isAnimeDetailRoute && <div className="relative z-10">
-      <Header setView={setView} unreadNotificationCount={unreadNotificationCount} />
       
       {isTelegramMiniApp && telegramConsentRequired && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-background/85 px-4 py-6 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="telegram-consent-title">
