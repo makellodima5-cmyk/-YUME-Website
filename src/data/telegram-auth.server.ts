@@ -927,7 +927,7 @@ export async function handleContinueWatching(request: Request): Promise<Response
             'episode', history.episode_number,
             'positionSeconds', MAX(0, history.position_millis / 1000.0),
             'durationSeconds', CASE WHEN history.duration_millis > 0 THEN history.duration_millis / 1000.0 ELSE NULL END,
-            'completed', CASE WHEN history.duration_millis > 0 AND history.position_millis >= history.duration_millis * 0.95 THEN 1 ELSE 0 END,
+            'completed', CASE WHEN history.duration_millis > 0 AND history.position_millis >= history.duration_millis * 0.90 THEN 1 ELSE 0 END,
             'translationId', '',
             'translationTitle', ''
           ),
