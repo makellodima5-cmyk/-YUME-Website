@@ -94,8 +94,9 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
           posterUrl: entry.posterUrl || local?.posterUrl,
           // Completion is an explicit player "ended" event, never a transient timeupdate ratio.
           completed: entry.completed,
-          nextEpisode: (localIsCurrent ? latestLocal?.nextEpisode ?? entry.nextEpisode : entry.nextEpisode ?? local?.nextEpisode)
-            ?? (entry.completed && anime && anime.episodes > (localIsCurrent ? latestLocal?.episode ?? entry.episode : entry.episode) ? (localIsCurrent ? latestLocal?.episode ?? entry.episode : entry.episode) + 1 : undefined),
+          // Only offer a next episode explicitly confirmed by the selected voice-over source.
+          // Catalogue episode totals are not proof that a playable episode exists.
+          nextEpisode: localIsCurrent ? latestLocal?.nextEpisode ?? entry.nextEpisode : entry.nextEpisode ?? local?.nextEpisode,
           nextSeason: localIsCurrent ? latestLocal?.nextSeason ?? entry.nextSeason : entry.nextSeason ?? local?.nextSeason,
         };
       }).filter((entry) => !entry.completed || Boolean(entry.nextEpisode))
