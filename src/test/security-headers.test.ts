@@ -38,7 +38,7 @@ describe("Worker security headers", () => {
     expect(policy).toContain("script-src 'self' 'nonce-");
     expect(policy).not.toContain("script-src 'self' 'unsafe-inline'");
     expect(policy).toContain("script-src-attr 'none'");
-    expect(policy).toContain("style-src-elem 'self' 'nonce-");
+    expect(policy).toContain("style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com");
     expect(policy).toContain("style-src-attr 'unsafe-inline'");
     expect(response.headers.get("Content-Security-Policy")).toContain("default-src 'self'");
     const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];

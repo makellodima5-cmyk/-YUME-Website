@@ -4,7 +4,8 @@
  * HTML uses a fresh per-response nonce for script/style elements. This keeps
  * the SSR bootstrap working without granting the page blanket inline-script
  * execution. Inline style attributes remain allowed for existing React UI
- * styles; style elements are nonce-gated.
+ * styles. Inline style elements are allowed for runtime UI libraries; scripts
+ * remain nonce-gated and inline script execution stays disabled.
  */
 type RewriterElement = { setAttribute(name: string, value: string): void };
 type Rewriter = {
@@ -31,7 +32,7 @@ function policy(nonce: string): string {
     `script-src 'self' 'nonce-${nonce}' https://telegram.org https://oauth.telegram.org`,
     "script-src-attr 'none'",
     `style-src 'self' 'nonce-${nonce}' 'unsafe-inline' https://fonts.googleapis.com`,
-    `style-src-elem 'self' 'nonce-${nonce}' https://fonts.googleapis.com`,
+    "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "style-src-attr 'unsafe-inline'",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
