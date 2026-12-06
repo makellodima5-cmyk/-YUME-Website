@@ -117,10 +117,24 @@ async function searchMangaLib(query: string): Promise<MangaSearchItem[]> {
     const type = row.type && typeof row.type === "object" ? (row.type as Record<string, unknown>).label : row.type;
     const authors = list(row.authors ?? row.people ?? row.creators);
     const sourceSlug = slug || (id + "--" + String(row.slug ?? ""));
-    const chapterCount = number(row.chapters_count ?? row.count_chapters ?? row.chapters) ?? 0;
-    const latestChapter: string | null = text(row.last_chapter ?? row.last_chapter_number, 100) || null;
-    // Search results already include an indexed chapter count. Avoid requesting a
-    // separate chapter feed for every candidate; the reader fetches live chapters on demand.
+    let chapterCount = number(row.chapters_count ?? row.count_chapters ?? row.chapters) ?? 0;
+    let latestChapter: string | null = text(row.last_chapter ?? row.last_chapter_number, 100) || null;
+    // Keep the original live chapter lookup: MangaLib search-index counters can be
+    // missing or stale, and candidates without a positive count are filtered below.
+    // Shared KV caching and low concurrency limit repeat traffic without dropping
+    // otherwise valid search results.
+    if (sourceSlug) {
+      try {
+        const chapterPayload = await getJson("https://api.cdnlibs.org/api/manga/" + encodeURIComponent(sourceSlug) + "/chapters", {
+          Referer: "https://mangalib.me/", Origin: "https://mangalib.me", "Site-Id": "1",
+        });
+        const chapterRows = pickArray(chapterPayload);
+        const liveChapterCount = countMangaLibChapters(chapterPayload);
+        if (liveChapterCount > 0) chapterCount = liveChapterCount;
+        const firstChapter = chapterRows[0] && typeof chapterRows[0] === "object" ? chapterRows[0] as Record<string, unknown> : null;
+        latestChapter = latestChapter ?? (firstChapter ? text(firstChapter.chapter ?? firstChapter.number, 100) || null : null);
+      } catch { /* Fall back to the search index when the chapter endpoint is temporarily unavailable. */ }
+    }
     const mapped = resultItem("mangalib", externalId, {
       title: row.rus_name ?? row.name ?? row.title, alternatives: [row.eng_name, row.name, row.slug],
       description: row.description, cover: cover.default ?? cover.thumbnail ?? cover.medium ?? row.cover_url,
