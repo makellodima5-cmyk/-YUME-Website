@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, useNavigate, useRouter, useRouterState, Outlet } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownWideNarrow, Search, SlidersHorizontal, ChevronDown, ChevronRight, X, UserRound, ShieldCheck, Play, CircleCheck, Download, Database, Settings, History, Bell, CheckCheck, Sparkles, Home, LayoutGrid, Bookmark, Newspaper, ArrowLeft, Layers, Film, BookOpen } from "lucide-react";
 import { COLLECTIONS, normalizeAnimeAgeRating, type Anime } from "@/data/anime";
 import { getShikimoriCatalog, getShikimoriAnimes } from "@/data/shikimori";
@@ -39,6 +39,8 @@ import { runAdminTrailerUpdate, type AdminTrailerStats } from "@/data/admin-trai
 import { hasAdminSession } from "@/lib/admin-access";
 import { normalizeNotificationTarget } from "@/lib/request-security";
 import "@/admin-panel.css";
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const NOTIFICATION_STORAGE_KEY = "yume-user-notifications-read-v1";
 const NOTIFICATION_DISMISSED_STORAGE_KEY = "yume-user-notifications-dismissed-v1";
@@ -259,7 +261,7 @@ function Index() {
   const { t, language } = useYumePreferences();
   const navigate = useNavigate();
   const routeLocation = useRouterState({ select: (state) => state.location });
-  const routeData = useRouterState({ select: (state) => [...state.matches].reverse().find((match) => match.loaderData !== undefined)?.loaderData as AppRouteData | undefined }) ?? EMPTY_APP_ROUTE_DATA;
+  const routeData = useRouterState({ select: (state) => [...state.matches].reverse().find((match) => { const data = match.loaderData; return Boolean(data && typeof data === "object" && "catalogMode" in data); })?.loaderData as AppRouteData | undefined }) ?? EMPTY_APP_ROUTE_DATA;
   const pathSection: View = routeLocation.pathname === "/catalog" ? "catalog" : routeLocation.pathname === "/my" ? "my" : routeLocation.pathname === "/news" || routeLocation.pathname.startsWith("/news/") ? "news" : routeLocation.pathname === "/profile" ? "profile" : "home";
   useEffect(() => {
     const metadata = language === "en"
@@ -302,6 +304,15 @@ function Index() {
   const [adminUserId, setAdminUserId] = useState<string | null>(null);
   const [newsDetailOpen, setNewsDetailOpen] = useState(false);
   const [catalogContentMode, setCatalogContentMode] = useState<"anime" | "manga">(() => { try { const saved = window.sessionStorage.getItem("yubera-catalog-content-mode"); window.sessionStorage.removeItem("yubera-catalog-content-mode"); return saved === "manga" ? "manga" : "anime"; } catch { return "anime"; } });
+  useIsomorphicLayoutEffect(() => {
+    if (section !== "catalog") return;
+    try {
+      if (window.sessionStorage.getItem("yubera-catalog-content-mode") === "manga") {
+        window.sessionStorage.removeItem("yubera-catalog-content-mode");
+        setCatalogContentMode("manga");
+      }
+    } catch { /* Optional navigation hint. */ }
+  }, [routeLocation.pathname, section]);
 
 
   useEffect(() => {
@@ -1266,7 +1277,7 @@ function Index() {
   };
 
   // Keep the selected section aligned with the URL, including browser Back/Forward.
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     setViewRaw(section ?? "home");
     const restoredQuery = urlQuery ?? "";
     if (lastSyncedQueryRef.current !== restoredQuery) {
@@ -1719,9 +1730,11 @@ function Index() {
   const unreadNotificationCount = notificationStateLoaded && notificationRemoteAccount
     ? notificationItems.filter((item) => !notificationReadIds.includes(item.id) && !notificationDismissedIds.includes(item.id)).length
     : 0;
+  const isMangaDetailRoute = routeLocation.pathname.startsWith("/manga/");
+
   return (
     <div className="relative isolate min-h-screen pb-8 yubera-with-bottom-nav">
-      <div className="relative z-10">
+      {!isMangaDetailRoute && <div className="relative z-10">
       <Header setView={setView} unreadNotificationCount={unreadNotificationCount} />
       
       {isTelegramMiniApp && telegramConsentRequired && (
@@ -2623,8 +2636,8 @@ function Index() {
           })}
         </nav>
       )}
+      </div>}
       <Outlet />
-      </div>
     </div>
   );
 }

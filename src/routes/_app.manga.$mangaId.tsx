@@ -16,7 +16,7 @@ type Manga = { id: string; title: string; coverUrl: string | null; provider: str
 type Progress = { chapter_id?: string; chapter_index?: number; page_index?: number; scroll_y?: number; updated_at?: string } | null;
 type MangaRecord = Record<string, unknown> & { id: string; title: string; genres?: string[]; alternativeTitles?: string[]; coverUrl?: string | null; sourceRating?: number | null };
 
-export const Route = createFileRoute("/manga/$mangaId")({
+export const Route = createFileRoute("/_app/manga/$mangaId")({
   staleTime: 60_000,
   loaderDeps: ({ search }) => ({ readerMode: search.read === "1" }),
   loader: ({ params, deps }) => getMangaSeoData({ data: { mangaId: params.mangaId, includeRelated: !deps.readerMode } }),
