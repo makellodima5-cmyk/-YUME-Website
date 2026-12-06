@@ -53,6 +53,7 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false, artic
   const [articles, setArticles] = useState<YuberaNewsArticle[]>([]);
   const [selectedArticle, setSelectedArticle] = useState<YuberaNewsArticle | null>(null);
   const listScrollPosition = useRef(0);
+  const previousArticleId = useRef(articleId);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category>("ALL");
   const [savedOnly, setSavedOnly] = useState(false);
@@ -93,12 +94,17 @@ export function News({ animeList, onDetailChange, telegramMiniApp = false, artic
     };
     window.addEventListener("yume-telegram-back", handleTelegramBack);
     return () => window.removeEventListener("yume-telegram-back", handleTelegramBack);
-  }, [selectedArticle, onDetailChange]);
+  }, [selectedArticle, onDetailChange, onBackToNews]);
 
   useEffect(() => {
+    const previousId = previousArticleId.current;
+    previousArticleId.current = articleId;
     if (!articleId) {
-      setSelectedArticle(null);
-      onDetailChange?.(false);
+      if (previousId) {
+        setBookmarks(readBookmarks());
+        setSelectedArticle(null);
+        onDetailChange?.(false);
+      }
       return;
     }
     const article = articles.find((item) => String(item.id) === articleId);
