@@ -11,7 +11,7 @@ describe("automatic Worker maintenance", () => {
       readFile(resolve(process.cwd(), "wrangler.jsonc"), "utf8"),
       readFile(resolve(process.cwd(), "wrangler.queue.jsonc"), "utf8"),
       readFile(resolve(process.cwd(), ".github/workflows/cloudflare-worker.yml"), "utf8"),
-      readFile(resolve(process.cwd(), "src/routes/index.tsx"), "utf8"),
+      readFile(resolve(process.cwd(), "src/routes/_app.tsx"), "utf8"),
       readFile(resolve(process.cwd(), "src/data/anime-sections.ts"), "utf8"),
       readFile(resolve(process.cwd(), "src/data/episode-notification-queue.server.ts"), "utf8"),
       readFile(resolve(process.cwd(), "src/queue-worker.ts"), "utf8"),

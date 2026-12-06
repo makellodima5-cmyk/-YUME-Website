@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ViewingHistoryPage } from "@/components/yume/ViewingHistoryPage";
 import type { View } from "@/components/yume/Header";
 import type { Anime } from "@/data/anime";
+import { getAppSectionPath, getAppSectionQuery } from "@/data/section-routes";
 
 export const Route = createFileRoute("/history")({
   head: () => ({ meta: [{ name: "robots", content: "noindex, nofollow" }] }),
@@ -22,7 +23,7 @@ function ViewingHistoryRoute() {
       void navigate({ to: "/" });
       return;
     }
-    void navigate({ to: "/", search: { section: view } });
+    void navigate({ to: getAppSectionPath(view), search: { section: getAppSectionQuery(view) } });
   };
 
   const selectAnime = (anime: Anime) => {

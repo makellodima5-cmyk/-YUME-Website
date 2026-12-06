@@ -44,6 +44,7 @@ import { AnimeComments } from "@/components/yume/AnimeComments";
 import { canReturnToAnimeOrigin } from "@/data/anime-navigation";
 import { shouldTreatEpisodeSubscriptionAsActive } from "@/data/anime-subscription-state";
 import { getTelegramWebApp } from "@/lib/telegram-mini-app";
+import { getAppSectionPath, getAppSectionQuery } from "@/data/section-routes";
 
 function formatAnimeDate(value: string | undefined, language: "ru" | "en", includeTime = false): string | null {
   if (!value) return null;
@@ -629,7 +630,7 @@ function AnimeDetailPage() {
   const navigateToSection = (view: View) => {
     if (view === "login" || view === "register") {
       try { window.sessionStorage.setItem("yume-auth-intent-v1", view); } catch { /* Root may still open auth through its event handler. */ }
-      void navigate({ to: "/", search: { section: "home" } });
+      void navigate({ to: "/" });
       return;
     }
     if (view === "catalog") {
@@ -642,19 +643,23 @@ function AnimeDetailPage() {
         if (saved) {
           window.sessionStorage.removeItem(CATALOG_RETURN_STORAGE_KEY);
           window.sessionStorage.setItem(CATALOG_SCROLL_RESTORE_STORAGE_KEY, String(saved.scrollY));
-          void navigate({ to: "/", search: saved.search });
+          void navigate({ to: "/catalog", search: { ...saved.search, section: undefined } });
           return;
         }
       } catch {
         // Fall back to the catalogue when the browser history or storage is unavailable.
       }
     }
-    navigate({ to: "/", search: { section: view } });
+    if (view === "history") {
+      void navigate({ to: "/history" });
+      return;
+    }
+    navigate({ to: getAppSectionPath(view), search: { section: getAppSectionQuery(view) } });
   };
 
   const requestAuth = (mode: "login" | "register" = "login") => {
     try { window.sessionStorage.setItem("yume-auth-intent-v1", mode); } catch { /* Best effort; root route reads the intent on mount. */ }
-    void navigate({ to: "/", search: { section: "home" } });
+    void navigate({ to: "/" });
   };
 
   const scrollToPlayer = () => {
