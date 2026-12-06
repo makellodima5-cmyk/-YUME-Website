@@ -50,7 +50,7 @@ export function MangaCatalog({language}:Props){
   const next=Array.isArray(payload.items)?payload.items.filter((v):v is MangaItem=>Boolean(v&&typeof v==="object"&&typeof (v as MangaItem).id==="string"&&typeof (v as MangaItem).title==="string")):[];
   if(!cancelled)setItems(next);
  }catch(e){if(!cancelled)setError(e instanceof Error?e.message:(ru?"Ошибка загрузки каталога.":"Catalogue loading failed."));}finally{if(!cancelled)setLoading(false);}};
- void load();return()=>{cancelled=true;};},[ru]);
+ void load();return()=>{cancelled=true;controller.abort();};},[ru]);
  const genres=useMemo(()=>[...new Set(items.flatMap(i=>i.genres).filter(Boolean))].sort((a,b)=>a.localeCompare(b,ru?"ru":"en")),[items,ru]);
  const visible=useMemo(()=>{
   const needle=query.trim().toLocaleLowerCase(ru?"ru-RU":"en-US");
