@@ -46,7 +46,7 @@ function HomeSection({ title, action, icon, className, children }: {
 }
 
 
-function hasWatchedNinetyPercentOfTitle(anime: Anime | undefined, entries: PlaybackProgressEntry[]): boolean {
+export function hasWatchedNinetyPercentOfTitle(anime: Anime | undefined, entries: PlaybackProgressEntry[]): boolean {
   if (!anime || !Number.isInteger(anime.episodes) || anime.episodes <= 0) return false;
   const latestByEpisode = new Map<string, PlaybackProgressEntry>();
   for (const entry of entries) {
@@ -103,7 +103,6 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
         if (!previous || Date.parse(entry.updatedAt) > Date.parse(previous.updatedAt)) latestLocalByAnime.set(entry.animeId, entry);
       }
       return entries.map((entry) => {
-        const anime = animeById.get(entry.animeId);
         const latestLocal = latestLocalByAnime.get(entry.animeId);
         const localIsCurrent = Boolean(latestLocal && Date.parse(latestLocal.updatedAt) >= Date.parse(entry.updatedAt) - 60_000);
         const local = localIsCurrent ? latestLocal : localByEpisode.get(entry.animeId + ":" + (entry.seasonNumber ?? 1) + ":" + entry.episode);
@@ -169,7 +168,7 @@ function ContinueWatchingSection({ animeList, language }: { animeList: Anime[]; 
     window.addEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refresh);
     window.addEventListener("storage", refresh);
     return () => { window.removeEventListener(PLAYBACK_PROGRESS_UPDATED_EVENT, refresh); window.removeEventListener("storage", refresh); };
-  }, [remote, loaded]);
+  }, [remote, loaded, animeById]);
   useEffect(() => {
     if (!menuId) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
